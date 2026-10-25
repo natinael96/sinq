@@ -68,6 +68,44 @@ if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)
 <!-- releases:start -->
 <article class="release">
   <header>
+    <h2>1.8.8 <span class="date">25 October 2026</span></h2>
+    <p class="motto"><span>Sunday Canticles Liturgical Redesign, Typographic Corrections, and Adaptive Card Layouts</span></p>
+  </header>
+  <div class="body">
+  <h3><span>Added</span></h3>
+  <ul>
+    <li><span><b>Sunday Canticles (ጸሎተ ነቢያት) Liturgical Redesign.</b> Revamped Sunday Canticles with Ge&#x27;ez numeral emblem badges (፩–፳), parsed dual-line titles separating canticle names from scripture references, 0.5dp hairline dividers, and an elevated full Psalter action card.</span></li>
+  </ul>
+  <h3><span>Changed</span></h3>
+  <ul>
+    <li><span><b>Luminous Candle Flame Palette.</b> Switched flame body, core, and glow rendering to emissive gold-orange-amber gradients with clean alpha falloffs, ensuring the candle flames on the Reading card and floating bottom bar remain bright and luminous in both Light and Dark modes.</span></li>
+    <li><span><b>Adaptive ReadingCard Layout.</b> Removed rigid height and width constraints in favor of responsive <code>wrapContentHeight</code> and <code>heightIn(min = 140.dp)</code>, capped local fontScale at 1.3x, unified typography under <code>LocalReadingFont</code>, and introduced adaptive vertical stacking for narrow devices (&lt;360dp) or high font scales.</span></li>
+    <li><span><b>Card Layout Responsiveness.</b> Hardened card wrapping with <code>FlowRow</code> in Mahlet today chant orders and Reading study reflections, updated manuscript share preview to adapt to system font scales, expanded library card subtitle allowance to 2 lines, and prevented scripture codex title/count collisions.</span></li>
+    <li><span><b>Textual &amp; Typographic Corrections.</b> Corrected split words, typos, missing spaces, and standardized Ge&#x27;ez numerals across Amharic and Ge&#x27;ez editions of ጸሎት ነቢያት (<code>39a66aaa6b.json</code> and <code>d46f2d9514.json</code>).</span></li>
+  </ul>
+  </div>
+</article>
+
+<article class="release">
+  <header>
+    <h2>1.8.7 <span class="date">25 October 2026</span></h2>
+    <p class="motto"><span>Books Candle Reading Card, Floating Bottom Bar Cradle Polish, and Update Check Fix</span></p>
+  </header>
+  <div class="body">
+  <h3><span>Added</span></h3>
+  <ul>
+    <li><span><b>Liturgical Candle Reading Progress Card.</b> Redesigned the &quot;continue reading&quot; hero card at the top of the Books screen featuring an authentic animated <code>CandleProgress</code> indicator with a 12dp×20dp flickering flame, 1dp track with 2dp gold fill, 600ms intro animation, reduced-motion fallback, merged accessible semantics, and three distinct states (&quot;Start reading&quot;, &quot;Continue&quot;, &quot;Read again&quot;).</span></li>
+  </ul>
+  <h3><span>Changed</span></h3>
+  <ul>
+    <li><span><b>Refined Floating Bottom Bar Cradle.</b> Sunk the 5-layer candle flame base 2.5dp into a deeper 13dp × 52dp notch cradle with steeper eased shoulders, reduced flame-to-icon spacing, and removed opaque backgrounds to let content scroll behind the floating bar.</span></li>
+    <li><span><b>Immediate Update Check on Resume.</b> Fixed app update checking to evaluate on every app launch and resume with session-scoped dismissal, ensuring update notices are not indefinitely hidden by legacy persistent cache.</span></li>
+  </ul>
+  </div>
+</article>
+
+<article class="release">
+  <header>
     <h2>1.8.6 <span class="date">25 October 2026</span></h2>
     <p class="motto"><span>Notched Bottom Bar Redesign, Organic Candle Flame Indicator, and Scoped Tab Swiping</span></p>
   </header>
@@ -170,6 +208,9 @@ if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)
   </div>
 </article>
 
+<details class="more-releases">
+  <summary><span>33 earlier releases, 1.8.1 back to 1.0.0</span></summary>
+  <div class="more-body">
 <article class="release">
   <header>
     <h2>1.8.1 <span class="date">22 October 2026</span></h2>
@@ -224,9 +265,6 @@ if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)
   </div>
 </article>
 
-<details class="more-releases">
-  <summary><span>30 earlier releases, 1.7.8 back to 1.0.0</span></summary>
-  <div class="more-body">
 <article class="release">
   <header>
     <h2>1.7.8 <span class="date">21 October 2026</span></h2>
