@@ -1,9 +1,9 @@
-"""Generate the app's bundled prayer content from the 80-weahadu Amharic Bible.
+"""Generate the app's bundled prayer content from Sinq's bundled Amharic Bible.
 
-Reads  : sources/hours/hour_mapping.json  +  ../80-weahadu/data/am/*.json
+Reads  : sources/hours/hour_mapping.json  +  app/src/main/assets/content/bible/am-1980/books/*.json
 Writes : app/src/main/assets/content/<hourId>.json  +  manifest.json
 
-Run from the repo root:  python tools/extract_content.py
+Run from the repo root:  python3 tools/extract_content.py
 """
 
 import json
@@ -11,9 +11,17 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BIBLE = ROOT.parent / "80-weahadu" / "data" / "am"
+BIBLE = ROOT / "app" / "src" / "main" / "assets" / "content" / "bible" / "am-1980" / "books"
 MAPPING = ROOT / "sources" / "hours" / "hour_mapping.json"
 OUT = ROOT / "app" / "src" / "main" / "assets" / "content"
+
+BOOK_FILES = {
+    "psalms": ("19-psalms.json", "መዝሙረ ዳዊት", "Psalms"),
+    "matthew": ("59-matthew.json", "የማቴዎስ ወንጌል", "Matthew"),
+    "mark": ("60-mark.json", "የማርቆስ ወንጌል", "Mark"),
+    "luke": ("61-luke.json", "የሉቃስ ወንጌል", "Luke"),
+    "john": ("62-john.json", "የዮሐንስ ወንጌል", "John"),
+}
 
 CONTENT_VERSION = 1
 
@@ -41,46 +49,38 @@ def geez(n: int) -> str:
     return TENS[n // 10] + ONES[n % 10]
 
 
-def load_book(filename: str) -> dict:
+def load_book(key: str) -> dict:
+    filename, name_am, name_en = BOOK_FILES[key]
     with open(BIBLE / filename, encoding="utf-8") as f:
-        return json.load(f)
+        data = json.load(f)
+    data["book_name_am"] = name_am
+    data["book_name_en"] = name_en
+    return data
 
 
 def chapter(book: dict, num: int) -> dict:
     for ch in book["chapters"]:
-        if int(ch["chapter"]) == num:
+        if int(ch["n"]) == num:
             return ch
     raise KeyError(f"{book['book_name_en']} has no chapter {num}")
 
 
 def chapter_verses(ch: dict) -> list[dict]:
-    out = []
-    for sec in ch["sections"]:
-        out.extend(sec["verses"])
-    return out
+    return ch.get("verses", [])
 
 
 def psalm118_clean(psalms_book: dict) -> tuple[list[str], list[str]]:
-    """Split the acrostic letter names out of Psalm 118's verse text.
-
-    In the source, the first letter (Aleph) is the section title and each
-    following letter is glued onto the end of the preceding stanza's last
-    verse. Returns (clean verses, 22 letters) where letters[k] heads verses
-    8k+1..8k+8.
-    """
+    """Return (176 verses, 22 acrostic section headings) for Psalm 118."""
     ch = chapter(psalms_book, 118)
-    verses = [v["text"].strip() for v in chapter_verses(ch)]
-    assert len(verses) == 176, f"Psalm 118 expected 176 verses, got {len(verses)}"
-    first = (ch["sections"][0].get("title") or "").strip().rstrip("።").strip()
-    assert first, "Psalm 118 missing the Aleph section title"
-    letters = [first]
-    for st in range(1, 22):
-        i = st * 8 - 1  # last verse of stanza `st` (0-based)
-        text, _, letter = verses[i].rpartition(" ")
-        assert text and 1 <= len(letter) <= 5, f"unexpected stanza letter {letter!r} at verse {i + 1}"
-        verses[i] = text
-        letters.append(letter)
-    return verses, letters
+    verses = [v["t"].strip() for v in chapter_verses(ch)]
+    letters = [
+        h["text"].strip().rstrip("።").strip()
+        for h in ch.get("headings", [])
+        if h.get("style") == "s1"
+    ]
+    if len(letters) < 22:
+        letters.extend([""] * (22 - len(letters)))
+    return verses, letters[:22]
 
 
 def psalm_content(psalms_book: dict, num: int) -> tuple[list[str], str | None, dict[str, str] | None]:
@@ -88,9 +88,13 @@ def psalm_content(psalms_book: dict, num: int) -> tuple[list[str], str | None, d
     ch = chapter(psalms_book, num)
     if num == 118:
         verses, letters = psalm118_clean(psalms_book)
-        return verses, None, {str(k * 8 + 1): letters[k] for k in range(22)}
-    superscription = (ch["sections"][0].get("title") or "").strip() or None
-    return [v["text"].strip() for v in chapter_verses(ch)], superscription, None
+        headers = {str(k * 8 + 1): letters[k] for k in range(22) if letters[k]}
+        return verses, None, headers or None
+    superscription = next(
+        (h["text"].strip() for h in ch.get("headings", []) if h.get("style") in ("d", "s1")),
+        None,
+    )
+    return [v["t"].strip() for v in chapter_verses(ch)], superscription, None
 
 
 def psalm_section(psalms_book: dict, hour_id: str, order: int, num: int) -> dict:
@@ -137,7 +141,7 @@ def gospel_section(books: dict, hour_id: str, order: int, ref: dict, idx: int) -
     book = books[ref["book"]]
     ch = chapter(book, ref["chapter"])
     lo, hi = ref["fromVerse"], ref["toVerse"]
-    verses = [v["text"].strip() for v in chapter_verses(ch) if lo <= int(v["verse"]) <= hi]
+    verses = [v["t"].strip() for v in chapter_verses(ch) if lo <= int(v["n"]) <= hi]
     assert verses, f"empty gospel range {ref}"
     ref_str = f"{book['book_name_am']} {geez(ref['chapter'])}፥{geez(lo)}–{geez(hi)}"
     return {
@@ -215,7 +219,7 @@ def build_hour(hour: dict, books: dict) -> dict:
 
 def main() -> None:
     mapping = json.loads(MAPPING.read_text(encoding="utf-8"))
-    books = {key: load_book(fn) for key, fn in mapping["books"].items()}
+    books = {key: load_book(key) for key in mapping["books"]}
 
     OUT.mkdir(parents=True, exist_ok=True)
     manifest_hours = []

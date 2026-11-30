@@ -61,7 +61,14 @@ fun ReaderTitleBar(
     position: String? = null,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .then(if (pickable) Modifier.heightIn(min = 48.dp).clickable(onClick = onPick) else Modifier)
+                .padding(horizontal = if (pickable) Spacing.xs else 0.dp, vertical = 2.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        ) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium.inReadingFont(),
@@ -72,12 +79,7 @@ fun ReaderTitleBar(
             if (chapterLabel != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .padding(top = Spacing.xxs)
-                        .clip(RoundedCornerShape(50))
-                        .then(if (pickable) Modifier.clickable(onClick = onPick) else Modifier)
-                        .then(if (pickable) Modifier.heightIn(min = 48.dp) else Modifier)
-                        .padding(horizontal = if (pickable) Spacing.sm else 0.dp, vertical = 1.dp),
+                    modifier = Modifier.padding(top = Spacing.xxs),
                 ) {
                     Text(
                         chapterLabel,

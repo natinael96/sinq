@@ -5,6 +5,18 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.8.9] — 2026-11-30
+
+_versionCode 131 · 93-Book EOTC Bible Corpus, Fluid Home Layout, and Corpus Cleanup_
+
+### Added
+- **Complete 93-Book EOTC Bible & 150-Psalm LXX Psalter.** Rebuilt Amharic (`am-1980`) and Ge'ez (`gez`) editions with 93 canonical books, 150-chapter LXX Psalters, and runtime `CorpusIndexer` search indexing.
+- **Adaptive 2×2 Home Shortcut Grid.** Added direct Home shortcuts for `ሥርዓተ ማኅሌት` (Mahlet) and `መጽሐፍ ቅዱስ` (Scripture) alongside Psalter and Wudase Maryam.
+
+### Changed
+- **Fluid Vertical Home Scroll.** Replaced fixed-height `FillColumn` ceilings on Home with a natural `verticalScroll` layout and responsive `GitsaweCard` wrapping across font scales.
+- **Bible & Sinksar Textual Cleanup.** Fixed OCR split words, stray punctuation, embedded/jumped verse boundaries, and inline cross-references across `am-1980`, `gez`, and `sinksar`.
+
 ## [1.8.8] — 2026-10-25
 
 _versionCode 130 · Sunday Canticles Liturgical Redesign, Typographic Corrections, and Adaptive Card Layouts_

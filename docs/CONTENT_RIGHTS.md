@@ -8,8 +8,8 @@ The source code uses [Apache-2.0](../LICENSE). Bundled content under `app/src/ma
 
 | Material | Recorded source and terms | Current qualification |
 |---|---|---|
-| Prayer-hour Scripture | EOTCOpenSource/80-weahadu; CC BY-NC-ND 4.0 | `extract_content.py` uses legacy `data/am`; mapping is in `sources/hours/hour_mapping.json` |
-| Library Scripture | Same project; full Amharic 1980 Bible and Ge'ez 1980 Psalms | Catalog records source commit `5bd3bf31092b22fc3e26dc4b330778448773ebce`; digitizer's license alone does not settle underlying translation provenance |
+| Prayer-hour Scripture | Maintainer's local Amharic 93-book transcription (via `bible/am-1980`) | `extract_content.py` reads from `app/src/main/assets/content/bible/am-1980/books/`; mapping is in `sources/hours/hour_mapping.json` |
+| Library Scripture | Maintainer's local Amharic & Ge'ez 93-book transcriptions (full EOTC canon) | `tools/build_bible_from_sources.py` and `tools/import_psalms.py` built all 93 books in `am-1980` and `gez` (including both 150-psalm LXX Psalters) |
 | Gitsawe | Maintainer's scan/transcription; NOTICE records CC BY-NC-ND 4.0 | Replaces the older “separate private permission required” description; source preserved under `sources/gitsawe/` |
 | Synaxarium | Maintainer's scanned and digitized Amharic/Ge'ez editions (366 days each); NOTICE records CC BY-NC-ND 4.0 | Scanned directly from printed editions of መጽሐፈ ስንክሳር and digitized by the maintainer; structured and normalized by `tools/build_sinksar.py` |
 | Mahlet | Maintainer's book scan, EOTC Mahlet Telegram editions, Tsige sources and Gitsawe fallback orders; NOTICE records CC BY-NC-ND 4.0 | Preserve edition-specific source links, alternatives and outstanding editorial/source review |
@@ -22,7 +22,7 @@ The maintainer's 2026-07-28 decision was to keep Sinq noncommercial while these 
 
 `extract_content.py` selects and arranges psalms/gospels and strips surrounding whitespace. `psalm118_clean()` separates acrostic letters from stanza-final verse text into headings. The existing attribution discloses this change; upstream correction of that encoding remains an unresolved follow-up, not an approved action recorded here.
 
-`extract_bible_editions.py` preserves the source JSON values while minifying whitespace. Psalm labels follow Ge'ez/LXX numbering. Gitsawe imports preserve source pages, alternate readings and malformed citations rather than inventing links. The current import pipeline has four import scripts (months, Part 2, Part 3, Part 5); there is no Part 4 importer in this checkout.
+`build_bible_from_sources.py` and `import_psalms.py` convert the maintainer's local Amharic and Ge'ez JSON transcriptions into `am-1980` and `gez`, stripping `|strong="..."` tags, `1 ፩` dual verse prefixes, spaces before Ethiopic punctuation, stray scan/OCR symbols, and extracting inline cross-references into `refs`. Psalm labels follow Ge'ez/LXX numbering. `extract_content.py` builds the eight prayer-hour files directly from `app/src/main/assets/content/bible/am-1980/books/`. Gitsawe imports preserve source pages, alternate readings and malformed citations rather than inventing links. The current import pipeline has four import scripts (months, Part 2, Part 3, Part 5); there is no Part 4 importer in this checkout.
 
 The current Synaxarium generator removes duplicate Arabic paragraph numerals after checking agreement with Ge'ez numerals, removes specified scan artifacts and adds date headings to two Ge'ez days without source headings. These transformations are disclosed in NOTICE.
 

@@ -327,7 +327,6 @@ fun CandleFlame(
             ),
             radius = glowRadius,
             center = Offset(cx, flameMidY),
-            blendMode = BlendMode.Plus,
         )
 
         // 2. Wick: 1dp curved line, mostly hidden inside the flame base

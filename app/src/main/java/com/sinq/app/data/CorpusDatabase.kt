@@ -64,20 +64,29 @@ abstract class CorpusDatabase : RoomDatabase() {
     private val populateMutex = Mutex()
 
     /**
-     * Checks if the search corpus database is populated. If empty (e.g. on first launch),
-     * indexes bundled JSON assets into SQLite Room & FTS tables in the background.
+     * Checks if the search corpus database is populated and up to date for the
+     * installed app version. If empty or stale (e.g. first launch or app update),
+     * re-indexes bundled JSON assets into SQLite Room & FTS tables.
      */
     suspend fun ensurePopulated(context: Context) {
-        if (corpusDao().count() > 0) return
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val currentVersion = com.sinq.app.BuildConfig.VERSION_CODE
+        if (prefs.getInt(KEY_INDEXED_VERSION, -1) == currentVersion && corpusDao().count() > 0) {
+            return
+        }
         populateMutex.withLock {
-            if (corpusDao().count() == 0) {
-                CorpusIndexer.populate(context, this)
+            if (prefs.getInt(KEY_INDEXED_VERSION, -1) != currentVersion || corpusDao().count() == 0) {
+                CorpusIndexer.populate(app, this)
+                prefs.edit().putInt(KEY_INDEXED_VERSION, currentVersion).apply()
             }
         }
     }
 
     companion object {
         private const val NAME = "sinq_corpus.db"
+        private const val PREFS_NAME = "sinq_corpus_meta"
+        private const val KEY_INDEXED_VERSION = "indexed_version_code"
 
         @Volatile
         private var instance: CorpusDatabase? = null

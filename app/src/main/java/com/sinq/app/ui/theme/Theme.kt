@@ -186,7 +186,7 @@ private val VigilBlackGround = Color(0xFF000000)
 private val VigilBlackSurface = Color(0xFF071411)
 private val VigilBlackGold = Color(0xFFE8C46B)
 private val VigilBlackText = Color(0xFFD8D0C5)
-private val VigilBlackCrimson = Color(0xFFC24134)
+private val VigilBlackCrimson = Color(0xFFEE7367)
 
 internal val VigilBlackColors = darkColorScheme(
     primary = Color(0xFF86CBB1),

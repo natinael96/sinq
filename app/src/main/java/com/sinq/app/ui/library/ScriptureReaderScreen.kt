@@ -337,11 +337,11 @@ fun ScriptureReaderScreen(
                                 .background(gold.copy(alpha = 0.12f))
                                 .border(1.dp, gold.copy(alpha = 0.40f), CircleShape)
                                 .clickable(
-                                    onClickLabel = "የትርጉም ምርጫ",
+                                    onClickLabel = s.translationPickerLabel,
                                     onClick = { langMenuOpen = true },
                                 )
-                                .heightIn(min = 36.dp)
-                                .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                .heightIn(min = 48.dp)
+                                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {

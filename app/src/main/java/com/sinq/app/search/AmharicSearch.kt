@@ -25,6 +25,9 @@ import kotlinx.coroutines.withContext
  */
 object AmharicSearch {
 
+    // Skip full-table LIKE '%...%' scans when FTS4 already yields ample hits.
+    private const val LIKE_FALLBACK_THRESHOLD = 40
+
     /**
      * Canonical fold mapping for Ethiopic script, organized by phonetic family.
      *
@@ -358,11 +361,20 @@ object AmharicSearch {
         return withContext(Dispatchers.Default) {
             val dbResults = runCatching {
                 val db = com.sinq.app.data.CorpusDatabase.get(context)
+                db.ensurePopulated(context)
                 val ftsQuery = needle.split(" ")
                     .filter { it.isNotBlank() }
                     .joinToString(" ") { "$it*" }
-                val ftsHits = runCatching { db.corpusDao().searchFts(ftsQuery) }.getOrDefault(emptyList())
-                val likeHits = db.corpusDao().searchLike(needle)
+                val ftsHits = if (ftsQuery.isNotBlank()) {
+                    runCatching { db.corpusDao().searchFts(ftsQuery) }.getOrDefault(emptyList())
+                } else {
+                    emptyList()
+                }
+                val likeHits = if (ftsHits.size < LIKE_FALLBACK_THRESHOLD) {
+                    db.corpusDao().searchLike(needle)
+                } else {
+                    emptyList()
+                }
                 val allHits = (ftsHits + likeHits).distinctBy { it.id }
                 if (allHits.isEmpty()) return@runCatching emptyList<Result>()
 

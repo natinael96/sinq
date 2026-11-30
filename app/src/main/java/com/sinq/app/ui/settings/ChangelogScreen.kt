@@ -54,6 +54,21 @@ internal data class ReleaseNote(
 
 internal val releaseHistory = listOf(
     ReleaseNote(
+        version = "1.8.9",
+        title = "93-Book EOTC Bible Corpus, Fluid Home Layout, and Corpus Cleanup",
+        titleAm = "፺፫ቱ የቅዱሳት መጻሕፍት ቀኖና፣ ተለዋዋጭ የመነሻ ገጽ እና የጽሑፍ እርማት",
+        changes = listOf(
+            "Rebuilt Amharic (am-1980) and Ge'ez (gez) Bible editions with all 93 EOTC canonical books, 150-chapter LXX Psalters, and runtime CorpusIndexer search indexing.",
+            "Switched Home to a fluid vertical scroll layout without fixed height ceilings, fixed GitsaweCard wrapping, and expanded Home shortcuts to a 2×2 grid with Mahlet and Scripture.",
+            "Cleaned OCR split words, stray punctuation, jumped verse boundaries, and inline cross-references across Bible and Sinksar corpora.",
+        ),
+        changesAm = listOf(
+            "የአማርኛ እና የግእዝ መጽሐፍ ቅዱስ እትሞች በ፺፫ቱ የቤተክርስቲያን ቀኖና እና በ፻፶ መዝሙራተ ዳዊት ሙሉ በሙሉ ታድሰዋል።",
+            "የመነሻ ገጹ በማንኛውም የፊደል መጠን እንዳይቆረጥ በተለዋዋጭ የቁመት ቅርጽ ተዘጋጅቶ የማኅሌትና የመጽሐፍ ቅዱስ ፈጣን መግቢያዎች ተጨምረዋል።",
+            "በመጽሐፍ ቅዱስና በስንክሳር ጽሑፎች ውስጥ የነበሩ የተቆራረጡ ቃላት፣ የቁጥርና የሥርዓተ ነጥብ መዝለል ችግሮች ታርመዋል።",
+        ),
+    ),
+    ReleaseNote(
         version = "1.8.8",
         title = "Sunday Canticles Liturgical Redesign, Typographic Corrections, and Adaptive Card Layouts",
         titleAm = "የሰንበት የነቢያት ጸሎት ማደሻ፣ የጽሑፍ እርማቶች እና ተስማሚ የካርድ ቅርጾች",
