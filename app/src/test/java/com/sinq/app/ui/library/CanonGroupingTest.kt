@@ -124,9 +124,12 @@ class CanonGroupingTest {
     }
 
     @Test
-    fun `the books of church order are not bundled in this edition`() {
+    fun `the eight books of church order sit in ChurchOrder`() {
         assertEquals(
-            emptySet<String>(),
+            setOf(
+                "1-covenant", "sirate-tsion", "didascalia", "1-clement",
+                "tizaz", "abtilis", "gitsew", "2-covenant",
+            ),
             bundled.filter { canonSectionKey(it) == "ChurchOrder" }.mapTo(mutableSetOf()) { it.key },
         )
     }

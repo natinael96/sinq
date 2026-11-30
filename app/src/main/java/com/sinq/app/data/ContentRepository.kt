@@ -6,7 +6,9 @@ import com.sinq.app.model.Hour
 import com.sinq.app.model.Manifest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
 
 /**
  * Loads the bundled prayer content from assets once and caches it in memory
@@ -58,17 +60,18 @@ object ContentRepository {
     suspend fun hour(context: Context, hourId: String): Hour? =
         hours(context).find { it.id == hourId }
 
+    @OptIn(ExperimentalSerializationApi::class)
     private fun load(context: Context): List<Hour> = runCatching {
         val assets = context.assets
-        val manifest = json.decodeFromString<Manifest>(
-            assets.open("content/manifest.json").readBytes().decodeToString()
-        )
+        val manifest = assets.open("content/manifest.json").use {
+            json.decodeFromStream<Manifest>(it)
+        }
         // A single corrupt hour file is skipped rather than sinking the whole app.
         manifest.hours.mapNotNull { entry ->
             runCatching {
-                json.decodeFromString<Hour>(
-                    assets.open("content/${entry.file}").readBytes().decodeToString()
-                )
+                assets.open("content/${entry.file}").use {
+                    json.decodeFromStream<Hour>(it)
+                }
             }.onFailure { Log.e(TAG, "Failed to load hour ${entry.file}", it) }.getOrNull()
         }.sortedBy { it.orderIndex }
     }.onFailure { Log.e(TAG, "Failed to load manifest.json", it) }.getOrDefault(emptyList())

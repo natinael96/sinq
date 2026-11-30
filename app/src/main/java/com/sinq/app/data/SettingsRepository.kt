@@ -372,6 +372,31 @@ object SettingsRepository {
         context.settingsDataStore.edit { it[KEY_FONT_SIZE_SP] = FONT_STEPS_SP[safe] }
     }
 
+    data class StartupAppearance(
+        val theme: ThemeChoice = ThemeChoice.LIGHT,
+        val language: Language = DEFAULT_LANGUAGE,
+        val readingFont: ReadingFont = ReadingFont.ABYSSINICA,
+        val readingLineSpacing: ReadingLineSpacing = ReadingLineSpacing.NORMAL,
+        val readingAlignment: ReadingAlignment = ReadingAlignment.JUSTIFIED,
+        val followSystemFontScale: Boolean = false,
+    )
+
+    fun startupAppearance(context: Context): Flow<StartupAppearance> =
+        context.settingsDataStore.data.map { prefs ->
+            StartupAppearance(
+                theme = runCatching { ThemeChoice.valueOf(prefs[KEY_THEME] ?: "") }
+                    .getOrDefault(ThemeChoice.LIGHT),
+                language = Language.fromString(prefs[KEY_LANGUAGE]),
+                readingFont = runCatching { ReadingFont.valueOf(prefs[KEY_READING_FONT] ?: "") }
+                    .getOrDefault(ReadingFont.ABYSSINICA),
+                readingLineSpacing = runCatching { ReadingLineSpacing.valueOf(prefs[KEY_READING_LINE_SPACING] ?: "") }
+                    .getOrDefault(ReadingLineSpacing.NORMAL),
+                readingAlignment = runCatching { ReadingAlignment.valueOf(prefs[KEY_READING_ALIGNMENT] ?: "") }
+                    .getOrDefault(ReadingAlignment.JUSTIFIED),
+                followSystemFontScale = prefs[KEY_FOLLOW_SYSTEM_FONT_SCALE] ?: false,
+            )
+        }
+
     fun theme(context: Context): Flow<ThemeChoice> =
         context.settingsDataStore.data.map {
             runCatching { ThemeChoice.valueOf(it[KEY_THEME] ?: "") }

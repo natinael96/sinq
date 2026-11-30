@@ -17,22 +17,12 @@ These notices are also shown inside the app: Settings -> Licenses & sources
 the full SIL OFL 1.1 licence text.
 
 1. PRAYER AND SCRIPTURE TEXT
-   80-weahadu Amharic Bible — EOTCOpenSource
-   https://github.com/EOTCOpenSource/80-weahadu
-   Licence: Creative Commons Attribution-NonCommercial-NoDerivatives 4.0
-            International (CC BY-NC-ND 4.0)
-            https://creativecommons.org/licenses/by-nc-nd/4.0/
-
-   This covers ALL bundled scripture: the Bible books readable in the Library,
-   the Psalter (Amharic and Ge'ez), and the psalms and gospels arranged into
-   the hours of prayer. The verse text is reproduced unchanged, except that
-   the acrostic letters of Psalm 118 are rendered as stanza headings and psalm
-   chapter labels follow the Ge'ez (LXX) numbering.
-
-   CONSEQUENCE: this content may NOT be used commercially and may NOT be
-   redistributed in modified form — by this project or by anyone forking it.
-   Sinq is and will remain non-commercial: no ads, no in-app purchases, no
-   subscriptions.
+   All 93 books of the Ethiopian Orthodox Tewahedo Church Bible (Amharic
+   am-1980 and Ge'ez gez, including both 150-psalm LXX Psalters) and the
+   psalms and gospels arranged into the hours of prayer were built by
+   tools/build_bible_from_sources.py, tools/import_psalms.py, and
+   tools/extract_content.py from the Sinq maintainer's local Amharic and
+   Ge'ez transcriptions, with markup and OCR artifacts cleaned for rendering.
 
 2. ውዳሴ ማርያም (WUDASE MARYAM) AND ጸሎት ዘዘወትር
    The underlying prayers are centuries-old, public-domain Ethiopian Orthodox

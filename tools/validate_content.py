@@ -226,10 +226,8 @@ def check_scripture() -> None:
     catalog = load("bible", "catalog.json")
     if not catalog:
         return
-    # am-1980 holds the 66 books of the 1962 edition, with the traditional LXX Psalter preserved for prayers.
-    # gez-1980 gained three verses when two merged ones were split back apart
-    # on the ፯፧ / ፭፧ / ፮፧ markers the scan left inside them.
-    expected = {"am-1980": (66, 30558), "gez-1980": (1, 2462)}
+    # am-1980 and gez hold the 93 EOTC canon books (66 protocanonical + 27 deuterocanonical/church-order books).
+    expected = {"am-1980": (93, 44431), "gez": (93, 44310)}
     for edition in catalog.get("editions", []):
         eid = edition.get("id")
         if eid not in expected:

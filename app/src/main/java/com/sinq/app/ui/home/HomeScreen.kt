@@ -103,7 +103,6 @@ import com.sinq.app.model.Hour
 import com.sinq.app.model.HoursConfig
 import com.sinq.app.model.toBookmark
 import com.sinq.app.ui.common.Candle
-import com.sinq.app.ui.common.FillColumn
 import com.sinq.app.ui.common.HeroCard
 import com.sinq.app.ui.common.SinqCard
 import com.sinq.app.ui.common.SinqDivider
@@ -144,6 +143,8 @@ fun HomeScreen(
     onOpenPrayerList: () -> Unit,
     onOpenPsalter: () -> Unit,
     onOpenZewotr: () -> Unit,
+    onOpenMahlets: () -> Unit = {},
+    onOpenScriptures: () -> Unit = {},
     onOpenGitsawe: (Long?) -> Unit = {},
     onOpenBatteryHelp: () -> Unit,
     onSelectTab: (Tab) -> Unit,
@@ -152,27 +153,27 @@ fun HomeScreen(
     openDailyQuote: Boolean = false,
     onDailyQuoteConsumed: (() -> Unit)? = null,
     onOpenTour: () -> Unit = {},
+    homeViewModel: HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
 ) {
     val context = LocalContext.current
-    val config by HoursRepository.config(context).collectAsState(initial = HoursConfig())
-    val hoursLoad = com.sinq.app.ui.common.rememberContentLoad { ContentRepository.hours(context) }
-    val builtIn = hoursLoad.value.orEmpty()
+    val uiState by homeViewModel.uiState.collectAsState()
+    val config = uiState.config
+    val builtIn = uiState.dynamic.hours
     val hours = remember(builtIn, config) { HoursRepository.merge(builtIn, config, includeHidden = false) }
 
-    // Keeps the date, daily content, and current prayer correct across time boundaries.
-    val now by produceState(initialValue = LocalDateTime.now()) {
+    // Keeps the date, daily content, and current prayer aligned to minute boundaries.
+    val now by produceState(initialValue = LocalDateTime.now().withSecond(0).withNano(0)) {
         while (true) {
-            value = LocalDateTime.now()
-            delay(30_000)
+            val current = LocalDateTime.now()
+            value = current.withSecond(0).withNano(0)
+            val msToNextMinute = ((60 - current.second) * 1000L - current.nano / 1_000_000L).coerceIn(1_000L, 60_000L)
+            delay(msToNextMinute)
         }
     }
     val today = now.toLocalDate()
-    val wazemaRolloverEnabled by com.sinq.app.data.SettingsRepository.wazemaRollover(context)
-        .collectAsState(initial = true)
-    val wazemaRolloverTime by com.sinq.app.data.SettingsRepository.wazemaRolloverTime(context)
-        .collectAsState(initial = com.sinq.app.data.SettingsRepository.DEFAULT_WAZEMA_ROLLOVER_MIN)
-    val homeHorizonMode by com.sinq.app.data.SettingsRepository.homeHorizonMode(context)
-        .collectAsState(initial = HomeHorizonMode.DEVOTIONAL_HEATMAP)
+    val wazemaRolloverEnabled = uiState.prefs.wazemaRolloverEnabled
+    val wazemaRolloverTime = uiState.prefs.wazemaRolloverTime
+    val homeHorizonMode = uiState.prefs.homeHorizonMode
 
     val isWazema = remember(now, wazemaRolloverEnabled, wazemaRolloverTime) {
         com.sinq.app.data.BahreHasab.isWazema(now, wazemaRolloverEnabled, wazemaRolloverTime)
@@ -189,7 +190,7 @@ fun HomeScreen(
     }
     val suggested = hours.find { it.id == suggestedId } ?: hours.find { it.id == currentHourId }
 
-    val habitState by HabitsRepository.state(context).collectAsState(initial = HabitsState())
+    val habitState = uiState.habitState
     val doneToday = habitState.records[today.toString()] ?: emptySet()
     val prayedAnyHour = doneToday.any { it.startsWith("hour_") }
     // Prayer, then only the habits today asks for: the count under ዛሬ is kept
@@ -202,22 +203,17 @@ fun HomeScreen(
     val effectiveDate = if (isWazema) liturgicalDate else today
     val seasonLabel = remember(effectiveDate, strings) { liturgicalSeasonLabel(effectiveDate, strings) }
 
-    val readingsState by produceState<HomeReadingsState>(initialValue = HomeReadingsState.Loading, effectiveDate) {
-        value = runCatching { GitsaweRepository.readingsFor(context, effectiveDate) }
-            .fold(
-                onSuccess = { HomeReadingsState.Ready(it) },
-                onFailure = { HomeReadingsState.Unavailable },
-            )
+    LaunchedEffect(today, effectiveDate) {
+        homeViewModel.ensureDailyContent(today, effectiveDate)
     }
+    val readingsState = uiState.dynamic.readingsState
     var showHours by remember { mutableStateOf(false) }
     var showReminderSetup by remember { mutableStateOf(false) }
 
-    val dailyQuote by produceState<com.sinq.app.model.DailyQuote?>(initialValue = null, today) {
-        value = runCatching { com.sinq.app.data.DailyQuoteRepository.quoteFor(context, today) }.getOrNull()
-    }
+    val dailyQuote = uiState.dynamic.dailyQuote
     var showDailyQuoteSheet by remember { mutableStateOf(false) }
 
-    val bookmarks by com.sinq.app.data.UserDataRepository.bookmarks(context).collectAsState(initial = emptyList())
+    val bookmarks = uiState.bookmarks
     val isDailyQuoteBookmarked = remember(bookmarks, dailyQuote?.quoteId) {
         val id = dailyQuote?.quoteId
         id != null && bookmarks.any { it.hourId == "daily_quote" && it.sectionId == id }
@@ -249,22 +245,20 @@ fun HomeScreen(
         ) == PackageManager.PERMISSION_GRANTED)
     val batteryReady = context.getSystemService(PowerManager::class.java)
         ?.isIgnoringBatteryOptimizations(context.packageName) ?: true
-    val offerReminderSetup by com.sinq.app.data.SettingsRepository.showHomeReminderSetup(context)
-        .collectAsState(initial = false)
+    val offerReminderSetup = uiState.prefs.offerReminderSetup
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { permissionPulse++ }
 
-    val installedVersionCode = remember { com.sinq.app.data.TourRepository.installedVersionCode(context) }
-    val lastTourVersion by com.sinq.app.data.SettingsRepository.lastTourVersion(context)
-        .collectAsState(initial = installedVersionCode)
+    val installedVersionCode = homeViewModel.installedVersionCode
+    val lastTourVersion = uiState.prefs.lastTourVersion
     val onboarded by com.sinq.app.data.SettingsRepository.onboarded(context)
         .collectAsState(initial = true)
     var showWhatsNewDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(lastTourVersion, installedVersionCode, onboarded) {
         if (installedVersionCode > 0 && onboarded) {
-            if (lastTourVersion == null || lastTourVersion!! < installedVersionCode) {
+            if (lastTourVersion == null || lastTourVersion < installedVersionCode) {
                 showWhatsNewDialog = true
             }
         }
@@ -277,35 +271,17 @@ fun HomeScreen(
         }
     }
 
-    // Once the alarm can actually fire, say once how it will.
-    //
-    // An arriving hour vibrates rather than rings, which is the right default
-    // and not the obvious one: someone who sets up reminders and is never told
-    // will conclude the alarm is broken the first time it goes off in a pocket.
-    // It reaches readers who were already installed when the default changed
-    // too — see showAlarmSoundNotice — since their alarms used to ring.
-    // Raised on the notification permission alone — battery optimisation is a
-    // review rather than a grant, and waiting on it would mean never telling
-    // the readers who skip it.
-    val offerAlarmSoundNotice by com.sinq.app.data.SettingsRepository
-        .showAlarmSoundNotice(context).collectAsState(initial = false)
-    val alarmAlert by com.sinq.app.data.SettingsRepository.alarmAlert(context)
-        .collectAsState(initial = com.sinq.app.data.AlarmAlert.VIBRATE_ONLY)
+    val offerAlarmSoundNotice = uiState.prefs.offerAlarmSoundNotice
+    val alarmAlert = uiState.prefs.alarmAlert
     var showAlarmSoundNotice by remember { mutableStateOf(false) }
     LaunchedEffect(offerAlarmSoundNotice, notificationsReady) {
         if (!offerAlarmSoundNotice || !notificationsReady) return@LaunchedEffect
         showAlarmSoundNotice = true
     }
 
-    // The only network-facing thing on this screen, and it draws nothing unless
-    // the check is on AND a newer release was found AND it wasn't waved away.
     val scope = rememberCoroutineScope()
-    val update by com.sinq.app.data.UpdateRepository.available(context)
-        .collectAsState(initial = null)
-    // The Play half of the same sentence. Only one of the two is ever live in a
-    // given build, so these can never both draw — see PlayUpdateRepository.
-    val playUpdate by com.sinq.app.data.PlayUpdateRepository.stage
-        .collectAsState()
+    val update = uiState.update
+    val playUpdate = uiState.playUpdate
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -368,20 +344,14 @@ fun HomeScreen(
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
-                    // The page is built to be exactly the height of the viewport,
-                    // so this scrolls only when it cannot be — a small screen at
-                    // a large type size. At every other size there is nothing
-                    // below the fold and nothing to scroll to.
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = Spacing.screen, vertical = Spacing.md)
                     .padding(bottom = bottomBarPadding),
-                // What the page has to fill: the viewport, less its own margin.
-                targetHeight = (maxHeight - Spacing.md * 2 - bottomBarPadding).coerceAtLeast(0.dp),
                 stackReadingCards = stackReadingCards,
                 onManageHours = onManageHours,
-                hoursLoading = hoursLoad.result == null,
-                hoursFailed = hoursLoad.result?.isFailure == true,
-                retryHours = hoursLoad.retry,
+                hoursLoading = uiState.dynamic.hoursLoading,
+                hoursFailed = uiState.dynamic.hoursFailed,
+                retryHours = { homeViewModel.loadHours() },
                 today = today,
                 seasonLabel = seasonLabel,
                 suggested = suggested,
@@ -412,6 +382,8 @@ fun HomeScreen(
                 onOpenJourney = { onSelectTab(Tab.JOURNEY) },
                 onOpenPsalter = onOpenPsalter,
                 onOpenZewotr = onOpenZewotr,
+                onOpenMahlets = onOpenMahlets,
+                onOpenScriptures = onOpenScriptures,
                 dailyQuote = dailyQuote,
                 isDailyQuoteBookmarked = isDailyQuoteBookmarked,
                 onToggleDailyQuoteBookmark = {
@@ -621,13 +593,19 @@ private fun ReminderSetupLine(onOpen: () -> Unit, onDismiss: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                s.enableAction,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                maxLines = 1,
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f),
+            ) {
+                Text(
+                    s.enableAction,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                )
+            }
             IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                 Icon(
                     Icons.Outlined.Close,
@@ -641,13 +619,6 @@ private fun ReminderSetupLine(onOpen: () -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-private sealed interface HomeReadingsState {
-    data object Loading : HomeReadingsState
-    data object Unavailable : HomeReadingsState
-    data class Ready(val readings: DayReadings) : HomeReadingsState
-}
-
-
 @Composable
 private fun HomeDashboard(
     onManageHours: () -> Unit,
@@ -655,7 +626,6 @@ private fun HomeDashboard(
     hoursFailed: Boolean,
     retryHours: () -> Unit,
     modifier: Modifier,
-    targetHeight: Dp,
     stackReadingCards: Boolean,
     today: LocalDate,
     seasonLabel: String?,
@@ -678,6 +648,8 @@ private fun HomeDashboard(
     onOpenJourney: () -> Unit,
     onOpenPsalter: () -> Unit,
     onOpenZewotr: () -> Unit,
+    onOpenMahlets: () -> Unit,
+    onOpenScriptures: () -> Unit,
     dailyQuote: com.sinq.app.model.DailyQuote? = null,
     isDailyQuoteBookmarked: Boolean = false,
     onToggleDailyQuoteBookmark: () -> Unit = {},
@@ -685,26 +657,17 @@ private fun HomeDashboard(
     onOpenDesertFathersHub: () -> Unit = {},
 ) {
     val cardScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    // The ceilings rise with the type size, so a page set large can still use
-    // the room it has instead of stopping at a height meant for small text.
-    val room = LocalDensity.current.fontScale.coerceAtLeast(1f)
 
-    // ቤት is one screen, and it ends where the screen ends. Each block keeps the
-    // height its own content asks for; the marked grow blocks share what is left
-    // over, and what their ceilings turn down becomes air between them.
-    val nowWeight = 3f
-    val nowCeiling = NOW_CEILING * room
-    val gitsaweWeight = 2f
-    val gitsaweCeiling = GITSAWE_CEILING * room
-
-    FillColumn(targetHeight = targetHeight, gap = Spacing.sm, modifier = modifier) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
         DayHeader(today, seasonLabel, onOpenSearch, onOpenFasting, onOpenBookmarks, onOpenPrayerList)
         if (suggested != null) {
             NowCard(
                 hour = suggested,
                 prayed = HabitsRepository.hourHabitId(suggested.id) in doneToday,
                 onClick = { onOpenHour(suggested.id) },
-                modifier = Modifier.grow(nowWeight, max = nowCeiling),
             )
             HoursLine(
                 next = com.sinq.app.data.PrayerSchedule.next(hours, suggested.id),
@@ -724,7 +687,6 @@ private fun HomeDashboard(
             state = readingsState,
             isWazema = isWazema,
             onClick = onOpenGitsawe,
-            modifier = Modifier.grow(gitsaweWeight, max = gitsaweCeiling),
         )
         TodayAndQuoteSection(
             records = habitState.records,
@@ -738,48 +700,63 @@ private fun HomeDashboard(
             onToggleDailyQuoteBookmark = onToggleDailyQuoteBookmark,
             onOpenDailyQuote = onOpenDailyQuote,
             onOpenDesertFathersHub = onOpenDesertFathersHub,
-            modifier = Modifier.grow(1f, max = (if (dailyQuote != null) 126.dp else TODAY_CEILING) * room),
         )
-        ShortcutsRow(stackReadingCards, today, onOpenPsalter, onOpenZewotr)
+        ShortcutsRow(
+            stacked = stackReadingCards,
+            today = today,
+            onOpenPsalter = onOpenPsalter,
+            onOpenZewotr = onOpenZewotr,
+            onOpenMahlets = onOpenMahlets,
+            onOpenScriptures = onOpenScriptures,
+        )
     }
 }
 
 /**
- * How tall a growing block may become.
- *
- * A hero card given the whole surplus turns into a slab of green with two lines
- * of text adrift in it; past these heights the page is better served by the
- * space going between the blocks instead. ዛሬ stops a little above its own
- * height because the grid it carries can only use so much.
+ * Adaptive 2×2 shortcut grid (Psalter, Wudase Maryam, Mahlet, Scripture),
+ * stacked vertically when the page is narrow or at large font scales.
  */
-private val NOW_CEILING = 200.dp
-private val GITSAWE_CEILING = 168.dp
-private val TODAY_CEILING = 110.dp
-
-/** መዝሙረ ዳዊት and ውዳሴ ማርያም, side by side unless the page is too narrow for it. */
 @Composable
 private fun ShortcutsRow(
     stacked: Boolean,
     today: LocalDate,
     onOpenPsalter: () -> Unit,
     onOpenZewotr: () -> Unit,
+    onOpenMahlets: () -> Unit,
+    onOpenScriptures: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (stacked) {
-        Column(modifier.fillMaxWidth()) {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
             DailyPsalmCard(today, onOpenPsalter, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(Spacing.sm))
             ZewotrCard(onOpenZewotr, Modifier.fillMaxWidth())
+            MahletShortcutCard(onOpenMahlets, Modifier.fillMaxWidth())
+            ScripturesShortcutCard(onOpenScriptures, Modifier.fillMaxWidth())
         }
     } else {
-        // IntrinsicSize.Min so the pair matches the taller of the two rather
-        // than a guessed height — they read as one row either way.
-        Row(
-            modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        // IntrinsicSize.Min so each pair matches the taller of the two rather
+        // than a guessed height — they read as one balanced row either way.
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            DailyPsalmCard(today, onOpenPsalter, Modifier.weight(1f).fillMaxHeight())
-            ZewotrCard(onOpenZewotr, Modifier.weight(1f).fillMaxHeight())
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                DailyPsalmCard(today, onOpenPsalter, Modifier.weight(1f).fillMaxHeight())
+                ZewotrCard(onOpenZewotr, Modifier.weight(1f).fillMaxHeight())
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                MahletShortcutCard(onOpenMahlets, Modifier.weight(1f).fillMaxHeight())
+                ScripturesShortcutCard(onOpenScriptures, Modifier.weight(1f).fillMaxHeight())
+            }
         }
     }
 }
@@ -1041,13 +1018,12 @@ private fun GitsaweCard(
     SinqCard(
         onClick = onClick,
         accented = true,
-        fillMaxHeight = true,
+        fillMaxHeight = false,
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.md),
+        contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg),
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1077,18 +1053,29 @@ private fun GitsaweCard(
                         HomeReadingsState.Unavailable -> Text(s.contentMissingTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         is HomeReadingsState.Ready -> {
                             lectionaryTitle?.let {
+                                Spacer(Modifier.height(Spacing.xxs))
                                 Text(
                                     text = it,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            mezmur?.let {
+                                Spacer(Modifier.height(Spacing.xxs))
+                                Text(
+                                    text = "${s.sundayMezmurTitle} · $it",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            mezmur?.let { Text("${s.sundayMezmurTitle} · $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary) }
                         }
                     }
                 }
+                Spacer(Modifier.width(Spacing.sm))
                 Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -1126,7 +1113,6 @@ private fun TodayAndQuoteSection(
             onToggleHorizonMode = onToggleHorizonMode,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
                 .heightIn(min = 60.dp),
         )
         if (dailyQuote != null) {
@@ -1280,6 +1266,28 @@ private fun ZewotrCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
     ShortcutCard(
         title = s.wudaseMariam,
         caption = s.zewotrTselot,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun MahletShortcutCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
+    ShortcutCard(
+        title = s.mahletTitle,
+        caption = s.mahletSubtitle,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun ScripturesShortcutCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
+    ShortcutCard(
+        title = s.bibleTitle,
+        caption = s.scripturesTitle,
         onClick = onClick,
         modifier = modifier,
     )

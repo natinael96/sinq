@@ -7,6 +7,7 @@ import com.sinq.app.model.ScriptureBookMeta
 import com.sinq.app.model.ScriptureVerse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.*
 import java.util.concurrent.ConcurrentHashMap
 
@@ -59,16 +60,17 @@ object ScriptureRepository {
     }
 
     /** All Bible books except Psalms, which has its own translation selector. */
+    @OptIn(ExperimentalSerializationApi::class)
     suspend fun books(context: Context): List<ScriptureBookMeta> =
         manifestCache ?: withContext(Dispatchers.IO) {
             runCatching {
                 val assets = context.applicationContext.assets
-                val canon = json.parseToJsonElement(
-                    assets.open("$DIR/canon.json").readBytes().decodeToString()
-                ).jsonArray.associateBy { it.jsonObject["id"]!!.jsonPrimitive.content }
-                val meta = json.parseToJsonElement(
-                    assets.open("$DIR/$BIBLE_EDITION/meta.json").readBytes().decodeToString()
-                ).jsonObject
+                val canon = assets.open("$DIR/canon.json").use {
+                    json.decodeFromStream<JsonElement>(it)
+                }.jsonArray.associateBy { it.jsonObject["id"]!!.jsonPrimitive.content }
+                val meta = assets.open("$DIR/$BIBLE_EDITION/meta.json").use {
+                    json.decodeFromStream<JsonElement>(it)
+                }.jsonObject
                 meta["books"]!!.jsonArray.mapNotNull { node ->
                     val b = node.jsonObject
                     val id = b["id"]!!.jsonPrimitive.content
@@ -107,6 +109,7 @@ object ScriptureRepository {
      * [cache] false reads without populating the cache — the search indexer
      * walks every book once and must not evict what the reader is using.
      */
+    @OptIn(ExperimentalSerializationApi::class)
     suspend fun book(
         context: Context,
         key: String,
@@ -119,7 +122,7 @@ object ScriptureRepository {
             runCatching {
                 val meta = books(context.applicationContext).first { it.key == key }
                 val filename = if (meta.number == 19 && edition == BIBLE_EDITION) "19-psalms-1962.json" else "${meta.number.toString().padStart(2, '0')}-$key.json"
-                val raw = runCatching {
+                val stream = runCatching {
                     context.applicationContext.assets.open("$DIR/$edition/books/$filename")
                 }.getOrElse {
                     val match = context.applicationContext.assets.list("$DIR/$edition/books")
@@ -128,8 +131,9 @@ object ScriptureRepository {
                             slug == key || (key.startsWith("psalms") && slug.startsWith("psalms"))
                         } ?: throw it
                     context.applicationContext.assets.open("$DIR/$edition/books/$match")
-                }.readBytes().decodeToString()
-                parseBook(json.parseToJsonElement(raw).jsonObject, meta)
+                }
+                val root = stream.use { json.decodeFromStream<JsonElement>(it).jsonObject }
+                parseBook(root, meta)
             }.onFailure { Log.e(TAG, "Failed to load book $key from $edition", it) }
                 .getOrNull()?.also { if (cache) bookCache.put(cacheKey, it) }
         }
@@ -140,18 +144,19 @@ object ScriptureRepository {
         psalms(context, if (geez) PSALMS_GEEZ_EDITION else PSALMS_AMHARIC_EDITION)
 
     /** Load Psalms from the specified edition (Amharic, Ge'ez, or English NKJV). */
+    @OptIn(ExperimentalSerializationApi::class)
     suspend fun psalms(context: Context, edition: String): List<com.sinq.app.model.Section> =
         psalmCache[edition] ?: withContext(Dispatchers.IO) {
             CacheTrimmer.ensureRegistered(context)
             runCatching {
-                val raw = runCatching {
+                val stream = runCatching {
                     context.applicationContext.assets
-                        .open("$DIR/$edition/books/19-psalms.json").readBytes().decodeToString()
+                        .open("$DIR/$edition/books/19-psalms.json")
                 }.getOrElse {
                     context.applicationContext.assets
-                        .open("$DIR/gez/books/19-psalms.json").readBytes().decodeToString()
+                        .open("$DIR/gez/books/19-psalms.json")
                 }
-                json.parseToJsonElement(raw).jsonObject["chapters"]!!.jsonArray
+                stream.use { json.decodeFromStream<JsonElement>(it).jsonObject["chapters"]!!.jsonArray }
                     .mapNotNull { chapter ->
                         val c = chapter.jsonObject
                         val number = c["n"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null

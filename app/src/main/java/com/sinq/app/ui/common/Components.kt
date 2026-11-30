@@ -602,7 +602,7 @@ fun SinqOutlinedButton(
         modifier = modifier.heightIn(min = 48.dp),
         enabled = enabled,
         shape = CircleShape,
-        border = BorderStroke(1.dp, gold.copy(alpha = 0.42f)),
+        border = BorderStroke(1.dp, gold.copy(alpha = 0.62f)),
         colors = ButtonDefaults.outlinedButtonColors(
             contentColor = MaterialTheme.colorScheme.onBackground,
         ),
@@ -692,7 +692,10 @@ fun SinqTimePickerDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismiss) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
                         Text(s.cancel)
                     }
                     Spacer(Modifier.width(Spacing.sm))

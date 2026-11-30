@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -60,10 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sinq.app.data.SettingsRepository
 import com.sinq.app.data.SynaxariumRepository
-import com.sinq.app.data.UserDataRepository
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Menu
-import com.sinq.app.model.Bookmark
 import com.sinq.app.model.SynaxariumDay
 import com.sinq.app.model.SynaxariumEdition
 import com.sinq.app.model.SynaxariumEntry
@@ -226,27 +222,6 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
         selB = b
     }
 
-    val bookmarks by UserDataRepository.bookmarks(context).collectAsState(initial = emptyList())
-    val bookmarkedIds = remember(bookmarks) {
-        bookmarks.filter { it.hourId == "sinksar_verse" }.mapTo(HashSet()) { it.sectionId }
-    }
-
-    fun mark(sectionId: String, title: String, rawText: String) {
-        scope.launch {
-            UserDataRepository.toggleBookmark(
-                context,
-                Bookmark(
-                    hourId = "sinksar_verse",
-                    hourName = s.bookmarkGroupSynaxarium,
-                    sectionId = sectionId,
-                    title = title,
-                    subtitle = snippet(rawText),
-                    route = "synaxarium/$epochDay?section=${android.net.Uri.encode(sectionId)}",
-                ),
-            )
-        }
-    }
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -392,12 +367,6 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
                                     isEnglish = edition == SynaxariumEdition.ENGLISH,
                                     selected = key in selRange,
                                     onTap = { tapAt(key) },
-                                    // The bookmark sits on the paragraph that
-                                    // opens the commemoration, not on every one.
-                                    bookmarked = if (p == 0) sectionId in bookmarkedIds else null,
-                                    onToggleBookmark = {
-                                        mark(sectionId, entry.heading.ifBlank { s.synaxariumTitle }, entry.text)
-                                    },
                                 )
                             }
                         }
@@ -428,15 +397,10 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
 
                 day.reading?.let { reading ->
                     item(key = "reading") {
-                        val sectionId = "sinksar:${eth.month}-${eth.day}:reading"
                         ReadingBlock(
                             reading = reading,
                             fontSp = bodyFontSp,
                             liturgicalPunctuation = sinksarpunctuation,
-                            bookmarked = sectionId in bookmarkedIds,
-                            onToggleBookmark = {
-                                mark(sectionId, s.sinksarReading, reading.text)
-                            },
                         )
                     }
                 }
@@ -605,67 +569,48 @@ private fun NarrativePara(
     isEnglish: Boolean = false,
     selected: Boolean = false,
     onTap: (() -> Unit)? = null,
-    /** Null on every paragraph but a commemoration's first, which carries it. */
-    bookmarked: Boolean? = null,
-    onToggleBookmark: () -> Unit = {},
 ) {
-    val s = LocalStrings.current
-    Box(Modifier.fillMaxWidth()) {
-        androidx.compose.foundation.text.selection.SelectionContainer {
-            Text(
-                text = buildAnnotatedString {
-                    if (number > 0) {
-                        withStyle(
-                            SpanStyle(
-                                color = MaterialTheme.colorScheme.secondary,
-                                fontSize = scaledReadingSp(fontSp) * 0.85f,
-                            ),
-                        ) {
-                            if (isEnglish) {
-                                append("$number. ")
-                            } else {
-                                append(geezNumeral(number))
-                                if (liturgicalPunctuation) {
-                                    append("፡")
-                                }
+    val sinqColors = com.sinq.app.ui.theme.LocalSinqColors.current
+    androidx.compose.foundation.text.selection.SelectionContainer {
+        Text(
+            text = buildAnnotatedString {
+                if (number > 0) {
+                    withStyle(
+                        SpanStyle(
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontSize = scaledReadingSp(fontSp) * 0.85f,
+                        ),
+                    ) {
+                        if (isEnglish) {
+                            append("$number. ")
+                        } else {
+                            append(geezNumeral(number))
+                            if (liturgicalPunctuation) {
+                                append("፡")
                             }
                         }
-                        if (!isEnglish) append(" ")
                     }
-                    if (isEnglish) {
-                        append(text)
-                    } else {
-                        // SINKSAR: the day's whole subject is the saint, so the
-                        // saint's name reddens here as it does in a መልክእ.
-                        appendRubricated(
-                            text,
-                            sinqColors.arke,
-                            com.sinq.app.ui.books.Rubrication.Scope.SINKSAR,
-                        )
-                    }
-                },
-                style = readingBodyStyle(fontSp),
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .paragraphSelection(selected, onTap)
-                    .padding(bottom = 18.dp, end = if (bookmarked != null) 40.dp else 0.dp),
-            )
-        }
-        if (bookmarked != null) {
-            IconButton(
-                onClick = onToggleBookmark,
-                modifier = Modifier.align(Alignment.TopEnd),
-            ) {
-                Icon(
-                    imageVector = if (bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                    contentDescription = if (bookmarked) s.removeAction else s.bookmarkAction,
-                    tint = if (bookmarked) MaterialTheme.colorScheme.secondary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(com.sinq.app.ui.theme.IconSize.small),
-                )
-            }
-        }
+                    if (!isEnglish) append(" ")
+                }
+                if (isEnglish) {
+                    append(text)
+                } else {
+                    // SINKSAR: the day's whole subject is the saint, so the
+                    // saint's name reddens here as it does in a መልክእ.
+                    appendRubricated(
+                        text,
+                        sinqColors.arke,
+                        com.sinq.app.ui.books.Rubrication.Scope.SINKSAR,
+                    )
+                }
+            },
+            style = readingBodyStyle(fontSp),
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier
+                .fillMaxWidth()
+                .paragraphSelection(selected, onTap)
+                .padding(bottom = 18.dp),
+        )
     }
 }
 
@@ -793,11 +738,8 @@ private fun ArkeVerse(
 private fun ReadingBlock(
     reading: SynaxariumReading,
     fontSp: Int,
-    bookmarked: Boolean,
-    onToggleBookmark: () -> Unit,
     liturgicalPunctuation: Boolean = true,
 ) {
-    val s = LocalStrings.current
     Box(Modifier.fillMaxWidth().padding(bottom = Spacing.md)) {
         androidx.compose.foundation.text.selection.SelectionContainer {
             Column(
@@ -805,7 +747,7 @@ private fun ReadingBlock(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 46.dp),
+                    .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
@@ -832,18 +774,6 @@ private fun ReadingBlock(
                 }
             }
         }
-        IconButton(
-            onClick = onToggleBookmark,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp),
-        ) {
-            Icon(
-                imageVector = if (bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                contentDescription = if (bookmarked) s.removeAction else s.bookmarkAction,
-                tint = if (bookmarked) MaterialTheme.colorScheme.secondary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(com.sinq.app.ui.theme.IconSize.small),
-            )
-        }
     }
 }
 
@@ -859,12 +789,6 @@ private fun synaxariumShareBody(day: SynaxariumDay): String = buildString {
         it.cite?.let { c -> append("\n"); append(c) }
     }
 }.trim()
-
-/** A short one-line preview of an entry's body for the bookmarks list. */
-private fun snippet(rawText: String): String {
-    val clean = rawText.replace('\n', ' ').trim()
-    return if (clean.length > 90) clean.take(89).trimEnd() + "…" else clean
-}
 
 /**
  * The day's commemorations, to jump by.

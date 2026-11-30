@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -38,6 +39,7 @@ object CorpusIndexer {
 
         db.beginTransaction()
         try {
+            db.execSQL("DELETE FROM corpus_docs;")
             val stmt = db.compileStatement(
                 """
                 INSERT INTO corpus_docs (
@@ -62,12 +64,7 @@ object CorpusIndexer {
                 stmt.clearBindings()
             }
 
-            db.execSQL(
-                """
-                INSERT INTO corpus_fts (docid, title, folded)
-                SELECT id, title, folded FROM corpus_docs;
-                """.trimIndent(),
-            )
+            db.execSQL("INSERT INTO corpus_fts(corpus_fts) VALUES('rebuild');")
             db.execSQL("INSERT INTO corpus_fts(corpus_fts) VALUES('optimize');")
 
             db.setTransactionSuccessful()
@@ -99,7 +96,9 @@ object CorpusIndexer {
                 val chapters = bookObj["chapters"]?.jsonArray.orEmpty()
                 for (chEl in chapters) {
                     val chObj = chEl.jsonObject
-                    val chapterNum = chObj["chapter"]?.jsonPrimitive?.int ?: 1
+                    val chapterNum = chObj["chapter"]?.jsonPrimitive?.intOrNull
+                        ?: chObj["n"]?.jsonPrimitive?.intOrNull
+                        ?: 1
                     val verses = chObj["verses"]?.jsonArray.orEmpty()
                     val starts = ArrayList<Int>(verses.size)
                     val numbers = ArrayList<Int>(verses.size)
@@ -110,7 +109,7 @@ object CorpusIndexer {
                         val vText = vObj["t"]?.jsonPrimitive?.contentOrNull
                             ?: vObj["text"]?.jsonPrimitive?.contentOrNull
                             ?: ""
-                        val n = vObj["n"]?.jsonPrimitive?.int ?: (i + 1)
+                        val n = vObj["n"]?.jsonPrimitive?.intOrNull ?: (i + 1)
                         if (i > 0) curLen += 1
                         starts.add(curLen)
                         numbers.add(n)

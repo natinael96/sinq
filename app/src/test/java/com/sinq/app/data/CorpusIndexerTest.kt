@@ -24,15 +24,15 @@ class CorpusIndexerTest {
         // Verify each source is represented and matches corpus db
         assertEquals(setOf("SCRIPTURE", "SYNAXARIUM", "BOOK", "WUDASE", "HOUR", "PSALTER"), bySource.keys)
 
-        assertEquals(1188, bySource["SCRIPTURE"]?.size)
+        assertEquals(1610, bySource["SCRIPTURE"]?.size)
         assertEquals(108, bySource["BOOK"]?.size)
         assertEquals(181, bySource["HOUR"]?.size)
         assertEquals(300, bySource["PSALTER"]?.size)
         assertEquals(10, bySource["WUDASE"]?.size)
         assertEquals(1242, bySource["SYNAXARIUM"]?.size)
 
-        // Verify total document count matches the target corpus size (3,029 docs)
-        assertEquals(3029, docs.size)
+        // Verify total document count matches the target corpus size (3,451 docs)
+        assertEquals(3451, docs.size)
 
         // Verify documents have non-blank fields
         val blankDocs = docs.filter { it.folded.isBlank() }
