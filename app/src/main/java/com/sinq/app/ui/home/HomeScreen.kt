@@ -1012,7 +1012,7 @@ private fun HoursLine(next: Hour?, onOpenAll: () -> Unit, modifier: Modifier = M
 @Composable
 private fun EmptyHoursCard(onClick: () -> Unit) {
     val s = LocalStrings.current
-    SinqCard(onClick = onClick, accented = true, contentPadding = PaddingValues(Spacing.lg)) {
+    SinqCard(onClick = onClick, bordered = false, contentPadding = PaddingValues(Spacing.lg)) {
         Text(s.hoursHeader, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         Text(s.manageHours, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
     }
@@ -1045,7 +1045,7 @@ private fun GitsaweCard(
 
     SinqCard(
         onClick = onClick,
-        accented = true,
+        bordered = false,
         fillMaxHeight = false,
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg),
@@ -1236,6 +1236,7 @@ private fun ShortcutCard(
     SinqCard(
         onClick = onClick,
         modifier = modifier,
+        bordered = false,
         contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm),
     ) {
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

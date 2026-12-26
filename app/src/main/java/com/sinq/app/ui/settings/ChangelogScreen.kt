@@ -53,6 +53,17 @@ internal data class ReleaseNote(
 
 internal val releaseHistory = listOf(
     ReleaseNote(
+        version = "1.9.1",
+        title = "A Lighter Home",
+        titleAm = "ቀለል ያለ የመነሻ ገጽ",
+        changes = listOf(
+            "The cards and buttons on Home no longer have borders.",
+        ),
+        changesAm = listOf(
+            "በመነሻ ገጽ ላይ ያሉ ካርዶችና አዝራሮች ዙሪያ የነበረው መስመር ተወግዷል።",
+        ),
+    ),
+    ReleaseNote(
         version = "1.9.0",
         title = "Clearer, Steadier and Easier to Pick Up Again",
         titleAm = "ይበልጥ ግልጽ፣ የተረጋጋ እና ከቆሙበት የሚቀጥል",
