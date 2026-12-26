@@ -193,6 +193,7 @@ private fun LibraryCard(
     onClick: () -> Unit,
 ) {
     SinqCard(
+        bordered = false,
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,

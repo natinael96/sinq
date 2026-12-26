@@ -309,7 +309,7 @@ fun SinqCard(
     enabled: Boolean = true,
     /** Draw attention to this card without changing its shape or size. */
     accented: Boolean = false,
-    /** ቤት sets its cards on the page by their colour alone, with no line around them. */
+    /** ቤት, መጻሕፍት and ቅንብሮች set their cards on the page by colour alone, with no line around them. */
     bordered: Boolean = true,
     contentPadding: androidx.compose.foundation.layout.PaddingValues =
         androidx.compose.foundation.layout.PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg),
