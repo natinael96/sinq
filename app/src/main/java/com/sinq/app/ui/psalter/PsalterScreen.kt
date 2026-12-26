@@ -266,9 +266,11 @@ fun PsalterScreen(
         val place = UserDataRepository.readerPosition(context, if (daily) PSALTER_TODAY else PSALTER_WHOLE)
             ?.takeIf { !daily || it.index == today.toEpochDay().toInt() }
         val target = shown.indexOfFirst { it.id == place?.sectionId }
-        if (target >= 0) when (readingMode) {
-            ReadingMode.VERTICAL -> listState.scrollToItem(target + headerCount(), place?.offset ?: 0)
-            ReadingMode.HORIZONTAL -> pagerState.scrollToPage(target)
+        when (readingMode) {
+            ReadingMode.VERTICAL ->
+                if (target >= 0) listState.scrollToItem(target + headerCount(), place?.offset ?: 0)
+                else listState.scrollToItem(0)
+            ReadingMode.HORIZONTAL -> pagerState.scrollToPage(target.coerceAtLeast(0))
         }
         placed = true
     }
@@ -406,6 +408,8 @@ fun PsalterScreen(
                             secondaryActionLabel = if (daily) s.wholePsalter else s.dailyPsalms,
                             onSecondaryAction = {
                                 daily = !daily
+                                // The other list has a place of its own to land on.
+                                placed = false
                                 anchor = -1
                             },
                             readingMode = readingMode,
@@ -467,7 +471,7 @@ fun PsalterScreen(
                     geez = geez,
                     modifier = Modifier.fillMaxSize().padding(contentPadding),
                     onOpen = onOpenBook,
-                    onWholePsalter = { daily = false },
+                    onWholePsalter = { daily = false; placed = false },
                 )
             } else when (readingMode) {
                 ReadingMode.VERTICAL -> {
