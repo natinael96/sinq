@@ -95,7 +95,7 @@ class PrayerClockWidgetProvider : AppWidgetProvider() {
         canvas.scale(pixels / 300f, pixels / 300f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val font = runCatching { ResourcesCompat.getFont(context, R.font.abyssinica_sil) }.getOrNull() ?: Typeface.DEFAULT
-        val gold = 0xFFE4BC5A.toInt()
+        val gold = 0xFFE0BC65.toInt()
         val green = 0xFF10382F.toInt()
         fun line(color: Int, width: Float) { paint.color = color; paint.strokeWidth = width; paint.style = Paint.Style.STROKE }
         fun text(value: String, y: Float, size: Float, color: Int, face: Typeface = Typeface.DEFAULT) {

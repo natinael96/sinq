@@ -1,5 +1,6 @@
 package com.sinq.app.ui.reading
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -83,7 +82,6 @@ data class ReadingCardPlan(
 
 // Flame color constants (independent of theme)
 private val FlameBodyOrange = Color(0xFFE8913A)
-private val FlameMidAmber = Color(0xFFF2B04A)
 private val FlameCoreYellow = Color(0xFFFFE9A8)
 private val FlameGlow = Color(0xFFE8913A).copy(alpha = 0.22f)
 
@@ -207,7 +205,8 @@ fun CandleProgress(
             center = Offset(flameX, flameMidY),
         )
 
-        // 3b. Outer flame body: cubicTo teardrop with vertical gradient
+        // 3b. Outer flame body: cubicTo teardrop. A flat colour, because the
+        // gradient it had could come out solid black.
         outerPath.reset()
         outerPath.moveTo(flameX, baselineY)
         outerPath.cubicTo(
@@ -230,11 +229,7 @@ fun CandleProgress(
 
         drawPath(
             path = outerPath,
-            brush = Brush.verticalGradient(
-                colors = listOf(FlameMidAmber, FlameBodyOrange),
-                startY = tipY,
-                endY = baselineY,
-            ),
+            color = FlameBodyOrange,
         )
 
         // 3c. Inner core: pale yellow core
@@ -297,9 +292,9 @@ fun ReadingCard(
     }
 
     val buttonText = when (plan.state) {
-        ReadingProgressState.NOT_STARTED -> if (s.isAmharic) "ንባብ ጀምር" else "Start reading"
-        ReadingProgressState.IN_PROGRESS -> if (s.isAmharic) "ቀጥል" else "Continue"
-        ReadingProgressState.FINISHED -> if (s.isAmharic) "እንደገና አንብብ" else "Read again"
+        ReadingProgressState.NOT_STARTED -> s.startReading
+        ReadingProgressState.IN_PROGRESS -> s.readingContinue
+        ReadingProgressState.FINISHED -> s.readingAgain
     }
 
     val effectiveProgress = when (plan.state) {
@@ -322,7 +317,7 @@ fun ReadingCard(
     CompositionLocalProvider(LocalDensity provides cappedDensity) {
         Surface(
             onClick = onContinue,
-            shape = RoundedCornerShape(18.dp),
+            shape = MaterialTheme.shapes.large,
             color = sinq.hero,
             contentColor = sinq.onHero,
             modifier = modifier

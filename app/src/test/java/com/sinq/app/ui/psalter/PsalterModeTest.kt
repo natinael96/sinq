@@ -6,18 +6,13 @@ import org.junit.Test
 class PsalterModeTest {
 
     @Test
-    fun `psalter language toggle cycles amharic then geez then english`() {
-        var mode = PsalterMode.AMHARIC
-        mode = mode.next()
-        assertEquals(PsalterMode.GEEZ, mode)
+    fun `the edition last read in is the one reopened`() {
+        PsalterMode.entries.forEach { assertEquals(it, PsalterMode.of(it.name)) }
+    }
 
-        mode = mode.next()
-        assertEquals(PsalterMode.ENGLISH, mode)
-
-        mode = mode.next()
-        assertEquals(PsalterMode.PARALLEL_AMH_GEEZ, mode)
-
-        mode = mode.next()
-        assertEquals(PsalterMode.AMHARIC, mode)
+    @Test
+    fun `nothing stored, or something unknown, opens in amharic`() {
+        assertEquals(PsalterMode.AMHARIC, PsalterMode.of(""))
+        assertEquals(PsalterMode.AMHARIC, PsalterMode.of("LATIN"))
     }
 }

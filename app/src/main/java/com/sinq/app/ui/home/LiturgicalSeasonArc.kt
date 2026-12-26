@@ -1,5 +1,6 @@
 package com.sinq.app.ui.home
 
+import com.sinq.app.ui.common.numeral
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ data class SeasonProgress(
     val name: String,
     val detail: String,
     val progress: Float,
+    val day: Int,
 )
 
 fun computeSeasonProgress(date: LocalDate, s: Strings): SeasonProgress {
@@ -44,24 +46,24 @@ fun computeSeasonProgress(date: LocalDate, s: Strings): SeasonProgress {
         // Fast of Nineveh (3 days)
         daysFromNineveh in 0..2 -> {
             val day = daysFromNineveh + 1
-            val title = if (s.isAmharic) "ጾመ ነነዌ" else "Fast of Nineveh"
-            val detail = if (s.isAmharic) "ቀን $day ከ 3" else "Day $day of 3"
-            SeasonProgress(title, detail, day / 3f)
+            val title = s.seasonNineveh
+            val detail = s.seasonDay(day, 3)
+            SeasonProgress(title, detail, day / 3f, day)
         }
         // Great Lent (55 days): Nineveh + 14 to Nineveh + 68
         daysFromNineveh in 14..68 -> {
             val day = daysFromNineveh - 14 + 1
             val week = ((day - 1) / 7) + 1
-            val title = if (s.isAmharic) "ዓቢይ ጾም" else "Great Lent"
-            val detail = if (s.isAmharic) "ሳምንት $week · ቀን $day ከ 55" else "Week $week · Day $day of 55"
-            SeasonProgress(title, detail, (day / 55f).coerceIn(0f, 1f))
+            val title = s.seasonLent
+            val detail = s.seasonWeekDay(week, day, 55)
+            SeasonProgress(title, detail, (day / 55f).coerceIn(0f, 1f), day)
         }
         // 50 Days of Joy (በዓለ ሃምሳ): Nineveh + 69 to Nineveh + 118
         daysFromNineveh in 69..118 -> {
             val day = daysFromNineveh - 69 + 1
-            val title = if (s.isAmharic) "በዓለ ሃምሳ" else "50 Days of Joy"
-            val detail = if (s.isAmharic) "ቀን $day ከ 50" else "Day $day of 50"
-            SeasonProgress(title, detail, (day / 50f).coerceIn(0f, 1f))
+            val title = s.seasonFifty
+            val detail = s.seasonDay(day, 50)
+            SeasonProgress(title, detail, (day / 50f).coerceIn(0f, 1f), day)
         }
         // Season of Tsige (መስከረም 26 - ኅዳር 5 = 40 days)
         (eth.month == 1 && eth.day >= 26) || (eth.month == 2) || (eth.month == 3 && eth.day <= 5) -> {
@@ -70,34 +72,34 @@ fun computeSeasonProgress(date: LocalDate, s: Strings): SeasonProgress {
                 2 -> 5 + eth.day
                 else -> 35 + eth.day
             }
-            val title = if (s.isAmharic) "ዘመነ ጽጌ" else "Season of Flowers"
-            val detail = if (s.isAmharic) "ቀን $day ከ 40" else "Day $day of 40"
-            SeasonProgress(title, detail, (day / 40f).coerceIn(0f, 1f))
+            val title = s.seasonTsige
+            val detail = s.seasonDay(day, 40)
+            SeasonProgress(title, detail, (day / 40f).coerceIn(0f, 1f), day)
         }
         // Fast of the Prophets / Advent (ኅዳር 15 - ታኅሣሥ 28 = 44 days)
         (eth.month == 3 && eth.day >= 15) || (eth.month == 4 && eth.day <= 28) -> {
             val day = if (eth.month == 3) eth.day - 14 else 16 + eth.day
-            val title = if (s.isAmharic) "ጾመ ነቢያት" else "Fast of the Prophets"
-            val detail = if (s.isAmharic) "ቀን $day ከ 44" else "Day $day of 44"
-            SeasonProgress(title, detail, (day / 44f).coerceIn(0f, 1f))
+            val title = s.seasonProphets
+            val detail = s.seasonDay(day, 44)
+            SeasonProgress(title, detail, (day / 44f).coerceIn(0f, 1f), day)
         }
         // Fast of the Assumption / Filseta (ነሐሴ 1 - ነሐሴ 16 = 16 days)
         eth.month == 12 && eth.day in 1..16 -> {
-            val title = if (s.isAmharic) "ጾመ ፍልሰታ" else "Fast of the Assumption"
-            val detail = if (s.isAmharic) "ቀን ${eth.day} ከ 16" else "Day ${eth.day} of 16"
-            SeasonProgress(title, detail, (eth.day / 16f).coerceIn(0f, 1f))
+            val title = s.seasonFilseta
+            val detail = s.seasonDay(eth.day, 16)
+            SeasonProgress(title, detail, (eth.day / 16f).coerceIn(0f, 1f), eth.day)
         }
         // Pagumen (5 or 6 days)
         eth.month == 13 -> {
-            val title = if (s.isAmharic) "ጳጉሜን" else "Pagumen"
-            val detail = if (s.isAmharic) "ቀን ${eth.day}" else "Day ${eth.day}"
-            SeasonProgress(title, detail, (eth.day / 6f).coerceIn(0f, 1f))
+            val title = s.ethMonths.last()
+            val detail = s.seasonDay(eth.day, EthiopianDate.pagumeLength(year))
+            SeasonProgress(title, detail, (eth.day.toFloat() / EthiopianDate.pagumeLength(year)).coerceIn(0f, 1f), eth.day)
         }
         // Ordinary Season / Month Progress
         else -> {
             val title = s.ethMonths.getOrElse(eth.month - 1) { "ዘመን" }
-            val detail = if (s.isAmharic) "ቀን ${eth.day} ከ 30" else "Day ${eth.day} of 30"
-            SeasonProgress(title, detail, (eth.day / 30f).coerceIn(0f, 1f))
+            val detail = s.seasonDay(eth.day, 30)
+            SeasonProgress(title, detail, (eth.day / 30f).coerceIn(0f, 1f), eth.day)
         }
     }
 }
@@ -105,7 +107,6 @@ fun computeSeasonProgress(date: LocalDate, s: Strings): SeasonProgress {
 @Composable
 fun LiturgicalSeasonArc(
     today: LocalDate,
-    onClick: () -> Unit = {},
     scale: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
@@ -113,9 +114,7 @@ fun LiturgicalSeasonArc(
     val progress = remember(today, s) { computeSeasonProgress(today, s) }
 
     Row(
-        modifier = modifier
-            .clickable(onClick = onClick)
-            .semantics { role = Role.Button },
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.End,
     ) {
@@ -150,7 +149,7 @@ fun LiturgicalSeasonArc(
                 strokeWidth = 3.dp,
             )
             Text(
-                text = "${(progress.progress * 100).toInt()}%",
+                text = s.numeral(progress.day),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )

@@ -50,4 +50,10 @@ class PrayerScheduleTest {
         // 21:00 suggests compline, which this user has hidden.
         assertNull(PrayerSchedule.currentHourId(hours, LocalTime.of(21, 0)))
     }
+
+    @Test
+    fun `after the last hour comes tomorrow's first`() {
+        assertEquals(hours.first(), PrayerSchedule.nextInCycle(hours, hours.last().id))
+        assertNull(PrayerSchedule.nextInCycle(hours.take(1), hours.first().id))
+    }
 }

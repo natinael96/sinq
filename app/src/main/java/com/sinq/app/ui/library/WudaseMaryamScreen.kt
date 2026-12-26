@@ -129,7 +129,8 @@ private sealed interface WudasePage {
 fun WudaseMaryamScreen(
     onBack: () -> Unit,
     initialSectionId: String? = null,
-    initialGeez: Boolean = false,
+    /** Null reads in the edition last chosen here. */
+    initialGeez: Boolean? = null,
     onWriteNote: ((String, String) -> Unit)? = null,
     onOpenBook: (String) -> Unit = {},
     onOpenPrayerList: () -> Unit = {},
@@ -146,7 +147,10 @@ fun WudaseMaryamScreen(
     val fontStep by SettingsRepository.fontStep(context).collectAsState(initial = SettingsRepository.DEFAULT_FONT_STEP)
     val bodyFontSp = FONT_STEPS_SP[fontStep.coerceIn(0, FONT_STEPS_SP.lastIndex)]
 
-    var geez by rememberSaveable { mutableStateOf(initialGeez) }
+    var chosenGeez by rememberSaveable { mutableStateOf(initialGeez) }
+    val storedEdition by SettingsRepository.readerEdition(context, "wudase").collectAsState(initial = null)
+    val editionKnown = chosenGeez != null || storedEdition != null
+    val geez = chosenGeez ?: (storedEdition == "gez")
 
     val data = contentResult?.getOrNull()
     val sections = data?.sections ?: emptyList()
@@ -215,9 +219,18 @@ fun WudaseMaryamScreen(
                         subtitle = shown?.let { if (geez) it.titleGe else it.titleAm },
                         onBack = onBack,
                         actions = {
-                            com.sinq.app.ui.common.EditionToggle(
-                                geez = geez,
-                                onToggle = { geez = !geez },
+                            com.sinq.app.ui.common.EditionMenu(
+                                options = listOf(
+                                    com.sinq.app.ui.common.EditionOption(false, s.wudaseLangAmharic),
+                                    com.sinq.app.ui.common.EditionOption(true, s.wudaseLangGeez),
+                                ),
+                                selected = geez,
+                                onSelect = { ge ->
+                                    chosenGeez = ge
+                                    scope.launch {
+                                        SettingsRepository.setReaderEdition(context, "wudase", if (ge) "gez" else "am")
+                                    }
+                                },
                             )
                             com.sinq.app.ui.common.ReaderToolsMenu(
                                 fontStep = fontStep,
@@ -272,7 +285,7 @@ fun WudaseMaryamScreen(
         },
     ) { innerPadding ->
         val contentPadding = if (isImmersive) PaddingValues(0.dp) else innerPadding
-        if (contentResult == null) {
+        if (contentResult == null || !editionKnown) {
             LoadingPanel(Modifier.padding(contentPadding))
             return@Scaffold
         }
@@ -486,7 +499,7 @@ private fun WudaseControlBar(
             state = trackState,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.screen, vertical = 6.dp),
+                .padding(horizontal = Spacing.screen),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -495,12 +508,15 @@ private fun WudaseControlBar(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
+                        .selectable(selected = isSel, role = Role.Tab, onClick = { onSelectPage(i) })
+                        .heightIn(min = 48.dp)
+                        // The pill sits inside its 48dp touch area.
+                        .padding(vertical = 8.dp)
                         .then(
-                            if (isSel) Modifier.background(MaterialTheme.colorScheme.primary)
+                            if (isSel) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
                             else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                         )
-                        .clickable { onSelectPage(i) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

@@ -30,4 +30,8 @@ object PrayerSchedule {
         val i = hours.indexOfFirst { it.id == hourId }
         return if (i >= 0 && i < hours.lastIndex) hours[i + 1] else null
     }
+
+    /** What follows [hourId], coming round to tomorrow's first hour after the last. */
+    fun nextInCycle(hours: List<Hour>, hourId: String): Hour? =
+        next(hours, hourId) ?: hours.firstOrNull()?.takeIf { it.id != hourId }
 }

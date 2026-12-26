@@ -25,11 +25,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Church
@@ -117,7 +116,7 @@ fun WhatsNewTour(
                     ) {
                         Text(
                             text = tour.title.pick(isAmharic).ifBlank {
-                                if (isAmharic) "ምን አዲስ ነገር አለ?" else "What's New in Sinq"
+                                s.whatsNewTitle
                             },
                             style = MaterialTheme.typography.titleMedium.inReadingFont(),
                             fontWeight = FontWeight.Bold,
@@ -127,7 +126,7 @@ fun WhatsNewTour(
                         )
                         if (tour.version.isNotBlank()) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = MaterialTheme.shapes.extraSmall,
                                 color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
                             ) {
@@ -146,7 +145,7 @@ fun WhatsNewTour(
                     IconButton(onClick = onDone) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = if (isAmharic) "ዝጋ" else "Close",
+                            contentDescription = s.close,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -298,7 +297,7 @@ private fun TourPageContent(
         val kicker = page.kicker.pick(isAmharic)
         if (kicker.isNotBlank()) {
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = MaterialTheme.shapes.small,
                 color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
             ) {
@@ -327,7 +326,7 @@ private fun TourPageContent(
 
         // ── 4. Illuminated Content Card ─────────────────────────────────────
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
             modifier = Modifier.fillMaxWidth(),
@@ -352,7 +351,7 @@ private fun TourPageContent(
                     ) {
                         tags.forEach { tag ->
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = MaterialTheme.shapes.extraSmall,
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                             ) {
@@ -377,7 +376,7 @@ private fun TourPageContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -394,7 +393,7 @@ private fun TourPageContent(
                     )
                     Spacer(Modifier.width(Spacing.sm))
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                         contentDescription = null,
                         modifier = Modifier.size(IconSize.small),
                     )
@@ -457,10 +456,7 @@ private fun TourBottomBar(
         Spacer(Modifier.height(Spacing.xs))
 
         Text(
-            text = if (isAmharic)
-                "ገጽ ${geezNumeral(currentPage + 1)} ከ ${geezNumeral(pageCount)}"
-            else
-                "Page ${currentPage + 1} of $pageCount",
+            text = LocalStrings.current.pageOf(currentPage + 1, pageCount),
             style = MaterialTheme.typography.labelSmall.inReadingFont(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -476,7 +472,7 @@ private fun TourBottomBar(
             if (currentPage > 0) {
                 OutlinedButton(
                     onClick = onBack,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Icon(
@@ -500,7 +496,7 @@ private fun TourBottomBar(
             if (isLast) {
                 Button(
                     onClick = onNext,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.secondary,
                         contentColor = MaterialTheme.colorScheme.onSecondary,
@@ -521,7 +517,7 @@ private fun TourBottomBar(
             } else {
                 Button(
                     onClick = onNext,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -534,7 +530,7 @@ private fun TourBottomBar(
                     )
                     Spacer(Modifier.width(Spacing.xs))
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                         contentDescription = null,
                         modifier = Modifier.size(IconSize.small),
                     )
@@ -551,13 +547,14 @@ private fun EmptyWhatsNewScreen(
     isAmharic: Boolean,
     onDone: () -> Unit,
 ) {
+    val s = LocalStrings.current
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = if (isAmharic) "ምን አዲስ ነገር አለ?" else "What's New in Sinq",
+                        text = s.whatsNewTitle,
                         style = MaterialTheme.typography.titleMedium.inReadingFont(),
                         fontWeight = FontWeight.Bold,
                     )
@@ -566,7 +563,7 @@ private fun EmptyWhatsNewScreen(
                     IconButton(onClick = onDone) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = if (isAmharic) "ዝጋ" else "Close",
+                            contentDescription = s.close,
                         )
                     }
                 },
@@ -603,7 +600,7 @@ private fun EmptyWhatsNewScreen(
             Spacer(Modifier.height(Spacing.lg))
 
             Text(
-                text = if (isAmharic) "አዲስ የተለወጠ ነገር የለም" else "No New Updates",
+                text = s.noNewUpdates,
                 style = MaterialTheme.typography.titleLarge.inReadingFont(),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -612,10 +609,7 @@ private fun EmptyWhatsNewScreen(
             Spacer(Modifier.height(Spacing.sm))
 
             Text(
-                text = if (isAmharic)
-                    "ለእትም v$version ዝርዝር የጉብኝት ገጾች አልተዘጋጁም። ሙሉውን የለውጥ ታሪክ በቅንብሮች ስር ማግኘት ይችላሉ።"
-                else
-                    "No feature tour is available for v$version. View the full changelog under Settings.",
+                text = s.noTourFor(version),
                 style = MaterialTheme.typography.bodyMedium.inReadingFont(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -625,9 +619,9 @@ private fun EmptyWhatsNewScreen(
 
             Button(
                 onClick = onDone,
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
             ) {
-                Text(if (isAmharic) "ተመለስ" else "Back")
+                Text(s.back)
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.sinq.app.data
 
+import com.sinq.app.reminders.ChecklistReminderScheduler
 import android.content.Context
 import com.sinq.app.model.DayContext
 import com.sinq.app.model.JournalEntry
@@ -56,6 +57,10 @@ object JournalRepository {
 
     fun draftCount(context: Context): Flow<Int> = dao(context).draftCount()
 
+    /** Every entry that carries tasks, for re-arming their reminders. */
+    suspend fun checklists(context: Context): List<JournalEntry> =
+        dao(context).all().filter { it.kind.hasTasks }
+
     suspend fun byId(context: Context, id: String): JournalEntry? {
         val entry = dao(context).byId(id) ?: return null
         return if (entry.kind == JournalKind.CONFESSION_DRAFT) {
@@ -106,7 +111,7 @@ object JournalRepository {
         now: Long = System.currentTimeMillis(),
     ): Boolean {
         if (entry.body.isBlank()) {
-            dao(context).deleteById(entry.id)
+            delete(context, entry.id)
             return false
         }
         val toStore = if (entry.kind == JournalKind.CONFESSION_DRAFT) {
@@ -136,7 +141,13 @@ object JournalRepository {
         writeScope.launch { save(app, entry) }
     }
 
-    suspend fun delete(context: Context, id: String) = dao(context).deleteById(id)
+    suspend fun delete(context: Context, id: String) {
+        // Its reminders go with it: a deleted task has nothing left to ring for.
+        dao(context).byId(id)?.takeIf { it.kind.hasTasks }?.let {
+            ChecklistReminderScheduler.cancelAll(context, id, it.body)
+        }
+        dao(context).deleteById(id)
+    }
 
     /** The "confessed" action: every ንስሐ draft, gone. */
     suspend fun dischargeDrafts(context: Context) = dao(context).deleteAllDrafts()
@@ -168,15 +179,20 @@ object JournalRepository {
             val current = existing[candidate.id] ?: return@filter true
             candidate.updatedAt > current.updatedAt
         }
-        if (toWrite.isNotEmpty()) dao(context).upsertAll(toWrite)
+        if (toWrite.isNotEmpty()) {
+            dao(context).upsertAll(toWrite)
+            ChecklistReminderScheduler.rearmAll(context)
+        }
     }
 
     /** Replace all exportable journal entries with restored entries. */
     suspend fun replaceAll(context: Context, entries: List<JournalEntry>) {
         val incoming = entries.filter { it.exportable }
+        checklists(context).forEach { ChecklistReminderScheduler.cancelAll(context, it.id, it.body) }
         dao(context).clearExportable()
         if (incoming.isNotEmpty()) {
             dao(context).upsertAll(incoming)
+            ChecklistReminderScheduler.rearmAll(context)
         }
     }
 

@@ -1,5 +1,13 @@
 package com.sinq.app.ui.common
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.core.net.toUri
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -757,42 +765,84 @@ fun SinqStepperButton(
 
 // ── Selection ────────────────────────────────────────────────────────────────
 
+/** One edition a reader can be switched to; [short] is what the pill has room for. */
+data class EditionOption<T>(val value: T, val label: String, val short: String = label)
+
 /**
- * A single-button liturgical toggle to switch between Amharic and Ge'ez editions.
- * Displays the name of the alternate edition to switch to (e.g. "ግእዝ" when in Amharic,
- * "አማርኛ" when in Ge'ez), maintaining a compact, distraction-free footprint.
+ * The edition being read, and the way to another: one pill naming the current
+ * one, opening one menu. Every reader with more than one edition uses this, so
+ * the control says the same thing wherever it is met.
  */
 @Composable
-fun EditionToggle(
-    geez: Boolean,
+fun <T> EditionMenu(
+    options: List<EditionOption<T>>,
+    selected: T,
+    onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    amharicLabel: String? = null,
-    geezLabel: String? = null,
-    onToggle: () -> Unit = {},
 ) {
     val s = LocalStrings.current
-    val other = if (geez) (amharicLabel ?: s.wudaseLangAmharic) else (geezLabel ?: s.wudaseLangGeez)
-    val gold = MaterialTheme.colorScheme.secondary
-
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(gold.copy(alpha = 0.12f))
-            .border(1.dp, gold.copy(alpha = 0.45f), CircleShape)
-            .clickable(
-                onClickLabel = s.psalterEditionSwitch(other),
-                onClick = onToggle,
+    val ink = MaterialTheme.colorScheme.onSecondaryContainer
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(
+                    onClickLabel = s.translationPickerLabel,
+                    role = Role.DropdownList,
+                    onClick = { open = true },
+                )
+                .heightIn(min = 48.dp)
+                // The pill is drawn inside its touch area, so it stays light in
+                // the bar while the finger still gets the full 48dp.
+                .padding(vertical = 6.dp)
+                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
+                .padding(start = 12.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = options.firstOrNull { it.value == selected }?.short.orEmpty(),
+                style = MaterialTheme.typography.labelMedium,
+                color = ink,
+                maxLines = 1,
             )
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = other,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = gold,
-            maxLines = 1,
-        )
+            Icon(
+                Icons.Outlined.ArrowDropDown,
+                contentDescription = null,
+                tint = ink,
+                modifier = Modifier.size(IconSize.small),
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { option ->
+                val current = option.value == selected
+                DropdownMenuItem(
+                    modifier = Modifier.semantics { this.selected = current },
+                    text = {
+                        Text(
+                            option.label,
+                            color = if (current) MaterialTheme.colorScheme.secondary
+                            else MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    trailingIcon = if (current) {
+                        {
+                            Icon(
+                                Icons.Outlined.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(IconSize.small),
+                            )
+                        }
+                    } else null,
+                    onClick = {
+                        open = false
+                        if (!current) onSelect(option.value)
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -959,7 +1009,7 @@ fun StatePanel(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(34.dp),
             )
             Spacer(Modifier.height(Spacing.lg))
@@ -1061,6 +1111,82 @@ fun SinqTopBar(
             actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     )
+}
+
+/**
+ * How every tab begins: its name, a line under it, and its actions, all at one
+ * height so that moving between tabs does not move the top of the page.
+ */
+@Composable
+fun TabHeader(
+    title: String,
+    subtitle: String? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = TabHeaderHeight),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        actions()
+    }
+}
+
+/** ቤት leads with the date rather than a title, and holds the same height. */
+val TabHeaderHeight = 56.dp
+
+/**
+ * ‹ label › — one step back or forward through months, years or weeks.
+ *
+ * Chevrons and not arrows: an arrow pointing left is Back, and it sat directly
+ * under the real one.
+ */
+@Composable
+fun PeriodStepper(
+    label: String,
+    previousDescription: String,
+    nextDescription: String,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+    nextEnabled: Boolean = true,
+    trailing: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        SinqStepperButton(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, previousDescription, onPrevious)
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
+        ) {
+            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            trailing()
+        }
+        SinqStepperButton(
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight, nextDescription, onNext, enabled = nextEnabled,
+        )
+    }
 }
 
 /**

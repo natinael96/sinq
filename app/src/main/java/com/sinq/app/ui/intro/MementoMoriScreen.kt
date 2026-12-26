@@ -71,12 +71,14 @@ import com.sinq.app.ui.theme.Waldba
 import com.sinq.app.ui.theme.sinqColors
 
 // The reminder writes itself, then rests a moment before the app opens. A tap
-// moves on early for anyone who doesn't want to wait.
-private const val FADE_IN_MS = 480      // the ground and its glow settle in
-private const val WRITE_MS = 1700       // the pen crosses "Memento Mori"
-private const val FLOURISH_MS = 460     // the underline signs it off
-private const val SUBTITLE_MS = 620     // the gloss lines rise
-private const val HOLD_AFTER_MS = 620L  // a breath once it's whole
+// moves on early for anyone who doesn't want to wait. One second in all: this is
+// seen on every cold start, several times a day.
+private const val FADE_IN_MS = 200      // the ground and its glow settle in
+private const val DAWN_MS = 480         // the horizon and its cross rise
+private const val WRITE_MS = 560       // the pen crosses "Memento Mori"
+private const val FLOURISH_MS = 220     // the underline signs it off
+private const val SUBTITLE_MS = 240     // the gloss lines rise
+private const val HOLD_AFTER_MS = 200L  // a breath once it's whole
 
 private const val TITLE = "Memento Mori"
 
@@ -115,7 +117,7 @@ fun MementoMoriScreen(onDone: () -> Unit) {
     LaunchedEffect(Unit) {
         shown = true
         launch {
-            dawnAnim.animateTo(1f, tween(motion.millis(850), easing = FastOutSlowInEasing))
+            dawnAnim.animateTo(1f, tween(motion.millis(DAWN_MS), easing = FastOutSlowInEasing))
         }
         write.animateTo(1f, tween(motion.millis(WRITE_MS), easing = LinearEasing))
         // The flourish draws while the gloss rises, so the ending doesn't drag.

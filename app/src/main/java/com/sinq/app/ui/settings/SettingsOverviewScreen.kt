@@ -1,5 +1,9 @@
 package com.sinq.app.ui.settings
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,7 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -146,24 +149,17 @@ fun SettingsScreen(
             ),
         ) {
             item {
-                Text(
-                    text = s.settingsTitle,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(Spacing.md))
+                com.sinq.app.ui.common.TabHeader(title = s.settingsTitle)
+                Spacer(Modifier.height(Spacing.xs))
 
                 // Fast 1-tap toggles: Theme & Language in a unified card
                 SinqCard(
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    CompactSegmented(
-                        label = s.appearance,
-                        options = listOf(s.themeSystem, s.themeLight, s.themeDark, s.themeVigilBlack),
-                        selected = theme.ordinal,
-                        onSelect = { scope.launch { SettingsRepository.setTheme(context, ThemeChoice.entries[it]) } },
+                    ThemePicker(
+                        selected = theme,
+                        onSelect = { scope.launch { SettingsRepository.setTheme(context, it) } },
                     )
                     Spacer(Modifier.height(Spacing.xs))
                     SinqDivider()
@@ -182,8 +178,6 @@ fun SettingsScreen(
                 Spacer(Modifier.height(Spacing.lg))
 
                 // The 4 Category Hubs
-                SectionHeader(s.settingsTitle)
-
                 // 1. Appearance & Reading
                 SettingsHubCard(
                     title = s.settingsGroupReading,
@@ -400,7 +394,7 @@ private fun SettingsHubCard(
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(IconSize.medium),
             )
         }
@@ -417,6 +411,63 @@ private fun alarmAlertLabel(alert: AlarmAlert, s: com.sinq.app.ui.strings.String
     AlarmAlert.SOUND_ONLY -> s.alertSoundOnly
     AlarmAlert.VIBRATE_ONLY -> s.alertVibrateOnly
     AlarmAlert.SILENT -> s.alertSilent
+}
+
+/**
+ * Four themes, two by two, each shown in its own colours. In one row beside
+ * their label the longer names ("Vigil Black", "የስልኩ ምርጫ") had nowhere to go.
+ */
+@Composable
+private fun ThemePicker(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit) {
+    val s = LocalStrings.current
+    Text(s.appearance, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(Spacing.xs))
+    ThemeChoice.entries.chunked(2).forEach { pair ->
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = Spacing.xs).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            pair.forEach { choice ->
+                val current = choice == selected
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(MaterialTheme.shapes.small)
+                        .border(
+                            if (current) 2.dp else 1.dp,
+                            if (current) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,
+                            MaterialTheme.shapes.small,
+                        )
+                        .selectable(selected = current, role = Role.RadioButton, onClick = { onSelect(choice) })
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    val (left, right) = com.sinq.app.ui.theme.themeSample(choice)
+                    Row(
+                        Modifier.size(22.dp).clip(CircleShape)
+                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                    ) {
+                        Box(Modifier.weight(1f).fillMaxHeight().background(left))
+                        Box(Modifier.weight(1f).fillMaxHeight().background(right))
+                    }
+                    Text(
+                        when (choice) {
+                            ThemeChoice.SYSTEM -> s.themeSystem
+                            ThemeChoice.LIGHT -> s.themeLight
+                            ThemeChoice.DARK -> s.themeDark
+                            ThemeChoice.VIGIL_BLACK -> s.themeVigilBlack
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

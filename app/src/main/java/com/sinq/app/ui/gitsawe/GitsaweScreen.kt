@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -138,14 +137,30 @@ fun GitsaweScreen(
     }
     var showPicker by rememberSaveable { mutableStateOf(false) }
     val currentDay by rememberCurrentDate()
-    val date = LocalDate.ofEpochDay(epochDay)
     val readingsLoad = com.sinq.app.ui.common.rememberContentLoad(epochDay) {
-        GitsaweRepository.readingsFor(context, LocalDate.ofEpochDay(epochDay))
+        val wanted = epochDay
+        wanted to GitsaweRepository.readingsFor(context, LocalDate.ofEpochDay(wanted))
     }
-    val readings = readingsLoad.value
-    if (com.sinq.app.ui.common.contentLoadScreen(readingsLoad, s.gitsaweTitle, onBack)) return
+    // The day on the page stays whole, date and readings together, while the
+    // next one loads. A swipe used to blank the page for every day it crossed.
+    var held by remember { mutableStateOf(readingsLoad.value) }
+    androidx.compose.runtime.LaunchedEffect(readingsLoad.value) { readingsLoad.value?.let { held = it } }
+    val page = readingsLoad.value ?: held.takeIf { readingsLoad.result == null }
+    if (page == null) {
+        com.sinq.app.ui.common.contentLoadScreen(readingsLoad, s.gitsaweTitle, onBack)
+        return
+    }
+    val (shownDay, data) = page
+    val date = LocalDate.ofEpochDay(shownDay)
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var topOf by rememberSaveable { mutableLongStateOf(shownDay) }
+    androidx.compose.runtime.LaunchedEffect(shownDay) {
+        if (topOf != shownDay) {
+            topOf = shownDay
+            listState.scrollToItem(0)
+        }
+    }
 
-    val data = readings
     // Keyed on the strings too, so the source labels re-localize on a language switch.
     val sources = remember(data, s) {
         if (data == null) emptyList() else buildList {
@@ -154,7 +169,7 @@ fun GitsaweScreen(
             data.monthly.forEach { add(Source(s.srcMonthly, it.title ?: it.raw, emptyList(), it)) }
         }
     }
-    var selected by rememberSaveable(epochDay, sources.size) { mutableIntStateOf(0) }
+    var selected by rememberSaveable(shownDay, sources.size) { mutableIntStateOf(0) }
     val active = sources.getOrNull(selected.coerceIn(0, (sources.size - 1).coerceAtLeast(0)))
 
     Scaffold(
@@ -196,6 +211,7 @@ fun GitsaweScreen(
                 contentAlignment = androidx.compose.ui.Alignment.TopCenter,
             ) {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 840.dp)
@@ -230,7 +246,7 @@ fun GitsaweScreen(
                         // The day's own name, which the page used to print
                         // again in full a few dp below the hero.
                         dayTitle = active?.subtitle,
-                        onClick = { onOpenSynaxarium(epochDay) },
+                        onClick = { onOpenSynaxarium(shownDay) },
                     )
                 }
                 if (active == null) {
@@ -476,7 +492,7 @@ private fun ReadingRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (clickable) Modifier.clickable { onOpenReading(target!!, role, reading) } else Modifier),
-        shape = RoundedCornerShape(10.dp),
+        shape = MaterialTheme.shapes.small,
         color = if (isMisbak) MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f)
         else Color.Transparent,
         border = if (isMisbak) BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.32f)) else null,

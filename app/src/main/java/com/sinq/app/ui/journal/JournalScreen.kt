@@ -1,5 +1,6 @@
 package com.sinq.app.ui.journal
 
+import com.sinq.app.ui.common.numeral
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Check
@@ -226,46 +226,24 @@ private fun JournalScreenContent(
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             item {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                com.sinq.app.ui.common.PeriodStepper(
+                    label = "${s.ethMonths.getOrElse(month - 1) { "" }} ${s.numeral(year)}",
+                    previousDescription = s.previousMonth,
+                    nextDescription = s.nextMonth,
+                    onPrevious = { offset += 1 },
+                    onNext = { offset -= 1 },
+                    nextEnabled = offset > -12,
                 ) {
-                    IconButton(onClick = { offset += 1 }) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = s.previousMonth,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            "${s.ethMonths.getOrElse(month - 1) { "" }} $year",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        val daysInMonth = if (month == 13) EthiopianDate.pagumeLength(year) else 30
-                        Text(
-                            text = s.journalWrittenDays(geezNumeral(writtenDays.size), geezNumeral(daysInMonth)),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f))
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
-                        )
-                    }
-                    IconButton(onClick = { offset -= 1 }, enabled = offset > -12) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.ArrowForward,
-                            contentDescription = s.nextMonth,
-                            tint = if (offset > -12) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-                        )
-                    }
+                    val daysInMonth = if (month == 13) EthiopianDate.pagumeLength(year) else 30
+                    Text(
+                        text = s.journalWrittenDays(com.sinq.app.ui.reading.geezCount(writtenDays.size), geezNumeral(daysInMonth)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
                 }
                 MonthStrip(
                     year = year,
@@ -317,7 +295,7 @@ private fun JournalScreenContent(
                                     )
                                 }
                             } else null,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.small,
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f),
                                 selectedLabelColor = MaterialTheme.colorScheme.secondary,
@@ -335,11 +313,15 @@ private fun JournalScreenContent(
 
                 if (displayedEntries.isEmpty()) {
                     Spacer(Modifier.height(Spacing.lg))
+                    val filtered = selectedKindFilter != null && entries.isNotEmpty()
                     Text(
-                        s.journalEmpty,
+                        if (filtered) s.journalNoneOfKind else s.journalEmpty,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (filtered) {
+                        TextButton(onClick = { selectedKindFilter = null }) { Text(s.showAll) }
+                    }
                 }
             }
 
@@ -543,12 +525,12 @@ private fun MonthStrip(
                     .semantics(mergeDescendants = true) {
                         gregDate?.let { contentDescription = formatEthiopian(it, s) }
                     }
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(MaterialTheme.shapes.medium)
                     .background(containerColor)
                     .border(
                         width = if (isToday) 1.6.dp else 1.dp,
                         color = borderColor,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.medium,
                     )
                     .clickable(onClickLabel = s.journalTitle) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -622,7 +604,7 @@ private fun EntryRow(entry: JournalEntry, s: Strings, onClick: () -> Unit) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(MaterialTheme.shapes.extraSmall)
                             .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     ) {
@@ -644,7 +626,7 @@ private fun EntryRow(entry: JournalEntry, s: Strings, onClick: () -> Unit) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(MaterialTheme.shapes.extraSmall)
                                 .background(
                                     if (isAllDone) MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)
                                     else MaterialTheme.colorScheme.surfaceVariant
@@ -680,7 +662,7 @@ private fun EntryRow(entry: JournalEntry, s: Strings, onClick: () -> Unit) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(MaterialTheme.shapes.extraSmall)
                             .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     ) {
@@ -703,7 +685,7 @@ private fun EntryRow(entry: JournalEntry, s: Strings, onClick: () -> Unit) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(MaterialTheme.shapes.extraSmall)
                             .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     ) {
@@ -788,7 +770,7 @@ private fun NewEntryBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -849,12 +831,12 @@ private fun NewEntryBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(MaterialTheme.shapes.medium)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
                         .border(
                             width = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MaterialTheme.shapes.medium,
                         )
                         .clickable {
                             onDismiss()
@@ -866,7 +848,7 @@ private fun NewEntryBottomSheet(
                     Box(
                         modifier = Modifier
                             .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -892,9 +874,9 @@ private fun NewEntryBottomSheet(
                         )
                     }
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
                     )
                 }

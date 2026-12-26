@@ -177,34 +177,16 @@ fun GitsawePassageScreen(
                 onBack = onBack,
                 actions = {
                     if (isMisbakOrPsalm) {
-                        val gold = MaterialTheme.colorScheme.secondary
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(gold.copy(alpha = 0.12f))
-                                .border(1.dp, gold.copy(alpha = 0.45f), CircleShape)
-                                .clickable(
-                                    onClickLabel = "ቋንቋ ቀይር",
-                                    onClick = {
-                                        scope.launch {
-                                            SettingsRepository.setMisbakLanguage(
-                                                context,
-                                                if (misbakLanguage == MisbakLanguage.GEEZ) MisbakLanguage.AMHARIC else MisbakLanguage.GEEZ,
-                                            )
-                                        }
-                                    },
-                                )
-                                .heightIn(min = 36.dp)
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = if (misbakLanguage == MisbakLanguage.GEEZ) s.wudaseLangGeez else s.wudaseLangAmharic,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = gold,
-                                maxLines = 1,
-                            )
-                        }
+                        com.sinq.app.ui.common.EditionMenu(
+                            options = listOf(
+                                com.sinq.app.ui.common.EditionOption(MisbakLanguage.AMHARIC, s.wudaseLangAmharic),
+                                com.sinq.app.ui.common.EditionOption(MisbakLanguage.GEEZ, s.wudaseLangGeez),
+                            ),
+                            selected = misbakLanguage,
+                            onSelect = { language ->
+                                scope.launch { SettingsRepository.setMisbakLanguage(context, language) }
+                            },
+                        )
                         Spacer(Modifier.width(Spacing.xs))
                     }
                     com.sinq.app.ui.common.ReaderToolsMenu(
@@ -223,17 +205,6 @@ fun GitsawePassageScreen(
                                 )
                             }
                         },
-                        secondaryActionLabel = if (isMisbakOrPsalm) {
-                            if (misbakLanguage == MisbakLanguage.GEEZ) s.wudaseLangAmharic else s.wudaseLangGeez
-                        } else null,
-                        onSecondaryAction = if (isMisbakOrPsalm) ({
-                            scope.launch {
-                                SettingsRepository.setMisbakLanguage(
-                                    context,
-                                    if (misbakLanguage == MisbakLanguage.GEEZ) MisbakLanguage.AMHARIC else MisbakLanguage.GEEZ,
-                                )
-                            }
-                        }) else null,
                         shareEnabled = passage != null,
                         sharePayload = {
                             passage?.let { p ->

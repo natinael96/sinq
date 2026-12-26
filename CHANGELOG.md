@@ -5,6 +5,34 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.9.0] — 2026-12-26
+
+_versionCode 132 · Clearer, Steadier and Easier to Pick Up Again_
+
+### Added
+- **Reading resumes.** The Bible, Psalter and Church books open where they were left; Scriptures has a Continue card.
+- **Remembered editions.** The Bible, Psalter and Wudase Maryam keep the chosen language, and every reader uses the same edition menu.
+- **Text size in the reader menu.** A− and A+ stay open while the page changes.
+- **New doors.** Fasting in the Library, the prayer list in Journey, and a visible way into each prayer hour from Journey.
+- **Canon explained.** Scriptures counts its books from the bundle and says how they relate to the 81-book canon.
+
+### Changed
+- **One header for every tab**, one stepper for months and periods, one row and menu for tithe, vow and penance records.
+- **Theme picker** shows the four themes two by two in their own colours.
+- **Memento Mori** still opens every cold start, but for less time; the candle settles after a few seconds.
+- **Ethiopic type** no longer uses imitation bold or italics. Amharic dates use Ge'ez numerals.
+- **Text size** follows the phone's setting by default on new installs.
+- **Contrast, corners, arrows and touch areas** corrected across all themes. The bottom bar grows with large text.
+- **A new vow** is written in a dialog and saved only when confirmed.
+
+### Fixed
+- **Checklist reminders.** Each task keeps its own alarm; finishing or deleting it cancels the alarm; preset tasks ring; alarms return after a reboot, update or restore.
+- **Home graph and reading-card flame.** The small prayer graph had shrunk to a speck and the flame could be drawn black.
+- **Heatmap months** stand over their own weeks instead of drifting through the year.
+- **Next hour on Home** comes round to the first hour after the last.
+- **Sayings search** treats interchangeable Ethiopic letters as one, like the other searches.
+- **Mixed-language labels** throughout the English and Amharic interfaces.
+
 ## [1.8.9] — 2026-11-30
 
 _versionCode 131 · 93-Book EOTC Bible Corpus, Fluid Home Layout, and Corpus Cleanup_

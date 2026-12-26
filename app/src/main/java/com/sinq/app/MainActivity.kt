@@ -94,8 +94,26 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         consumeDeepLink(intent)
         setContent {
-            val appearance by SettingsRepository.startupAppearance(this)
-                .collectAsState(initial = SettingsRepository.StartupAppearance())
+            val stored by SettingsRepository.startupAppearance(this)
+                .collectAsState(initial = lastAppearance)
+            // Nothing is drawn until the saved theme and language are known; the
+            // window's own green stands in. Guessing Light flashed ivory at
+            // someone who keeps the app dark.
+            val appearance = stored ?: return@setContent
+            lastAppearance = appearance
+            val darkTheme = when (appearance.theme) {
+                com.sinq.app.data.ThemeChoice.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+                com.sinq.app.data.ThemeChoice.LIGHT -> false
+                com.sinq.app.data.ThemeChoice.DARK, com.sinq.app.data.ThemeChoice.VIGIL_BLACK -> true
+            }
+            // enableEdgeToEdge reads the phone's dark mode; the clock and the
+            // battery have to follow the theme this app is actually drawing.
+            androidx.compose.runtime.SideEffect {
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
+            }
             AgpeyaTheme(themeChoice = appearance.theme) {
                 CompositionLocalProvider(
                     LocalStrings provides stringsFor(appearance.language),
@@ -139,6 +157,10 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    val openingDone = opened || bypassLaunchOverlays.value
+                    CompositionLocalProvider(
+                        com.sinq.app.ui.common.LocalOpeningDone provides openingDone,
+                    ) {
                     Box(Modifier.fillMaxSize()) {
                         AgpeyaNavHost(
                             deepLinkHourId = pendingDeepLinkHourId.value,
@@ -160,9 +182,10 @@ class MainActivity : ComponentActivity() {
                             shortcutRoute = pendingShortcutRoute.value,
                             onShortcutRouteHandled = { pendingShortcutRoute.value = null },
                         )
-                        if (!opened && !bypassLaunchOverlays.value) {
+                        if (!openingDone) {
                             com.sinq.app.ui.intro.MementoMoriScreen(onDone = { opened = true })
                         }
+                    }
                     }
                 }
             }
@@ -170,6 +193,9 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** The appearance last drawn, so a recreated activity never blanks. */
+        private var lastAppearance: SettingsRepository.StartupAppearance? = null
+
         /**
          * Which offering page a fired አስራት / ስዕለት reminder wants opened —
          * the [com.sinq.app.reminders.SpecialHabit] name.
@@ -340,7 +366,15 @@ private fun AgpeyaNavHost(
     var tabSwipeEnabled by remember { mutableStateOf(true) }
     val goToTab: (Tab) -> Unit = { tab ->
         navController.showTabs()
-        scope.launch { tabPager.animateScrollToPage(tab.ordinal) }
+        scope.launch {
+            // Neighbours slide; a far tab is simply opened, rather than dragged
+            // past every page in between.
+            if (kotlin.math.abs(tabPager.currentPage - tab.ordinal) > 1) {
+                tabPager.scrollToPage(tab.ordinal)
+            } else {
+                tabPager.animateScrollToPage(tab.ordinal)
+            }
+        }
     }
 
     // Self-heal the alarm schedule on every launch. Alarm chains are otherwise
@@ -393,6 +427,9 @@ private fun AgpeyaNavHost(
             // fifth intention never means remembering to re-arm it here.
             runCatching {
                 com.sinq.app.reminders.SpecialHabitReminderScheduler.syncAll(context)
+            }
+            runCatching {
+                com.sinq.app.reminders.ChecklistReminderScheduler.rearmAll(context)
             }
             runCatching {
                 com.sinq.app.reminders.DailyQuoteScheduler.sync(
@@ -533,7 +570,7 @@ private fun AgpeyaNavHost(
                         }
                     },
                 ) { inner ->
-                    val bottomBarPadding = if (expanded) 0.dp else 100.dp
+                    val bottomBarPadding = if (expanded) 0.dp else 100.dp + com.sinq.app.ui.common.bottomBarTextGrowth()
                     androidx.compose.runtime.CompositionLocalProvider(
                         com.sinq.app.ui.common.LocalBottomBarPadding provides bottomBarPadding,
                     ) {
@@ -580,7 +617,7 @@ private fun AgpeyaNavHost(
                                                 onOpenBookmarks = { navController.navigate("bookmarks") { launchSingleTop = true } },
                                                 onOpenPrayerList = { navController.navigate("prayerlist") { launchSingleTop = true } },
                                                 onOpenPsalter = { navController.navigate("psalter") { launchSingleTop = true } },
-                                                onOpenZewotr = { navController.navigate("wudase?sec=daily&lang=am") { launchSingleTop = true } },
+                                                onOpenZewotr = { navController.navigate("wudase?sec=daily") { launchSingleTop = true } },
                                                 onOpenMahlets = { navController.navigate("mahlets") { launchSingleTop = true } },
                                                 onOpenScriptures = { navController.navigate("scriptures") { launchSingleTop = true } },
                                                 onOpenGitsawe = { epochDay ->
@@ -606,6 +643,7 @@ private fun AgpeyaNavHost(
                                                 onOpenJournal = { navController.navigate("journal") { launchSingleTop = true } },
                                                 onOpenEntry = { id -> navController.navigate("journal/entry?id=$id") { launchSingleTop = true } },
                                                 onOpenManageHabits = { navController.navigate("habits") { launchSingleTop = true } },
+                                                onOpenPrayerList = { navController.navigate("prayerlist") { launchSingleTop = true } },
                                                 onOpenHour = { hourId -> navController.navigate("reading/$hourId") { launchSingleTop = true } },
                                                 onInteractingHeatmap = { interacting -> tabSwipeEnabled = !interacting },
                                             )
@@ -622,6 +660,7 @@ private fun AgpeyaNavHost(
                                                 onOpenReading = { navController.navigate("reading") { launchSingleTop = true } },
                                                 onOpenMarks = { navController.navigate("bookmarks") { launchSingleTop = true } },
                                                 onOpenDesertFathersHub = { navController.navigate("desert_fathers") { launchSingleTop = true } },
+                                                onOpenFasting = { navController.navigate("fasting") { launchSingleTop = true } },
                                             )
                                         Tab.SETTINGS ->
                                             SettingsScreen(
@@ -644,7 +683,7 @@ private fun AgpeyaNavHost(
             // Back from any other tab returns to ቤት before it leaves the app,
             // which is what four separate destinations used to do for free.
             androidx.activity.compose.BackHandler(enabled = tabPager.currentPage != 0) {
-                scope.launch { tabPager.animateScrollToPage(0) }
+                goToTab(Tab.HOME)
             }
         }
         libraryGraph(navController = navController, writeNoteRoute = ::writeNoteRoute)

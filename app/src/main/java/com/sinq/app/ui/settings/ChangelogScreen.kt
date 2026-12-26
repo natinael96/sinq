@@ -19,9 +19,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -53,6 +52,29 @@ internal data class ReleaseNote(
 )
 
 internal val releaseHistory = listOf(
+    ReleaseNote(
+        version = "1.9.0",
+        title = "Clearer, Steadier and Easier to Pick Up Again",
+        titleAm = "ይበልጥ ግልጽ፣ የተረጋጋ እና ከቆሙበት የሚቀጥል",
+        changes = listOf(
+            "The Bible, the Psalter and the Church books open where you left them, and Scriptures has a Continue card.",
+            "Every reader has one language menu, and the Bible, Psalter and Wudase Maryam remember your choice.",
+            "Checklist reminders ring for the right task, stop when it is done or deleted, and come back after a restart.",
+            "The Journey heatmap's month names now stand over their own weeks.",
+            "Clearer colours in every theme, larger touch areas, and no imitation bold or slant on Ethiopic letters.",
+            "The opening is shorter and the candle settles after a few seconds.",
+            "Fasting is in the Library, the prayer list is in Journey, and Scriptures explains the 81-book canon.",
+        ),
+        changesAm = listOf(
+            "መጽሐፍ ቅዱስ፣ መዝሙረ ዳዊትና የቤተክርስቲያን መጻሕፍት ካቆሙበት ይከፈታሉ፤ በቅዱሳት መጻሕፍት ገጽም የመቀጠያ ካርድ ተጨምሯል።",
+            "ሁሉም የንባብ ገጾች አንድ ዓይነት የቋንቋ ምርጫ አላቸው፤ መጽሐፍ ቅዱስ፣ መዝሙረ ዳዊትና ውዳሴ ማርያም ምርጫዎን ያስታውሳሉ።",
+            "የተግባር ማስታወሻዎች ለትክክለኛው ተግባር ይደውላሉ፤ ሲጠናቀቅ ወይም ሲሰረዝ ይቆማሉ፤ ስልኩ ሲነሣም ይመለሳሉ።",
+            "በጉዞ ገጽ ላይ የወራት ስሞች ከየራሳቸው ሳምንታት በላይ ተስተካክለው ተቀምጠዋል።",
+            "በሁሉም ገጽታዎች ላይ ቀለማት ይበልጥ ግልጽ ሆነዋል፤ የሚነኩ ቦታዎችም ሰፍተዋል።",
+            "መክፈቻው አጭር ሆኗል፤ ሻማውም ከጥቂት ሰከንዶች በኋላ ይረጋጋል።",
+            "አጽዋማት በመጻሕፍት ክፍል፣ የጸሎት መዝገብ በጉዞ ገጽ ተጨምረዋል፤ የ፹፩ዱ መጻሕፍት ቀኖናም ተብራርቷል።",
+        ),
+    ),
     ReleaseNote(
         version = "1.8.9",
         title = "93-Book EOTC Bible Corpus, Fluid Home Layout, and Corpus Cleanup",
@@ -792,7 +814,7 @@ fun ChangelogScreen(onBack: () -> Unit, onOpenTour: () -> Unit = {}) {
                 val isLatest = release.version == releaseHistory.first().version
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(
                         1.dp,
@@ -810,7 +832,7 @@ fun ChangelogScreen(onBack: () -> Unit, onOpenTour: () -> Unit = {}) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = MaterialTheme.shapes.extraSmall,
                                 color = if (isLatest) MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
                                 else MaterialTheme.colorScheme.surfaceVariant,
                                 border = BorderStroke(
@@ -831,11 +853,11 @@ fun ChangelogScreen(onBack: () -> Unit, onOpenTour: () -> Unit = {}) {
 
                             if (isLatest) {
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = MaterialTheme.shapes.extraSmall,
                                     color = MaterialTheme.colorScheme.primaryContainer,
                                 ) {
                                     Text(
-                                        text = if (isAmharic) "የአሁኑ እትም" else "Current",
+                                        text = s.currentRelease,
                                         style = MaterialTheme.typography.labelSmall.inReadingFont(),
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,

@@ -145,7 +145,7 @@ class MementoWidgetProvider : AppWidgetProvider() {
     private companion object {
         const val TAG = "MementoWidget"
         /** The widget gold, matching widget_gitsawe's own. */
-        const val GOLD = 0xFFE4BC5A.toInt()
+        const val GOLD = 0xFFE0BC65.toInt()
         /** Distinct from the reminder and ግጻዌ PendingIntents (0-3, 5-11). */
         const val REQUEST_CODE = 12
     }

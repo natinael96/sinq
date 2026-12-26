@@ -1,5 +1,6 @@
 package com.sinq.app.ui.settings
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -115,22 +116,9 @@ fun VowScreen(onBack: () -> Unit) {
     fun update(vow: Vow, reschedule: Boolean = true) =
         persist(vows.map { if (it.id == vow.id) vow else it }, reschedule)
 
-    fun add() {
-
-        persist(
-            vows + Vow(
-                id = UUID.randomUUID().toString(),
-                // A new vow starts on the monthly commemoration of today's
-                // Ethiopian day — the likeliest one to be promising something.
-                schedule = HabitSchedule(
-                    kind = HabitSchedule.Kind.MONTHLY,
-                    monthDay = com.sinq.app.ui.common.EthiopianDate.from(LocalDate.now()).day
-                        .coerceIn(1, 30),
-                ),
-                enabled = false,
-            ),
-        )
-    }
+    // A new vow is a draft until it is confirmed, so a mistaken tap leaves
+    // nothing behind to delete.
+    var adding by remember { mutableStateOf(false) }
 
     var recording by remember { mutableStateOf<Vow?>(null) }
     var deleting by remember { mutableStateOf<Vow?>(null) }
@@ -176,12 +164,38 @@ fun VowScreen(onBack: () -> Unit) {
             }
 
             item {
-                SinqOutlinedButton(onClick = { add() }, leadingIcon = Icons.Outlined.Add) {
+                SinqOutlinedButton(onClick = { adding = true }, leadingIcon = Icons.Outlined.Add) {
                     Text(s.addVow)
                 }
                 Spacer(Modifier.height(Spacing.huge))
             }
         }
+    }
+
+    if (adding) {
+        NewVowDialog(
+            currency = currency,
+            s = s,
+            onDismiss = { adding = false },
+            onSave = { label, pledged ->
+                adding = false
+                persist(
+                    vows + Vow(
+                        id = UUID.randomUUID().toString(),
+                        label = label,
+                        pledged = pledged,
+                        // A new vow starts on the monthly commemoration of today's
+                        // Ethiopian day — the likeliest one to be promising something.
+                        schedule = HabitSchedule(
+                            kind = HabitSchedule.Kind.MONTHLY,
+                            monthDay = com.sinq.app.ui.common.EthiopianDate.from(LocalDate.now()).day
+                                .coerceIn(1, 30),
+                        ),
+                        enabled = false,
+                    ),
+                )
+            },
+        )
     }
 
     recording?.let { vow ->
@@ -261,10 +275,10 @@ private fun VowCard(
         )
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    com.sinq.app.ui.common.SinqCard(
+        contentPadding = PaddingValues(Spacing.md),
     ) {
-        Column(Modifier.padding(Spacing.md)) {
+        Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = draft.label,
@@ -279,13 +293,7 @@ private fun VowCard(
                     onCheckedChange = { draft = draft.copy(enabled = it); onChange(draft) },
                     modifier = Modifier.padding(start = Spacing.sm),
                 )
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        Icons.Outlined.Delete,
-                        contentDescription = s.delete,
-                        tint = MaterialTheme.colorScheme.error,
-                    )
-                }
+                RecordMenu(onDelete = onDelete)
             }
 
             // What was promised against what has been kept. Only shown for a
@@ -375,17 +383,14 @@ private fun VowCard(
             if (showRecord) {
                 Spacer(Modifier.height(Spacing.xs))
                 draft.fulfilments.sortedByDescending { it.date }.forEach { paid ->
-                    Text(
-                        listOfNotNull(
-                            paid.localDate?.let { formatEthiopianShort(it, s) } ?: paid.date,
+                    RecordLine(
+                        title = paid.localDate?.let { formatEthiopianShort(it, s) } ?: paid.date,
+                        detail = listOfNotNull(
                             paid.amount.takeIf { it > 0 }?.let { formatCents(it, currency) },
                             paid.note.takeIf { it.isNotBlank() },
                         ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 2.dp),
+                        onDelete = { removeRecord = paid.id },
                     )
-                    SinqDestructiveButton(onClick = { removeRecord = paid.id }) { Text(s.delete) }
                 }
             }
         }
@@ -406,6 +411,53 @@ private fun VowCard(
             },
         )
     }
+}
+
+/** What is vowed, and how much if it has a figure; when it falls is set on its card. */
+@Composable
+private fun NewVowDialog(
+    currency: String,
+    s: Strings,
+    onDismiss: () -> Unit,
+    onSave: (label: String, pledged: Long) -> Unit,
+) {
+    var label by rememberSaveable { mutableStateOf("") }
+    var amount by rememberSaveable { mutableStateOf("") }
+    val parsed = parseAmount(amount)
+    val amountValid = amount.isBlank() || parsed != null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(s.addVow) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    singleLine = true,
+                    label = { Text(s.vowNameLabel) },
+                    placeholder = { Text(s.vowNameHint) },
+                )
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { amount = it },
+                    singleLine = true,
+                    label = { Text(s.vowPledgeLabel) },
+                    suffix = { Text(currency) },
+                    isError = !amountValid,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                    ),
+                )
+            }
+        },
+        confirmButton = {
+            SinqPrimaryButton(
+                enabled = label.isNotBlank() && amountValid,
+                onClick = { onSave(label.trim(), parsed ?: 0L) },
+            ) { Text(s.save) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
+    )
 }
 
 /** The amount promised — editable on its own, since it is set once and rarely. */

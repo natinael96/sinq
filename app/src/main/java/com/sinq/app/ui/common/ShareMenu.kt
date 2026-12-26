@@ -1,5 +1,15 @@
 package com.sinq.app.ui.common
 
+import com.sinq.app.ui.theme.Spacing
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -131,22 +141,29 @@ fun ReaderToolsMenu(
                     appearanceOpen = true
                 },
             )
-            DropdownMenuItem(
-                text = { Text("A−  ${s.readingFontTitle}") },
-                enabled = fontStep > 0,
-                onClick = {
-                    open = false
-                    onFontChange(fontStep - 1)
-                },
-            )
-            DropdownMenuItem(
-                text = { Text("A+  ${s.readingFontTitle}") },
-                enabled = fontStep < maxFontStep,
-                onClick = {
-                    open = false
-                    onFontChange(fontStep + 1)
-                },
-            )
+            // Stays open while the size is stepped, so finding the right one is
+            // a few taps in one place and not a trip through the menu for each.
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                TextButton(
+                    onClick = { onFontChange(fontStep - 1) },
+                    enabled = fontStep > 0,
+                    modifier = Modifier.semantics { contentDescription = s.textSmaller },
+                ) { Text("A−", style = MaterialTheme.typography.titleSmall) }
+                Text(
+                    s.readingFontTitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = { onFontChange(fontStep + 1) },
+                    enabled = fontStep < maxFontStep,
+                    modifier = Modifier.semantics { contentDescription = s.textLarger },
+                ) { Text("A+", style = MaterialTheme.typography.titleMedium) }
+            }
             if (secondaryActionLabel != null && onSecondaryAction != null) {
                 DropdownMenuItem(
                     text = { Text(secondaryActionLabel) },

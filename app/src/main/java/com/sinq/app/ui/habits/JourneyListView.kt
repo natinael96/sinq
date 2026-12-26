@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -123,7 +122,7 @@ fun JourneyListView(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = MaterialTheme.shapes.large,
         color = manuscriptBg,
         border = BorderStroke(1.5.dp, manuscriptBorder),
         shadowElevation = if (isDark) 4.dp else 2.dp,
@@ -192,16 +191,12 @@ fun JourneyListView(
                             append(" - ")
                             append(formatEthiopian(lastDate, s))
                             append("፣ ")
-                            if (s.isAmharic) {
-                                append("${geezNumeral(weekPrays)} የተጸለዩ ቀናት፣ ${geezNumeral(weekFasts)} የጾም ቀናት")
-                            } else {
-                                append("$weekPrays days prayed, $weekFasts fasting days")
-                            }
-                            if (hasToday) append(" (ዛሬ ያለበት)")
+                            append(s.weekSummary(weekPrays, weekFasts))
+                            if (hasToday) append(" (${s.weekHasToday})")
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = if (hasToday) goldFillet.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                             border = BorderStroke(1.dp, if (hasToday) goldFillet else manuscriptBorder.copy(alpha = 0.5f)),
                             modifier = Modifier
@@ -225,11 +220,8 @@ fun JourneyListView(
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
                                         Text(
-                                            text = if (s.isAmharic)
-                                                "${geezNumeral(weekPrays)} ቀናት ጸሎት · ${geezNumeral(weekFasts)} ቀናት ጾም"
-                                            else
-                                                "$weekPrays days prayed · $weekFasts fasting days",
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                            text = s.weekSummary(weekPrays, weekFasts),
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
@@ -258,18 +250,18 @@ fun JourneyListView(
                                                 append(formatEthiopian(date, s))
                                                 append("፡ ")
                                                 if (count > 0) {
-                                                    append(if (s.isAmharic) "${geezNumeral(count)} ሰዓታት ተጸልይዋል" else "$count hours prayed")
+                                                    append(s.hoursPrayedOnDay(count))
                                                 } else {
-                                                    append(if (s.isAmharic) "ያልተጸለየ" else "No prayer recorded")
+                                                    append(s.noPrayerRecorded)
                                                 }
-                                                if (isFast) append(if (s.isAmharic) "፣ የጾም ቀን" else ", Fasting day")
-                                                if (isToday) append(if (s.isAmharic) "፣ ዛሬ" else ", Today")
+                                                if (isFast) append("፣ ${s.fastingDayLower}")
+                                                if (isToday) append("፣ ${s.todayLabel}")
                                             }
 
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clip(MaterialTheme.shapes.extraSmall)
                                                     .background(
                                                         if (isSelected) goldFillet.copy(alpha = 0.25f)
                                                         else if (isToday) goldFillet.copy(alpha = 0.1f)
@@ -304,7 +296,7 @@ fun JourneyListView(
                                                     )
                                                     Text(
                                                         text = formatEthiopian(date, s),
-                                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                                                        style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurface,
                                                     )
                                                 }
@@ -316,15 +308,15 @@ fun JourneyListView(
                                                     if (isFast) {
                                                         Text(
                                                             text = s.fastingDayLabel,
-                                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                            style = MaterialTheme.typography.labelSmall,
                                                             color = fastingDot,
                                                             fontWeight = FontWeight.SemiBold,
                                                         )
                                                     }
                                                     if (count > 0) {
                                                         Text(
-                                                            text = if (s.isAmharic) "${geezNumeral(count)} ሰዓት" else "$count hrs",
-                                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                            text = s.hoursShort(count),
+                                                            style = MaterialTheme.typography.labelSmall,
                                                             color = goldFillet,
                                                             fontWeight = FontWeight.Bold,
                                                         )

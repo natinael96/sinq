@@ -91,7 +91,7 @@ fun FastingScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(Spacing.sm))
                     TodayCard(activeFast, weeklyFast, today, s)
                     fasts.filter { it.start.isAfter(today) }.minByOrNull { it.start }?.let { next ->
-                        Text("${s.fastingUpcoming}: ${next.nameAm} · ${formatEthiopianShortSafe(next.start, s)}",
+                        Text("${s.fastingUpcoming}: ${next.name(s)} · ${formatEthiopianShortSafe(next.start, s)}",
                             modifier = Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium)
                     }
                     Spacer(Modifier.height(Spacing.xxl))
@@ -139,7 +139,7 @@ private fun TodayCard(
         )
         Spacer(Modifier.height(Spacing.xs))
         Text(
-            text = fast?.nameAm ?: if (weeklyFast) s.fastingWeekly else s.fastingNone,
+            text = fast?.name(s) ?: if (weeklyFast) s.fastingWeekly else s.fastingNone,
             style = MaterialTheme.typography.titleLarge,
             color = if (fasting) sinq.onHero else MaterialTheme.colorScheme.onBackground,
         )
@@ -160,6 +160,8 @@ private fun TodayCard(
         SinqCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.xl)) { body() }
     }
 }
+
+private fun FastingCalendar.Fast.name(s: Strings): String = if (s.isAmharic) nameAm else nameEn
 
 /** Which day of the fast [date] is (1-based). */
 private fun FastingCalendar.Fast.dayNumber(date: LocalDate): Int =
@@ -193,7 +195,7 @@ private fun FastRow(fast: FastingCalendar.Fast, today: LocalDate, s: Strings) {
             Text(if (active) s.currentHourBadge else if (past) s.fastingPast else s.fastingUpcoming,
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
             Text(
-                fast.nameAm,
+                fast.name(s),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (past) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.onBackground,

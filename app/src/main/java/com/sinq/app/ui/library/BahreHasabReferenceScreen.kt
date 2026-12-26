@@ -1,10 +1,10 @@
 package com.sinq.app.ui.library
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -91,11 +91,11 @@ fun BahreHasabReferenceScreen(onBack: () -> Unit) {
     if (showCustomYearDialog) {
         AlertDialog(
             onDismissRequest = { showCustomYearDialog = false },
-            title = { Text(if (s.isAmharic) "የባሕረ ሐሳብ ዓመት አስላ" else "Calculate Computus Year") },
+            title = { Text(s.computusTitle) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Text(
-                        if (s.isAmharic) "ማንኛውንም የኢትዮጵያ ዓመት ያስገቡ፦" else "Enter any Ethiopian calendar year:",
+                        s.computusEnterYear,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     OutlinedTextField(
@@ -119,7 +119,7 @@ fun BahreHasabReferenceScreen(onBack: () -> Unit) {
                     },
                     enabled = customYearText.toIntOrNull() != null,
                 ) {
-                    Text(if (s.isAmharic) "አስላ" else "Calculate")
+                    Text(s.computusCalculate)
                 }
             },
             dismissButton = {
@@ -144,7 +144,7 @@ fun BahreHasabReferenceScreen(onBack: () -> Unit) {
                     }) {
                         Icon(
                             Icons.Outlined.Calculate,
-                            contentDescription = if (s.isAmharic) "ዓመት ምረጥ" else "Pick year",
+                            contentDescription = s.pickYear,
                         )
                     }
                 },
@@ -173,8 +173,7 @@ fun BahreHasabReferenceScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(Spacing.sm))
                 CycleValues(selected)
                 Text(
-                    if (s.isAmharic) "ዓመተ ዓለም፦ የኢትዮጵያ ዓመት + ፶፭፻።\nወንጌላዊ፦ ዓመተ ዓለም ÷ ፬ ቀሪው (፩=ማቴዎስ፣ ፪=ማርቆስ፣ ፫=ሉቃስ፣ ፬/0=ዮሐንስ)።\nመደብ፦ ዓመተ ዓለም ÷ ፲፱ ቀሪው፤ ወንበር፦ መደብ - ፩።\nአበቅቴ፦ (ወንበር × ፲፩) ÷ ፴ ቀሪው፤ መጥቅዕ፦ (ወንበር × ፲፱) ÷ ፴ ቀሪው።\nመባጃ ሐመር፦ ዕለተ መጥቅዕ + የዕለቱ ተውሳክ።"
-                    else "Amete Alem: Ethiopian year + 5,500.\nEvangelist: Amete Alem % 4 (1=Matthew, 2=Mark, 3=Luke, 0=John).\nMedeb: Amete Alem % 19. Wenber: Medeb − 1.\nAbekte: (Wenber × 11) % 30. Metqi: (Wenber × 19) % 30.\nMebaja Hamer: Metqi day + weekday Tewsak.",
+                    s.computusFormulae,
                     Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.md),
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -206,7 +205,7 @@ private fun YearRail(
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            shape = RoundedCornerShape(18.dp),
+            shape = MaterialTheme.shapes.large,
             modifier = Modifier.clickable(role = Role.Button, onClick = onOpenCalculator),
         ) {
             Row(
@@ -220,7 +219,7 @@ private fun YearRail(
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    if (s.isAmharic) "ዓመት ምረጥ" else "Pick year",
+                    s.pickYear,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                 )
@@ -241,7 +240,7 @@ private fun YearRail(
                 },
                 contentColor = if (chosen) MaterialTheme.colorScheme.onSecondary
                     else MaterialTheme.colorScheme.onSurface,
-                shape = RoundedCornerShape(18.dp),
+                shape = MaterialTheme.shapes.large,
                 modifier = Modifier.semantics { selected = chosen }
                     .clickable(role = Role.Tab) { onSelect(year.year) },
             ) {
@@ -262,7 +261,7 @@ private fun YearHero(year: BahreHasabYear, current: Boolean) {
     val sinq = sinqColors
     Surface(
         Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.large,
         // The app's own hero green, not colorScheme.primary — in dark theme that
         // resolves to a pale mint that sits outside the green-and-gold palette
         // every other surface here is built from.
@@ -296,14 +295,14 @@ private fun CycleValues(year: BahreHasabYear) {
     val s = LocalStrings.current
     val metqiDateStr = "${s.ethMonths[year.metqiDate.month - 1]} ${geezNumeral(year.metqiDate.day)}"
     val values = listOf(
-        (if (s.isAmharic) "ዓመተ ዓለም" else "Amete Alem · ዓመተ ዓለም") to "${geezNumeral(year.ameteAlem)} (${year.ameteAlem})",
-        (if (s.isAmharic) "ወንጌላዊ" else "Evangelist · ወንጌላዊ") to year.evangelist,
-        (if (s.isAmharic) "መደብ" else "Medeb · መደብ") to geezNumeral(year.medeb),
-        (if (s.isAmharic) "ወንበር" else "Wenber · ወንበር") to geezNumeral(year.wenber),
-        (if (s.isAmharic) "አበቅቴ" else "Abekte · አበቅቴ") to geezNumeral(year.abekte),
-        (if (s.isAmharic) "መጥቅዕ" else "Metqi · መጥቅዕ") to geezNumeral(year.metqi),
-        (if (s.isAmharic) "ዕለተ መጥቅዕ" else "Metqi Date · ዕለተ መጥቅዕ") to metqiDateStr,
-        (if (s.isAmharic) "መባጃ ሐመር" else "Mebaja Hamer · መባጃ ሐመር") to geezNumeral(year.mebajaHamer),
+        (s.ameteAlemLabel) to "${geezNumeral(year.ameteAlem)} (${year.ameteAlem})",
+        (s.evangelistLabel) to year.evangelist,
+        (s.medebLabel) to geezNumeral(year.medeb),
+        (s.wenberLabel) to geezNumeral(year.wenber),
+        (s.abekteLabel) to geezNumeral(year.abekte),
+        (s.metqiLabel) to geezNumeral(year.metqi),
+        (s.metqiDateLabel) to metqiDateStr,
+        (s.mebajaHamerLabel) to geezNumeral(year.mebajaHamer),
     )
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
@@ -311,7 +310,7 @@ private fun CycleValues(year: BahreHasabYear) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         values.forEach { (label, value) ->
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
                     Text(label, style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.secondary)
@@ -337,7 +336,7 @@ private fun ObservanceGrid(observances: List<Pair<String, LocalDate>>) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 pair.forEach { (name, date) ->
                     Surface(
-                        Modifier.weight(1f), shape = RoundedCornerShape(18.dp),
+                        Modifier.weight(1f), shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
                         Column(Modifier.padding(Spacing.md)) {

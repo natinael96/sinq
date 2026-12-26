@@ -124,8 +124,8 @@ private fun PenanceScreenContent(onBack: () -> Unit) {
             }
             items(penances, key = { it.id }) { penance ->
                 var history by remember(penance.id) { mutableStateOf(false) }
-                Card {
-                    Column(Modifier.padding(Spacing.md)) {
+                com.sinq.app.ui.common.SinqCard(contentPadding = PaddingValues(Spacing.md)) {
+                    Column {
                         com.sinq.app.ui.common.ToggleRow(
                             title = penance.label.ifBlank { s.penanceTitle },
                             checked = penance.enabled,
@@ -150,17 +150,25 @@ private fun PenanceScreenContent(onBack: () -> Unit) {
                         }
                         androidx.compose.foundation.layout.FlowRow {
                             TextButton(enabled = !action.busy, onClick = { recording = penance }) { Text(s.penanceLogProgress) }
-                            TextButton(enabled = !action.busy, onClick = { editing = penance }) { Text(s.editPerson) }
-                            SinqDestructiveButton(enabled = !action.busy, onClick = { deleting = penance }) { Text(s.delete) }
                             if (penance.progress.isNotEmpty()) TextButton(onClick = { history = !history }) {
                                 Text("${s.penanceProgressHeader} (${penance.progress.size})")
                             }
+                            com.sinq.app.ui.settings.RecordMenu(
+                                onDelete = { deleting = penance },
+                                onEdit = { editing = penance },
+                                enabled = !action.busy,
+                            )
                         }
                         if (history) penance.progress.sortedByDescending { it.date }.forEach { progress ->
-                            Text(listOfNotNull(progress.localDate?.let { formatEthiopianShort(it, s) } ?: progress.date,
-                                progress.amount.takeIf { it > 0 }?.toString(), progress.note.takeIf { it.isNotBlank() })
-                                .joinToString(" · "), style = MaterialTheme.typography.bodySmall)
-                            SinqDestructiveButton(enabled = !action.busy, onClick = { removeRecord = penance to progress.id }) { Text(s.delete) }
+                            com.sinq.app.ui.settings.RecordLine(
+                                title = progress.localDate?.let { formatEthiopianShort(it, s) } ?: progress.date,
+                                detail = listOfNotNull(
+                                    progress.amount.takeIf { it > 0 }?.toString(),
+                                    progress.note.takeIf { it.isNotBlank() },
+                                ).joinToString(" · "),
+                                onDelete = { removeRecord = penance to progress.id },
+                                enabled = !action.busy,
+                            )
                         }
                     }
                 }

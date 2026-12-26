@@ -38,22 +38,26 @@ data class EthiopianDate(val year: Int, val month: Int, val day: Int) {
     }
 }
 
-/** e.g. "ረቡዕ፣ ሐምሌ 8 2018 ዓ.ም" — weekday, Ethiopian month + day, year, era. */
+/** A number as the chosen language writes it: ፳፻፲፰ in Amharic, 2018 in English. */
+fun Strings.numeral(n: Int): String =
+    if (isAmharic) com.sinq.app.ui.reading.geezNumeral(n) else n.toString()
+
+/** e.g. "ረቡዕ፣ ሐምሌ ፰ ፳፻፲፰ ዓ.ም" — weekday, Ethiopian month + day, year, era. */
 fun formatEthiopian(date: LocalDate, s: Strings): String {
     val e = EthiopianDate.from(date)
     val weekday = s.weekdayNames[date.dayOfWeek.value - 1]
     val month = s.ethMonths[e.month - 1]
-    return "$weekday፣ $month ${e.day} ${e.year} ${s.eraSuffix}"
+    return "$weekday፣ $month ${s.numeral(e.day)} ${s.numeral(e.year)} ${s.eraSuffix}"
 }
 
-/** Short form for compact spots: "ሐምሌ 8". */
+/** Short form for compact spots: "ሐምሌ ፰". */
 fun formatEthiopianShort(date: LocalDate, s: Strings): String {
     val e = EthiopianDate.from(date)
-    return "${s.ethMonths[e.month - 1]} ${e.day}"
+    return "${s.ethMonths[e.month - 1]} ${s.numeral(e.day)}"
 }
 
 /**
- * Ethiopian date with the Gregorian one alongside — "ሐምሌ 8 · Aug 10, 2026".
+ * Ethiopian date with the Gregorian one alongside — "ሐምሌ ፰ · 10/08/2026".
  *
  * The church date is what the app is organised around, so it leads; the
  * Gregorian date follows for anyone reconciling with a phone calendar.

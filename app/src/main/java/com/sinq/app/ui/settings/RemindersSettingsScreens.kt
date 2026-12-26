@@ -310,8 +310,7 @@ private fun ReadingScheduleSheet(
                         onClick = { times = presetTimes },
                         label = {
                             Text(
-                                if (s.isAmharic) "${com.sinq.app.ui.reading.geezNumeral(count)} ጊዜ"
-                                else "${count}x daily"
+                                s.timesDaily(count)
                             )
                         },
                         modifier = Modifier.weight(1f),
@@ -321,7 +320,7 @@ private fun ReadingScheduleSheet(
 
             Spacer(Modifier.height(Spacing.lg))
             Text(
-                text = if (s.isAmharic) "የማስታወሻ ሰዓታት" else "Reminder Times",
+                text = s.reminderTimes,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -418,7 +417,7 @@ private fun ReadingScheduleSheet(
                 onClick = { onSave(times.distinct().sorted()) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(if (s.isAmharic) "አስቀምጥ" else "Save Schedule")
+                Text(s.saveSchedule)
             }
         }
     }
@@ -551,7 +550,7 @@ fun ReminderSplitCard(
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(IconSize.small),
                     )
                 }
@@ -775,7 +774,7 @@ fun RemindersSettingsScreen(
 
                 // 3. Desert Fathers lockscreen quote
                 ReminderSplitCard(
-                    title = if (s.isAmharic) "የአበው ምክር በመቆለፊያ ገጽ" else "Desert Fathers Lockscreen Quote",
+                    title = s.quoteLockscreenTitle,
                     subtitle = s.dailyQuoteLockscreenDesc,
                     icon = Icons.Outlined.FormatQuote,
                     timeBadge = "%02d:%02d".format(dailyQuoteTime / 60, dailyQuoteTime % 60),
@@ -804,8 +803,7 @@ fun RemindersSettingsScreen(
                                 com.sinq.app.reminders.DailyQuoteReceiver.postNow(context)
                                 android.widget.Toast.makeText(
                                     context,
-                                    if (s.isAmharic) "የአበው ምክር ማሳሰቢያ ተልኳል (በመቆለፊያ ገጽ ላይ ይመልከቱ)"
-                                    else "Quote notification sent (check lock screen)",
+                                    s.quoteTestSent,
                                     android.widget.Toast.LENGTH_SHORT,
                                 ).show()
                             },
@@ -818,7 +816,7 @@ fun RemindersSettingsScreen(
                             )
                             Spacer(Modifier.width(Spacing.xs))
                             Text(
-                                if (s.isAmharic) "የሙከራ ማሳሰቢያ ላክ" else "Send test notification",
+                                s.sendTest,
                                 color = MaterialTheme.colorScheme.secondary,
                                 style = MaterialTheme.typography.labelSmall,
                             )

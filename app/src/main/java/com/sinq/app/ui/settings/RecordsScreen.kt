@@ -106,14 +106,14 @@ fun RecordsScreen(
                     NavRow(
                         title = s.prayerListTitle,
                         onClick = onOpenPrayerList,
-                        subtitle = if (s.isAmharic) "የግልና የቤተሰብ የጸሎት መዝገብ" else "Intercessory prayer list",
+                        subtitle = s.prayerListDesc,
                         leadingIcon = Icons.AutoMirrored.Outlined.FormatListBulleted,
                     )
                     SinqDivider()
                     NavRow(
                         title = s.fastingTitle,
                         onClick = onOpenFasting,
-                        subtitle = if (s.isAmharic) "የአጽዋማት የቀን መቁጠሪያና ሥርዓት" else "Fasting calendar and rules",
+                        subtitle = s.fastingDesc,
                         leadingIcon = Icons.Outlined.CalendarMonth,
                     )
                 }
@@ -121,8 +121,7 @@ fun RecordsScreen(
                 Spacer(Modifier.height(Spacing.lg))
                 SectionHeader(s.settingsGroupData)
                 Text(
-                    if (s.isAmharic) "መረጃዎ በዚህ ስልክ ላይ ይቀመጣል። ለሌላ መሣሪያ ለማዛወር ምትኬ ይፍጠሩ። የማስታወሻ ምትኬ ፋይል በይለፍ ቃል አይጠበቅም፤ ቀኖና በምትኬ አይካተትም።"
-                    else "Your records stay on this phone. Create a backup to move them to another device. Exported journal files are not password-protected; penance records are excluded from backups.",
+                    s.recordsNote,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = Spacing.sm),

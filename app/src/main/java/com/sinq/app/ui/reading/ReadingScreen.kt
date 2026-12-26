@@ -676,7 +676,7 @@ private fun ContentsSheet(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "${geezNumeral(sections.size)} ክፍሎች",
+                    text = s.sectionsCount(sections.size),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary,
                 )
@@ -725,7 +725,7 @@ private fun ContentsSheet(
                         text = geezNumeral(index + 1),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (isCurrent) MaterialTheme.colorScheme.secondary
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.width(28.dp),
                     )
                     Column(modifier = Modifier.weight(1f)) {
@@ -749,21 +749,15 @@ private fun ContentsSheet(
                     }
                     if (section.type == "gospel") {
                         Spacer(Modifier.width(Spacing.xs))
-                        Surface(
-                            shape = MaterialTheme.shapes.extraSmall,
-                            color = androidx.compose.ui.graphics.Color(0xFFB3261E).copy(alpha = 0.14f),
-                        ) {
-                            Text(
-                                text = "ወንጌል",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = androidx.compose.ui.graphics.Color(0xFFB3261E),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
+                        Text(
+                            text = s.gospelTag,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = com.sinq.app.ui.theme.sinqColors.arke,
+                        )
                     } else if (section.number != null) {
                         Spacer(Modifier.width(Spacing.xs))
                         Text(
-                            text = "መዝ ${geezNumeral(section.number)}",
+                            text = s.psalmTag(section.number),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary,
                         )
@@ -781,7 +775,7 @@ private fun ContentsSheet(
                     Text(
                         text = "${geezNumeral(section.verses.size)}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

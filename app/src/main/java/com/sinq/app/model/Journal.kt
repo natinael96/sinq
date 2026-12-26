@@ -40,7 +40,10 @@ enum class JournalKind {
      * Personal spiritual rule / canon (ቀኖና) — daily prayers, prostrations (ስግደት),
      * psalms, praises, or penance assigned by one's spiritual father.
      */
-    KENONA,
+    KENONA;
+
+    /** Whether the body is a list of tasks, each of which may carry a reminder. */
+    val hasTasks: Boolean get() = this == CHECKLIST || this == KENONA
 }
 
 /**

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Close
@@ -124,7 +123,7 @@ fun ManuscriptCardPreviewSheet(
                 horizontalArrangement = Arrangement.Center,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier.padding(vertical = Spacing.xs),
                 ) {
@@ -140,7 +139,7 @@ fun ManuscriptCardPreviewSheet(
 
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .background(bg)
                                     .clickable { selectedRatio = ratio }
                                     .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -185,9 +184,9 @@ fun ManuscriptCardPreviewSheet(
                             if (selectedRatio == CardAspectRatio.STORY) 9f / 16f else 1f,
                             matchHeightConstraintsFirst = true,
                         )
-                        .shadow(8.dp, RoundedCornerShape(10.dp))
-                        .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                        .clip(RoundedCornerShape(10.dp)),
+                        .shadow(8.dp, MaterialTheme.shapes.small)
+                        .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f), MaterialTheme.shapes.small)
+                        .clip(MaterialTheme.shapes.small),
                 )
             }
 
@@ -207,7 +206,7 @@ fun ManuscriptCardPreviewSheet(
                     containerColor = MaterialTheme.colorScheme.secondary,
                     contentColor = MaterialTheme.colorScheme.onSecondary,
                 ),
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
             ) {
                 Icon(
                     Icons.Outlined.Share,

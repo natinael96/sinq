@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,7 +50,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -148,18 +146,34 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
     // The day is state, not a fixed argument: ግጻዌ can step through the year and
     // so should this. Arriving on a day and wanting the one before it meant
     // going back, changing the day there, and opening ስንክሳር again.
+    val openedDay = epochDay
     var epochDay by rememberSaveable(epochDay) { androidx.compose.runtime.mutableLongStateOf(epochDay) }
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var showContents by rememberSaveable { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val date = remember(epochDay) { LocalDate.ofEpochDay(epochDay) }
-    val eth = remember(date) { EthiopianDate.from(date) }
     var loadAttempt by rememberSaveable(epochDay) { mutableIntStateOf(0) }
 
     val edition by SettingsRepository.synaxariumEdition(context)
         .collectAsState(initial = SynaxariumEdition.AMHARIC)
-    val dayResult by produceState<Result<SynaxariumDay?>?>(null, epochDay, loadAttempt, edition) {
-        value = runCatching { SynaxariumRepository.forDate(context, date, edition) }
+    val loaded by produceState<Pair<Long, Result<SynaxariumDay?>>?>(null, epochDay, loadAttempt, edition) {
+        val wanted = epochDay
+        value = wanted to runCatching {
+            SynaxariumRepository.forDate(context, LocalDate.ofEpochDay(wanted), edition)
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+    }
+    val dayResult = loaded?.second
+    // The day on the page, which is the one it was loaded for: stepping on keeps
+    // this one whole, date and text together, until the next has arrived.
+    val shownDay = loaded?.first ?: epochDay
+    val date = remember(shownDay) { LocalDate.ofEpochDay(shownDay) }
+    val eth = remember(date) { EthiopianDate.from(date) }
+    // A new day starts at its beginning, not wherever the last one was left.
+    var topOf by rememberSaveable { androidx.compose.runtime.mutableLongStateOf(epochDay) }
+    LaunchedEffect(shownDay) {
+        if (topOf != shownDay) {
+            topOf = shownDay
+            listState.scrollToItem(0)
+        }
     }
     val day = dayResult?.getOrNull()
     val entries = day?.entries.orEmpty()
@@ -181,7 +195,7 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
     // day landed at the top.
     var landed by rememberSaveable(epochDay) { mutableStateOf(false) }
     LaunchedEffect(dayResult, initialEntry, initialSection) {
-        if (landed || (initialEntry < 0 && initialSection == null)) return@LaunchedEffect
+        if (landed || shownDay != openedDay || (initialEntry < 0 && initialSection == null)) return@LaunchedEffect
         val loadedDay = day ?: return@LaunchedEffect
         val section = initialSection?.substringAfterLast(':')
         val target = when {
@@ -196,7 +210,7 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
     }
 
     val today by com.sinq.app.ui.common.rememberCurrentDate()
-    val progressKey = "sinksar:$epochDay:$edition:$today"
+    val progressKey = "sinksar:$shownDay:$edition:$today"
     val readingWeights = remember(day) {
         buildList {
             add(0) // Edition controls.
@@ -241,48 +255,23 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
                                     )
                                 }
                             }
-                            val gold = MaterialTheme.colorScheme.secondary
-                            val editionLabel = when (edition) {
-                                SynaxariumEdition.AMHARIC -> s.sinksarAmharic
-                                SynaxariumEdition.GEEZ -> s.sinksarGeez
-                                SynaxariumEdition.ENGLISH -> s.sinksarEnglish
-                                else -> s.sinksarAmharic
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(gold.copy(alpha = 0.12f))
-                                    .border(1.dp, gold.copy(alpha = 0.45f), CircleShape)
-                                    .clickable(
-                                        onClickLabel = "ቀይር",
-                                        onClick = {
-                                            val next = when (edition) {
-                                                SynaxariumEdition.AMHARIC -> SynaxariumEdition.GEEZ
-                                                SynaxariumEdition.GEEZ -> SynaxariumEdition.ENGLISH
-                                                else -> SynaxariumEdition.AMHARIC
-                                            }
-                                            scope.launch {
-                                                SettingsRepository.setSynaxariumEdition(context, next)
-                                            }
-                                        },
-                                    )
-                                    .heightIn(min = 48.dp)
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = editionLabel,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = gold,
-                                    maxLines = 1,
-                                )
-                            }
+                            com.sinq.app.ui.common.EditionMenu(
+                                options = listOf(
+                                    com.sinq.app.ui.common.EditionOption(SynaxariumEdition.AMHARIC, s.sinksarAmharic),
+                                    com.sinq.app.ui.common.EditionOption(SynaxariumEdition.GEEZ, s.sinksarGeez),
+                                    com.sinq.app.ui.common.EditionOption(SynaxariumEdition.ENGLISH, s.sinksarEnglish),
+                                ),
+                                selected = edition,
+                                onSelect = { next ->
+                                    scope.launch { SettingsRepository.setSynaxariumEdition(context, next) }
+                                },
+                            )
                             com.sinq.app.ui.common.ReaderToolsMenu(
                                 fontStep = fontStep,
                                 maxFontStep = FONT_STEPS_SP.lastIndex,
                                 onFontChange = { step -> scope.launch { SettingsRepository.setFontStep(context, step) } },
                                 onWriteNote = onWriteNote?.let { write -> {
-                                    write("synaxarium/$epochDay", "${s.synaxariumTitle} · ${com.sinq.app.ui.common.formatEthiopian(date, s)}")
+                                    write("synaxarium/$shownDay", "${s.synaxariumTitle} · ${com.sinq.app.ui.common.formatEthiopian(date, s)}")
                                 } },
                                 shareEnabled = true,
                                 sharePayload = {
@@ -498,7 +487,7 @@ private fun ClosingPrayer(fontSp: Int, liturgicalPunctuation: Boolean = true) {
         Modifier
             .fillMaxWidth()
             .padding(top = 12.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surface)
             .clickable(
                 onClickLabel = s.closingPrayerSwitchHint,
@@ -674,7 +663,7 @@ private fun Modifier.paragraphSelection(selected: Boolean, onTap: (() -> Unit)?)
     composed {
         val tinted = if (selected)
             this
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f))
         else this
         (if (onTap != null) tinted.clickable(onClick = onTap) else tinted)
@@ -715,7 +704,7 @@ private fun ArkeVerse(
     androidx.compose.foundation.text.selection.SelectionContainer {
         Text(
             text = text,
-            style = readingBodyStyle(fontSp, ArkeLineHeight).copy(fontStyle = FontStyle.Italic),
+            style = readingBodyStyle(fontSp, ArkeLineHeight),
             color = sinqColors.arke,
             textAlign = TextAlign.Center,
             modifier = Modifier
@@ -745,7 +734,7 @@ private fun ReadingBlock(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

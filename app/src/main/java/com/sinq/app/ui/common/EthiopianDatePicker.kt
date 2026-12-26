@@ -1,5 +1,6 @@
 package com.sinq.app.ui.common
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -72,7 +72,7 @@ fun EthiopianDatePickerDialog(
         Surface(
             modifier = Modifier.padding(8.dp).widthIn(max = 420.dp).fillMaxWidth()
                 .heightIn(max = screenHeight - 32.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
@@ -136,7 +136,7 @@ fun EthiopianDatePickerDialog(
                                         } else {
                                             val selected = n == selectedDay
                                             val isToday = year == today.year && month == today.month && n == today.day
-                                            val shape = RoundedCornerShape(8.dp)
+                                            val shape = MaterialTheme.shapes.small
                                             val date = EthiopianDate(year, month, n).toGregorian()
                                             Box(Modifier.weight(1f).heightIn(min = 48.dp).padding(2.dp)
                                                 .clip(shape)

@@ -1,5 +1,7 @@
 package com.sinq.app.ui.library
 
+import androidx.compose.runtime.getValue
+import com.sinq.app.ui.common.numeral
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,9 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,9 +50,9 @@ import com.sinq.app.ui.theme.inReadingFont
 /**
  * ፹፩ዱ ቅዱሳት መጻሕፍት (The 81 Books of the Ethiopian Orthodox Tewahedo Church).
  *
- * Distinctly organizes the canon into Old Testament (46 books), New Testament
- * (35 books), and Davidic Psalter with Canticles, honoring the broader canon
- * (Enoch, Jubilees, Meqabyan 1–3, Clement, and Didascalia).
+ * The canon is counted as eighty-one; the bundle holds more files than that,
+ * because several books the canon counts inside another open on their own. The
+ * page says both, and takes its numbers from the bundle.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,21 +62,27 @@ fun ScriptureHubScreen(
     onOpenOldTestament: () -> Unit,
     onOpenNewTestament: () -> Unit,
     onOpenPsalms: () -> Unit,
+    onContinue: (bookKey: String) -> Unit = {},
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val booksLoad = com.sinq.app.ui.common.rememberContentLoad { com.sinq.app.data.ScriptureRepository.books(context) }
     val books = booksLoad.value.orEmpty()
-    val otCount = books.count { canonTestament(it) == "old" }.takeIf { it > 0 } ?: 39
-    val ntCount = books.count { canonTestament(it) == "new" }.takeIf { it > 0 } ?: 27
-    val totalCount = otCount + ntCount
+    // Counted from the bundle, exactly as the two lists behind these cards count.
+    val otCount = books.count { inTestament(it, "old") }
+    val ntCount = books.count { inTestament(it, "new") }
+    val last by androidx.compose.runtime.produceState<com.sinq.app.data.UserDataRepository.ReaderPosition?>(null) {
+        value = com.sinq.app.data.UserDataRepository.readerPosition(
+            context, com.sinq.app.data.UserDataRepository.LAST_SCRIPTURE,
+        )
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SinqTopBar(
                 title = s.scripturesTitle,
-                subtitle = if (s.isAmharic) "${geezNumeral(totalCount)}ቱ ቅዱሳት መጻሕፍት" else "$totalCount Books of Holy Scripture",
+                subtitle = books.size.takeIf { it > 0 }?.let(s::scriptureHubSubtitle),
                 onBack = onBack,
                 actions = {
                     IconButton(onClick = onSearch) {
@@ -96,9 +103,22 @@ fun ScriptureHubScreen(
             contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
+            last?.let { place ->
+                val name = if (place.sectionId == "psalms") s.psalterTitle
+                else books.firstOrNull { it.key == place.sectionId }?.let { if (s.isAmharic) it.nameAm else it.nameEn }
+                if (name != null) item(key = "continue") {
+                    SinqCard(accented = true, contentPadding = PaddingValues(horizontal = Spacing.lg)) {
+                        com.sinq.app.ui.common.NavRow(
+                            title = s.continueReading,
+                            subtitle = "$name ${s.numeral(place.index)}",
+                            onClick = { onContinue(place.sectionId) },
+                        )
+                    }
+                }
+            }
             item {
                 SectionHeader(
-                    text = if (s.isAmharic) "መጽሐፍ ቅዱስ" else s.bibleTitle,
+                    text = s.bibleTitle,
                     modifier = Modifier.padding(bottom = Spacing.xs),
                 )
             }
@@ -108,14 +128,10 @@ fun ScriptureHubScreen(
                 ScriptureCodexCard(
                     icon = Icons.AutoMirrored.Outlined.MenuBook,
                     countGe = geezNumeral(otCount),
-                    countLabel = if (s.isAmharic) "${geezNumeral(otCount)} መጻሕፍት" else "$otCount Books",
+                    countLabel = s.scriptureBooksCount(otCount),
                     title = s.oldTestamentLabel,
-                    subtitle = if (s.isAmharic) {
-                        "ኦሪት፣ የታሪክ፣ የጥበብና የትንቢት መጻሕፍት"
-                    } else {
-                        "Law, History, Poetry & Prophets"
-                    },
-                    editionTag = "${s.langAmharic} 1962",
+                    subtitle = s.oldTestamentDesc,
+                    editionTag = s.amharicEdition,
                     onClick = onOpenOldTestament,
                 )
             }
@@ -125,14 +141,10 @@ fun ScriptureHubScreen(
                 ScriptureCodexCard(
                     icon = Icons.AutoMirrored.Outlined.MenuBook,
                     countGe = geezNumeral(ntCount),
-                    countLabel = if (s.isAmharic) "${geezNumeral(ntCount)} መጻሕፍት" else "$ntCount Books",
+                    countLabel = s.scriptureBooksCount(ntCount),
                     title = s.newTestamentLabel,
-                    subtitle = if (s.isAmharic) {
-                        "፬ቱ ወንጌላት፣ የሐዋርያት ሥራ፣ መልእክታትና ራእይ"
-                    } else {
-                        "Four Gospels, Acts, Epistles & Revelation"
-                    },
-                    editionTag = "${s.langAmharic} 1962",
+                    subtitle = s.newTestamentDesc,
+                    editionTag = s.amharicEdition,
                     onClick = onOpenNewTestament,
                 )
             }
@@ -140,7 +152,7 @@ fun ScriptureHubScreen(
             item {
                 Spacer(Modifier.height(Spacing.sm))
                 SectionHeader(
-                    text = if (s.isAmharic) "መዝሙረ ዳዊትና ነቢያት" else s.psalterTitle,
+                    text = s.psalterHubHeader,
                     modifier = Modifier.padding(bottom = Spacing.xs),
                 )
             }
@@ -150,14 +162,10 @@ fun ScriptureHubScreen(
                 ScriptureCodexCard(
                     icon = Icons.AutoMirrored.Outlined.MenuBook,
                     countGe = "፻፶",
-                    countLabel = if (s.isAmharic) "፻፶ መዝሙራት" else "150 Psalms",
+                    countLabel = s.psalmsCount,
                     title = s.psalterTitle,
-                    subtitle = if (s.isAmharic) {
-                        "፻፶ መዝሙራትና ፲፭ቱ የነቢያት ጸሎት"
-                    } else {
-                        "150 Psalms & 15 Biblical Canticles"
-                    },
-                    editionTag = "${s.wudaseLangAmharic} 1980 · ${s.wudaseLangGeez} 1980",
+                    subtitle = s.psalterHubDesc,
+                    editionTag = "${s.amharicEdition} · ${s.geezEdition}",
                     onClick = onOpenPsalms,
                 )
             }
@@ -165,7 +173,7 @@ fun ScriptureHubScreen(
             // ── Canonical Tradition Summary Note ─────────────────────────────
             item {
                 Spacer(Modifier.height(Spacing.sm))
-                CanonNoticeCard(isAmharic = s.isAmharic)
+                if (books.isNotEmpty()) CanonNoticeCard(s.canonNote(books.size))
                 Spacer(Modifier.height(Spacing.xl))
             }
         }
@@ -195,12 +203,12 @@ private fun ScriptureCodexCard(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f))
                     .border(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.medium,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -255,9 +263,9 @@ private fun ScriptureCodexCard(
             }
 
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.outlineVariant,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(IconSize.small),
             )
         }
@@ -265,10 +273,10 @@ private fun ScriptureCodexCard(
 }
 
 @Composable
-private fun CanonNoticeCard(isAmharic: Boolean) {
+private fun CanonNoticeCard(note: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
@@ -286,11 +294,7 @@ private fun CanonNoticeCard(isAmharic: Boolean) {
                 color = MaterialTheme.colorScheme.secondary,
             )
             Text(
-                text = if (isAmharic) {
-                    "የመጽሐፍ ቅዱስ ጽሑፍ ከ፲፱፻፶፬ቱ የአማርኛ ቅጂ የተዘጋጀ ሲሆን፣ ፴፱ የብሉይ ኪዳን እና ፳፯ የሐዲስ ኪዳን በድምሩ ፷፮ መጻሕፍትን ያካትታል። መዝሙረ ዳዊት ደግሞ ከቀደመው የ፹፩ዱ ቀኖና ተጠብቆ ይገኛል።"
-                } else {
-                    "Holy Scripture is drawn from the 1962 publication, comprising 66 books: 39 books of the Old Testament and 27 of the New Testament. The Psalter is preserved from the traditional LXX canon."
-                },
+                text = note,
                 style = MaterialTheme.typography.bodySmall.inReadingFont(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.25f,

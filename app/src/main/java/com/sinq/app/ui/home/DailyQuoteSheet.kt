@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
@@ -160,11 +159,11 @@ fun DailyQuoteSheet(
                 }
                 if (!quote.sayingNumberGeez.isNullOrBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = MaterialTheme.shapes.extraSmall,
                         color = gold.copy(alpha = 0.12f),
                     ) {
                         Text(
-                            text = if (s.isAmharic) "ምክር ${quote.sayingNumberGeez}" else "Saying #${quote.sayingNumber ?: quote.sayingNumberGeez}",
+                            text = s.sayingNumber(quote.sayingNumberGeez, quote.sayingNumber),
                             style = MaterialTheme.typography.labelSmall,
                             color = gold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -178,7 +177,7 @@ fun DailyQuoteSheet(
 
             // Quote Box
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth(),
@@ -214,7 +213,7 @@ fun DailyQuoteSheet(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = if (s.isAmharic) "ዜና አበው (Apophthegmata Patrum)" else "The Sayings of the Desert Fathers",
+                            text = s.sayingsSource,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -230,7 +229,7 @@ fun DailyQuoteSheet(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 OutlinedButton(
-                    onClick = { shareQuote(context, quote, s.isAmharic) },
+                    onClick = { shareQuote(context, quote, s) },
                     modifier = Modifier.weight(1f),
                     shape = MaterialTheme.shapes.medium,
                 ) {
@@ -262,7 +261,7 @@ fun DailyQuoteSheet(
                     )
                     Spacer(Modifier.width(Spacing.xs))
                     Text(
-                        text = "በማስታወሻ ጻፍ",
+                        text = s.writeAboutThis,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -271,10 +270,10 @@ fun DailyQuoteSheet(
     }
 }
 
-private fun shareQuote(context: Context, quote: DailyQuote, isAmharic: Boolean = true) {
-    val author = if (isAmharic) quote.authorAm.ifBlank { quote.authorEn } else quote.authorEn.ifBlank { quote.authorAm }
-    val title = if (isAmharic) "የአበው ምክር" else "Desert Fathers"
-    val source = if (isAmharic) "ምንጭ፦ catenabible.com" else "Source: catenabible.com"
+private fun shareQuote(context: Context, quote: DailyQuote, s: com.sinq.app.ui.strings.Strings) {
+    val author = if (s.isAmharic) quote.authorAm.ifBlank { quote.authorEn } else quote.authorEn.ifBlank { quote.authorAm }
+    val title = s.desertFatherWisdomTitle
+    val source = s.sayingsCredit
     val text = "«${quote.quote}»\n\n— $author ($title)\n$source\n\nስንቅ (Sinq)"
     val sendIntent = Intent().apply {
         action = Intent.ACTION_SEND

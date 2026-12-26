@@ -8,7 +8,7 @@
         android:id="@+id/prayer_clock_time"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:format12Hour="HH:mm" android:format24Hour="HH:mm"
-        android:textSize="18sp" android:textColor="#E4BC5A"
+        android:textSize="18sp" android:textColor="#E0BC65"
         android:fontFamily="sans-serif-medium" />
     <ImageView
         android:id="@+id/prayer_clock_dial"

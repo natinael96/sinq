@@ -34,7 +34,6 @@ import com.sinq.app.R
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.theme.Spacing
 import com.sinq.app.ui.theme.inLatin
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -147,10 +146,9 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit = {}) {
                     text = "powered by 2ቡና",
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.Light,
-                        fontStyle = FontStyle.Italic,
                         letterSpacing = 1.5.sp,
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
             }

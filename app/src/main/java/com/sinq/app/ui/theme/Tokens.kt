@@ -133,8 +133,8 @@ fun rememberMotion(): Motion {
  * The deep liturgical green is the app's signature *surface* — the "pray now"
  * card, the Journey hero, a selected chapter. In Material's dark scheme `primary`
  * has to be a light colour (switches, chips and progress bars are tinted with
- * it), so the hero green cannot live there. It lives here instead, identical in
- * both themes, which is exactly what makes it read as the brand.
+ * it), so the hero green cannot live there. It lives here instead, the brand
+ * green in every theme.
  */
 @Immutable
 data class SinqColors(
@@ -146,8 +146,7 @@ data class SinqColors(
     val onHeroMuted: Color,
     /** The gold accent *on* [hero] — a link or a flame. The scheme's own
      *  secondary is tuned for the ivory ground and goes muddy on the green,
-     *  so the hero keeps the dark theme's gold in both themes, as the hero
-     *  itself is the same green in both. */
+     *  so the hero keeps the dark theme's gold in every theme. */
     val onHeroGold: Color,
     /** The soft gold bloom in the corner of a hero card. */
     val heroGlow: Color,
@@ -170,6 +169,8 @@ data class SinqColors(
     val fastingBorder: Color,
     val fastingDot: Color,
     val fastingWash: Color,
+    /** The ring around today, on every grid of days. */
+    val todayRing: Color,
 ) {
     fun highlight(key: String?): Color = when (key) {
         "yellow" -> highlightYellow

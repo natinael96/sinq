@@ -1,5 +1,6 @@
 package com.sinq.app.ui.library
 
+import com.sinq.app.ui.common.EditionOption
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
@@ -96,19 +96,20 @@ enum class ScriptureTranslationMode {
     PARALLEL_AMH_GEEZ,
     PARALLEL_AMH_ENG;
 
-    fun next(hasEnglish: Boolean): ScriptureTranslationMode = when (this) {
-        AMHARIC -> GEEZ
-        GEEZ -> if (hasEnglish) ENGLISH else PARALLEL_AMH_GEEZ
-        ENGLISH -> PARALLEL_AMH_GEEZ
-        PARALLEL_AMH_GEEZ -> if (hasEnglish) PARALLEL_AMH_ENG else AMHARIC
-        PARALLEL_AMH_ENG -> AMHARIC
+    companion object {
+        /** The stored mode, or Amharic where this book does not have it. */
+        fun of(stored: String, hasEnglish: Boolean): ScriptureTranslationMode =
+            entries.firstOrNull { it.name == stored }
+                ?.takeIf { hasEnglish || (it != ENGLISH && it != PARALLEL_AMH_ENG) }
+                ?: AMHARIC
     }
 }
 
 /**
  * A New-Testament book reader. Opens at [initialChapter] (and scrolls to
  * [initialStart], tinting [initialStart]..[initialEnd]) when arrived at from a
- * ግጻዌ reading link; otherwise chapter 1. A chapter strip switches chapters.
+ * ግጻዌ reading link; with no chapter it opens where the book was last left. A
+ * chapter strip switches chapters.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,8 +131,21 @@ fun ScriptureReaderScreen(
     val s = LocalStrings.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val hasEnglish = remember(bookKey) { ScriptureRepository.hasEnglish(bookKey) }
-    var translationMode by rememberSaveable(bookKey) { mutableStateOf(ScriptureTranslationMode.AMHARIC) }
-    val effectiveMode = translationMode
+    var chosenMode by rememberSaveable(bookKey) { mutableStateOf<ScriptureTranslationMode?>(null) }
+    val storedMode by SettingsRepository.readerEdition(context, "bible").collectAsState(initial = null)
+    // Null only for the moment the stored choice takes to arrive.
+    val knownMode = chosenMode ?: storedMode?.let { ScriptureTranslationMode.of(it, hasEnglish) }
+    val effectiveMode = knownMode ?: ScriptureTranslationMode.AMHARIC
+    // Chapter in index, verse in offset.
+    val opening by produceState(
+        initialChapter.takeIf { it > 0 }?.let { UserDataRepository.ReaderPosition(bookKey, it) },
+        bookKey, initialChapter,
+    ) {
+        if (initialChapter <= 0) {
+            value = UserDataRepository.readerPosition(context, "bible:$bookKey")
+                ?: UserDataRepository.ReaderPosition(bookKey, 1)
+        }
+    }
     val activeEdition = when (effectiveMode) {
         ScriptureTranslationMode.GEEZ -> ScriptureRepository.PSALMS_GEEZ_EDITION
         ScriptureTranslationMode.ENGLISH -> ScriptureRepository.BIBLE_ENGLISH_EDITION
@@ -157,14 +171,16 @@ fun ScriptureReaderScreen(
 
     val highlights by HighlightRepository.highlights(context).collectAsState(initial = emptyMap())
 
-    val b = bookResult?.getOrNull() ?: run {
+    val openedAt = opening
+    val ready = knownMode != null && openedAt != null
+    val b = bookResult?.getOrNull()?.takeIf { ready } ?: run {
         // Keep a back arrow visible: if the book never loads (stale bookmark,
         // bad key), the spinner would otherwise trap the user on this screen.
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = { SinqTopBar(title = "", onBack = onBack) },
         ) { padding ->
-            if (bookResult == null) LoadingPanel(Modifier.padding(padding))
+            if (bookResult == null || !ready) LoadingPanel(Modifier.padding(padding))
             else StatePanel(
                 title = s.contentUnavailable,
                 body = s.contentMissingBody,
@@ -216,7 +232,7 @@ fun ScriptureReaderScreen(
     }
     var chaptersOpen by remember { mutableStateOf(false) }
     var chapter by rememberSaveable(bookKey) {
-        mutableIntStateOf(initialChapter.coerceIn(1, b.chapters.size))
+        mutableIntStateOf((openedAt?.index ?: 1).coerceIn(1, b.chapters.size))
     }
     // Live verse selection (tap anchors, next tap moves the end); -1 = none.
     var selA by rememberSaveable(bookKey, chapter) { mutableIntStateOf(-1) }
@@ -284,7 +300,7 @@ fun ScriptureReaderScreen(
     val chapterUnitLabel = if (effectiveMode == ScriptureTranslationMode.ENGLISH) {
         if (isPsalms) "Psalm" else "Chapter"
     } else {
-        if (isPsalms) (if (s.isAmharic) "መዝሙር" else "Psalm") else s.chapterUnit
+        if (isPsalms) (s.psalmWord) else s.chapterUnit
     }
     val chapterNumStr = if (effectiveMode == ScriptureTranslationMode.ENGLISH) "$chapter" else geezNumeral(chapter)
     val chapterTitle = "$displayBookName $chapterUnitLabel $chapterNumStr"
@@ -306,12 +322,33 @@ fun ScriptureReaderScreen(
     // guard, paging away and back to this chapter re-ran the jump mid-reading.
     var landed by rememberSaveable(bookKey) { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(current, highlightRange, rows) {
-        if (!landed && !highlightRange.isEmpty()) {
-            val idx = rows.indexOfFirst { row -> row.any { it.n >= highlightRange.first } }
-            if (idx >= 0) listState.scrollToItem(idx + 1)
-            landed = true
+        if (landed) return@LaunchedEffect
+        val verse = when {
+            !highlightRange.isEmpty() -> highlightRange.first
+            chapter == openedAt?.index -> openedAt.offset
+            else -> 0
         }
+        if (verse > 1) {
+            val idx = rows.indexOfFirst { row -> row.any { it.n >= verse } }
+            if (idx >= 0) listState.scrollToItem(idx)
+        }
+        landed = true
     }
+    com.sinq.app.ui.common.KeepPlace(
+        // A cited verse is a visit, not the reader's own place in the book.
+        enabled = landed && initialStart <= 0,
+        key = bookKey to chapter,
+        place = {
+            UserDataRepository.ReaderPosition(
+                bookKey, chapter,
+                rows.getOrNull(listState.firstVisibleItemIndex)?.first()?.n ?: rows.lastOrNull()?.last()?.n ?: 0,
+            )
+        },
+        save = {
+            UserDataRepository.savePosition(context, "bible:$bookKey", it.index, bookKey, it.offset)
+            UserDataRepository.savePosition(context, UserDataRepository.LAST_SCRIPTURE, it.index, bookKey, it.offset)
+        },
+    )
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -328,94 +365,28 @@ fun ScriptureReaderScreen(
                     )
                 },
                 actions = {
-                    val gold = MaterialTheme.colorScheme.secondary
-                    var langMenuOpen by remember { mutableStateOf(false) }
-                    Box {
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(gold.copy(alpha = 0.12f))
-                                .border(1.dp, gold.copy(alpha = 0.40f), CircleShape)
-                                .clickable(
-                                    onClickLabel = s.translationPickerLabel,
-                                    onClick = { langMenuOpen = true },
-                                )
-                                .heightIn(min = 48.dp)
-                                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            val editionText = when (effectiveMode) {
-                                ScriptureTranslationMode.AMHARIC -> s.wudaseLangAmharic
-                                ScriptureTranslationMode.GEEZ -> s.wudaseLangGeez
-                                ScriptureTranslationMode.ENGLISH -> "English"
-                                ScriptureTranslationMode.PARALLEL_AMH_GEEZ -> "አማ + ግእዝ"
-                                ScriptureTranslationMode.PARALLEL_AMH_ENG -> "አማ + Eng"
-                            }
-                            Text(
-                                text = editionText,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = gold,
-                                maxLines = 1,
-                            )
-                            Icon(
-                                Icons.Outlined.ArrowDropDown,
-                                contentDescription = null,
-                                tint = gold,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = langMenuOpen,
-                            onDismissRequest = { langMenuOpen = false },
-                        ) {
-                            val modes = if (hasEnglish) {
-                                listOf(
-                                    ScriptureTranslationMode.AMHARIC to s.wudaseLangAmharic,
-                                    ScriptureTranslationMode.GEEZ to s.wudaseLangGeez,
-                                    ScriptureTranslationMode.ENGLISH to "English",
-                                    ScriptureTranslationMode.PARALLEL_AMH_GEEZ to "${s.wudaseLangAmharic} + ${s.wudaseLangGeez}",
-                                    ScriptureTranslationMode.PARALLEL_AMH_ENG to "${s.wudaseLangAmharic} + English",
-                                )
-                            } else {
-                                listOf(
-                                    ScriptureTranslationMode.AMHARIC to s.wudaseLangAmharic,
-                                    ScriptureTranslationMode.GEEZ to s.wudaseLangGeez,
-                                    ScriptureTranslationMode.PARALLEL_AMH_GEEZ to "${s.wudaseLangAmharic} + ${s.wudaseLangGeez}",
-                                )
-                            }
-
-                            modes.forEach { (mode, label) ->
-                                val isSelected = effectiveMode == mode
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            label,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            ),
-                                            color = if (isSelected) gold else MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    },
-                                    trailingIcon = if (isSelected) {
-                                        {
-                                            Icon(
-                                                Icons.Outlined.Check,
-                                                contentDescription = null,
-                                                tint = gold,
-                                                modifier = Modifier.size(IconSize.small),
-                                            )
-                                        }
-                                    } else null,
-                                    onClick = {
-                                        translationMode = mode
-                                        langMenuOpen = false
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    com.sinq.app.ui.common.EditionMenu(
+                        options = listOfNotNull(
+                            EditionOption(ScriptureTranslationMode.AMHARIC, s.wudaseLangAmharic),
+                            EditionOption(ScriptureTranslationMode.GEEZ, s.wudaseLangGeez),
+                            EditionOption(ScriptureTranslationMode.ENGLISH, "English").takeIf { hasEnglish },
+                            EditionOption(
+                                ScriptureTranslationMode.PARALLEL_AMH_GEEZ,
+                                "${s.wudaseLangAmharic} + ${s.wudaseLangGeez}",
+                                short = "አማ + ግእዝ",
+                            ),
+                            EditionOption(
+                                ScriptureTranslationMode.PARALLEL_AMH_ENG,
+                                "${s.wudaseLangAmharic} + English",
+                                short = "አማ + Eng",
+                            ).takeIf { hasEnglish },
+                        ),
+                        selected = effectiveMode,
+                        onSelect = { mode ->
+                            chosenMode = mode
+                            scope.launch { SettingsRepository.setReaderEdition(context, "bible", mode.name) }
+                        },
+                    )
                     Spacer(Modifier.width(Spacing.xs))
                     com.sinq.app.ui.common.ReaderToolsMenu(
                         fontStep = fontStep,
@@ -525,7 +496,7 @@ fun ScriptureReaderScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = verseGap / 2)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .background(when {
                                     verse.n in selRange -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f)
                                     else -> sinq.highlight(
@@ -579,9 +550,9 @@ fun ScriptureReaderScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = Spacing.xxs)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f))
-                                .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.75f), RoundedCornerShape(10.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.75f), MaterialTheme.shapes.small)
                                 .padding(vertical = Spacing.xs),
                         ) { row.forEach { verseBlock(it) } }
                     } else {

@@ -1,5 +1,7 @@
 package com.sinq.app.ui.home
 
+import androidx.compose.material.icons.outlined.DonutLarge
+import androidx.compose.material.icons.outlined.GridOn
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -36,7 +38,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -256,11 +258,16 @@ fun HomeScreen(
         .collectAsState(initial = true)
     var showWhatsNewDialog by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(lastTourVersion, installedVersionCode, onboarded) {
-        if (installedVersionCode > 0 && onboarded) {
-            if (lastTourVersion == null || lastTourVersion < installedVersionCode) {
-                showWhatsNewDialog = true
-            }
+    // Notices wait for the opening page to finish, and come one per opening.
+    val openingDone = com.sinq.app.ui.common.LocalOpeningDone.current
+    var noticeShown by rememberSaveable { mutableStateOf(false) }
+    val whatsNewDue = installedVersionCode > 0 && onboarded &&
+        (lastTourVersion == null || lastTourVersion < installedVersionCode)
+
+    LaunchedEffect(whatsNewDue, openingDone) {
+        if (openingDone && whatsNewDue && !noticeShown) {
+            noticeShown = true
+            showWhatsNewDialog = true
         }
     }
 
@@ -274,8 +281,10 @@ fun HomeScreen(
     val offerAlarmSoundNotice = uiState.prefs.offerAlarmSoundNotice
     val alarmAlert = uiState.prefs.alarmAlert
     var showAlarmSoundNotice by remember { mutableStateOf(false) }
-    LaunchedEffect(offerAlarmSoundNotice, notificationsReady) {
+    LaunchedEffect(offerAlarmSoundNotice, notificationsReady, openingDone) {
         if (!offerAlarmSoundNotice || !notificationsReady) return@LaunchedEffect
+        if (!openingDone || whatsNewDue || noticeShown) return@LaunchedEffect
+        noticeShown = true
         showAlarmSoundNotice = true
     }
 
@@ -662,7 +671,10 @@ private fun HomeDashboard(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        DayHeader(today, seasonLabel, onOpenSearch, onOpenFasting, onOpenBookmarks, onOpenPrayerList)
+        DayHeader(
+            today, seasonLabel, onOpenSearch, onOpenFasting, onOpenBookmarks, onOpenPrayerList,
+            horizonMode, onToggleHorizonMode,
+        )
         if (suggested != null) {
             NowCard(
                 hour = suggested,
@@ -670,7 +682,7 @@ private fun HomeDashboard(
                 onClick = { onOpenHour(suggested.id) },
             )
             HoursLine(
-                next = com.sinq.app.data.PrayerSchedule.next(hours, suggested.id),
+                next = com.sinq.app.data.PrayerSchedule.nextInCycle(hours, suggested.id),
                 onOpenAll = onOpenAllHours,
             )
         } else {
@@ -694,7 +706,6 @@ private fun HomeDashboard(
             onClick = onOpenJourney,
             scale = cardScale,
             horizonMode = horizonMode,
-            onToggleHorizonMode = onToggleHorizonMode,
             dailyQuote = dailyQuote,
             isDailyQuoteBookmarked = isDailyQuoteBookmarked,
             onToggleDailyQuoteBookmark = onToggleDailyQuoteBookmark,
@@ -769,6 +780,8 @@ private fun DayHeader(
     onOpenFasting: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenPrayerList: () -> Unit,
+    horizonMode: HomeHorizonMode,
+    onToggleHorizonMode: () -> Unit,
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
@@ -780,7 +793,10 @@ private fun DayHeader(
     // Two lines where there were four. The wordmark went: an app that is open
     // does not need to say its own name, and it was pushing the day — the one
     // thing this header exists to say — into third place.
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = com.sinq.app.ui.common.TabHeaderHeight),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(
                 com.sinq.app.ui.common.formatEthiopian(today, s),
@@ -823,6 +839,13 @@ private fun DayHeader(
                 HomeMenuItem(Icons.Outlined.CalendarMonth, s.fastingTitle) { menuOpen = false; onOpenFasting() }
                 HomeMenuItem(Icons.Outlined.Bookmarks, s.bookmarksTitle) { menuOpen = false; onOpenBookmarks() }
                 HomeMenuItem(Icons.Outlined.VolunteerActivism, s.prayerListTitle) { menuOpen = false; onOpenPrayerList() }
+                // Which graph stands beside ዛሬ. It used to change when the graph
+                // was tapped, on a row whose every other point opens ጉዞ.
+                val season = horizonMode == HomeHorizonMode.LITURGICAL_SEASON_HORIZON
+                HomeMenuItem(
+                    if (season) Icons.Outlined.GridOn else Icons.Outlined.DonutLarge,
+                    if (season) s.homeHorizonModeHeatmap else s.homeHorizonModeSeason,
+                ) { menuOpen = false; onToggleHorizonMode() }
             }
         }
     }
@@ -868,7 +891,7 @@ private fun NowCard(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (s.isAmharic) "በዕለቱ ሰዓት የሚመከር ጸሎት" else "Suggested by time of day",
+                    Text(s.suggestedByTime,
                         style = MaterialTheme.typography.labelMedium, color = sinq.onHeroMuted)
                     Spacer(Modifier.height(Spacing.xs))
                     val hourDisplayName = PrayerDisplay.hourName(
@@ -964,18 +987,27 @@ private fun HoursLine(next: Hour?, onOpenAll: () -> Unit, modifier: Modifier = M
                 modifier = Modifier.weight(1f),
             )
             // Its own target, so tapping "all" never opens the current hour.
-            Text(
-                s.hoursAll,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary,
-                maxLines = 1,
+            Row(
                 modifier = Modifier
                     .clip(MaterialTheme.shapes.small)
                     .heightIn(min = 48.dp)
-                    .clickable(onClick = onOpenAll)
-                    .semantics { role = Role.Button }
-                    .padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
-            )
+                    .clickable(role = Role.Button, onClick = onOpenAll)
+                    .padding(start = Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    s.hoursAll,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    maxLines = 1,
+                )
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(IconSize.small),
+                )
+            }
         }
         SinqDivider()
     }
@@ -1076,7 +1108,7 @@ private fun GitsaweCard(
                     }
                 }
                 Spacer(Modifier.width(Spacing.sm))
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -1094,7 +1126,6 @@ private fun TodayAndQuoteSection(
     onClick: () -> Unit,
     scale: Float,
     horizonMode: HomeHorizonMode,
-    onToggleHorizonMode: () -> Unit,
     dailyQuote: com.sinq.app.model.DailyQuote?,
     isDailyQuoteBookmarked: Boolean,
     onToggleDailyQuoteBookmark: () -> Unit,
@@ -1110,7 +1141,6 @@ private fun TodayAndQuoteSection(
             onClick = onClick,
             scale = scale,
             horizonMode = horizonMode,
-            onToggleHorizonMode = onToggleHorizonMode,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 60.dp),
@@ -1136,7 +1166,6 @@ private fun TodayRowContent(
     onClick: () -> Unit,
     scale: Float,
     horizonMode: HomeHorizonMode,
-    onToggleHorizonMode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val s = LocalStrings.current
@@ -1181,23 +1210,16 @@ private fun TodayRowContent(
         Spacer(Modifier.width(Spacing.xs))
         when (horizonMode) {
             HomeHorizonMode.DEVOTIONAL_HEATMAP -> {
-                Box(
-                    modifier = Modifier
-                        .clickable(onClick = onToggleHorizonMode)
-                        .semantics { role = Role.Button },
-                ) {
-                    CompactHeatmap(
-                        records = records,
-                        today = today,
-                        weeks = 12,
-                        maxCell = 11.dp * glyphScale,
-                    )
-                }
+                CompactHeatmap(
+                    records = records,
+                    today = today,
+                    weeks = 12,
+                    maxCell = 7.dp * glyphScale,
+                )
             }
             HomeHorizonMode.LITURGICAL_SEASON_HORIZON -> {
                 LiturgicalSeasonArc(
                     today = today,
-                    onClick = onToggleHorizonMode,
                     scale = glyphScale,
                 )
             }
@@ -1239,7 +1261,7 @@ private fun ShortcutCard(
         }
         Spacer(Modifier.width(Spacing.sm))
         Icon(
-            Icons.AutoMirrored.Outlined.ArrowForward,
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(IconSize.small),
@@ -1396,7 +1418,7 @@ private fun DailyQuoteRowContent(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = onToggleBookmark,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
@@ -1406,7 +1428,7 @@ private fun DailyQuoteRowContent(
                     )
                 }
                 Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(IconSize.small),
@@ -1418,7 +1440,7 @@ private fun DailyQuoteRowContent(
             Spacer(Modifier.height(Spacing.xs))
             Text(
                 text = "“$quoteText”",
-                style = MaterialTheme.typography.bodySmall.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

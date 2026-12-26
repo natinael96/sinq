@@ -1,5 +1,6 @@
 package com.sinq.app.ui.habits
 
+import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
@@ -43,7 +44,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.ui.text.font.FontWeight
@@ -157,6 +157,7 @@ fun JourneyScreen(
     onOpenEntry: (String) -> Unit = {},
     onOpenManageHabits: () -> Unit = {},
     onOpenHour: (String) -> Unit = {},
+    onOpenPrayerList: () -> Unit = {},
     onInteractingHeatmap: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -218,17 +219,12 @@ fun JourneyScreen(
             contentPadding = PaddingValues(
                 start = Spacing.screen,
                 end = Spacing.screen,
-                top = Spacing.xs,
+                top = Spacing.md,
                 bottom = Spacing.xxl + bottomBarPadding,
             ),
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    com.sinq.app.ui.common.SinqWordmark()
-                }
+                com.sinq.app.ui.common.TabHeader(title = s.tabJourney)
                 Spacer(Modifier.height(Spacing.xs))
                 //
                 // The one hero on this screen: today's candle and the period's
@@ -272,7 +268,7 @@ fun JourneyScreen(
                         lit = summary.prayedToday,
                         contentDescription = if (summary.prayedToday) s.journeyTodayLit else s.journeyTodayUnlit,
                         bodyColor = sinqColors.onHeroMuted,
-                        flameColor = MaterialTheme.colorScheme.secondary,
+                        flameColor = sinqColors.onHeroGold,
                         modifier = Modifier.size(width = 26.dp, height = 44.dp),
                     )
                 }
@@ -294,15 +290,14 @@ fun JourneyScreen(
                         )
                         Surface(
                             onClick = onOpenManageHabits,
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.38f)),
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
                         ) {
                             Text(
                                 text = s.manage,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
                             )
                         }
                     }
@@ -339,10 +334,22 @@ fun JourneyScreen(
 
             item(key = "journal_inline") {
                 Spacer(Modifier.height(Spacing.xs))
-                JournalInlineCard(
-                    entryCount = journalCount,
-                    s = s,
+                JourneyDoorCard(
+                    title = s.journalTitle,
+                    subtitle = when {
+                        journalCount <= 0 -> s.journalKindReflectionDesc
+                        s.isAmharic -> "${com.sinq.app.ui.reading.geezNumeral(journalCount)} ማስታወሻዎች ተመዝግበዋል"
+                        else -> "$journalCount entries recorded"
+                    },
+                    icon = Icons.Outlined.EditNote,
                     onClick = onOpenJournal,
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                JourneyDoorCard(
+                    title = s.prayerListTitle,
+                    subtitle = s.prayerListDesc,
+                    icon = Icons.Outlined.VolunteerActivism,
+                    onClick = onOpenPrayerList,
                 )
             }
 
@@ -463,12 +470,13 @@ private fun HourHorizontalList(
                         animationSpec = motion.spec(Motion.standard),
                         label = "hourTint",
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         modifier = Modifier
-                            .heightIn(min = 34.dp)
+                            .heightIn(min = 48.dp)
                             .clip(MaterialTheme.shapes.small)
                             .semantics {
-                                contentDescription = "$name: ${if (kept) s.doneLabel else (if (s.isAmharic) "ያልተጸለየ" else "Not prayed")}"
+                                contentDescription = "$name: ${if (kept) s.doneLabel else (s.notPrayed)}"
                             }
                             .combinedClickable(
                                 role = Role.Checkbox,
@@ -503,6 +511,19 @@ private fun HourHorizontalList(
                             maxLines = 1,
                             softWrap = false,
                         )
+                    }
+                    // Ticking an hour and opening it are two things, and the
+                    // second was only ever reachable by a long press.
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = s.openHour(name),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(role = Role.Button) { onOpenHour(rawHourId) }
+                            .size(width = 36.dp, height = 48.dp)
+                            .padding(horizontal = 9.dp),
+                    )
                     }
                 }
             }
@@ -637,7 +658,7 @@ private fun DayInspectionCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = manuscriptCardBg,
         border = BorderStroke(1.5.dp, manuscriptBorder),
         shadowElevation = if (isDark) 4.dp else 2.dp,
@@ -721,7 +742,7 @@ private fun DayInspectionCard(
                 ) {
                     keptHours.forEach { (_, rawHourId, name) ->
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
+                            shape = MaterialTheme.shapes.extraSmall,
                             color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
                             modifier = Modifier.clickable { onOpenHour(rawHourId) },
@@ -747,7 +768,7 @@ private fun DayInspectionCard(
                     }
                     keptOtherHabits.forEach { name ->
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
+                            shape = MaterialTheme.shapes.extraSmall,
                             color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
@@ -825,7 +846,7 @@ private fun HabitRow(
         animationSpec = motion.spec(Motion.standard),
         label = "habitTint",
     )
-    val statusText = if (done) (if (s.isAmharic) "የተፈጸመ" else "Completed") else (if (s.isAmharic) "ያልተፈጸመ" else "Not completed")
+    val statusText = if (done) (s.completedLabel) else (s.notCompletedLabel)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -909,15 +930,16 @@ private fun daysBetweenInclusive(start: LocalDate, end: LocalDate): Int =
     (end.toEpochDay() - start.toEpochDay()).toInt() + 1
 
 @Composable
-private fun JournalInlineCard(
-    entryCount: Int,
-    s: Strings,
+private fun JourneyDoorCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
         modifier = modifier.fillMaxWidth(),
@@ -936,7 +958,7 @@ private fun JournalInlineCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.EditNote,
+                    icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(20.dp),
@@ -945,20 +967,12 @@ private fun JournalInlineCard(
             Spacer(Modifier.width(Spacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = s.journalTitle,
+                    text = title,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = if (entryCount > 0) {
-                        if (s.languageMode == com.sinq.app.data.Language.AMHARIC) {
-                            "${com.sinq.app.ui.reading.geezNumeral(entryCount)} ማስታወሻዎች ተመዝግበዋል"
-                        } else {
-                            "$entryCount entries recorded"
-                        }
-                    } else {
-                        s.journalKindReflectionDesc
-                    },
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -969,7 +983,7 @@ private fun JournalInlineCard(
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
         }

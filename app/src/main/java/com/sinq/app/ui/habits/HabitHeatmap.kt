@@ -86,7 +86,7 @@ fun HabitHeatmap(
     val empty = MaterialTheme.colorScheme.surfaceVariant
     val primary = MaterialTheme.colorScheme.secondary
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.2f
-    val todayBorderColor = if (isDark) Color.White else Color(0xFF0D6B4F)
+    val todayBorderColor = sinq.todayRing
 
     fun cellColor(date: LocalDate, isFast: Boolean, level: Int): Color {
         if (date.isAfter(today)) return Color.Transparent
@@ -104,7 +104,7 @@ fun HabitHeatmap(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = manuscriptBg,
         border = BorderStroke(1.5.dp, manuscriptBorder),
     ) {
@@ -156,10 +156,10 @@ fun HabitHeatmap(
             if (showLegend) {
                 Spacer(Modifier.height(Spacing.xs))
                 val s = LocalStrings.current
-                val lessLabel = if (s.isAmharic) "ትንሽ" else "Less"
-                val moreLabel = if (s.isAmharic) "፫+ ጸሎት" else "3+ prayers"
-                val fastLabel = if (s.isAmharic) "● ጾም" else "● Fasting"
-                val todayLabel = if (s.isAmharic) "ዛሬ" else "Today"
+                val lessLabel = s.heatLess
+                val moreLabel = s.heatThreePlus
+                val fastLabel = s.heatFasting
+                val todayLabel = s.todayLabel
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -214,7 +214,7 @@ fun HabitHeatmap(
                             Modifier
                                 .size(cell)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFF0D6B4F).copy(alpha = 0.12f))
+                                .background(todayBorderColor.copy(alpha = 0.12f))
                                 .border(1.6.dp, todayBorderColor, RoundedCornerShape(2.dp))
                         )
                         Text(todayLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -239,7 +239,7 @@ fun HabitHeatmap(
                                 }
                         )
                         Text(
-                            text = if (s.isAmharic) "✦ ሙሉ" else "✦ Full",
+                            text = s.heatFull,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -293,7 +293,7 @@ fun CompactHeatmap(
     val empty = MaterialTheme.colorScheme.surfaceVariant
     val primary = MaterialTheme.colorScheme.secondary
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.2f
-    val todayBorderColor = if (isDark) Color.White else Color(0xFF00875A)
+    val todayBorderColor = sinq.todayRing
     val density = LocalDensity.current
     val maxCellPx = with(density) { maxCell.toPx() }
 
@@ -308,11 +308,7 @@ fun CompactHeatmap(
         gridDays.flatten().count { it.level > 0 }
     }
     val a11ySummary = remember(totalPrayedInWindow, weeks, s) {
-        if (s.isAmharic) {
-            "ባለፉት ${com.sinq.app.ui.reading.geezNumeral(weeks)} ሳምንታት ውስጥ ${com.sinq.app.ui.reading.geezNumeral(totalPrayedInWindow)} ቀን ተጸልየዋል"
-        } else {
-            "$totalPrayedInWindow days prayed in the last $weeks weeks"
-        }
+        s.prayedInWeeks(totalPrayedInWindow, weeks)
     }
 
     Spacer(
@@ -320,7 +316,10 @@ fun CompactHeatmap(
             .fillMaxHeight()
             .semantics { contentDescription = a11ySummary }
             .layout { measurable, constraints ->
-                val height = if (constraints.hasBoundedHeight) constraints.maxHeight else 0
+                val height = if (constraints.hasBoundedHeight) constraints.maxHeight
+                // Nothing to fill inside a page that scrolls: stand at the
+                // height the cells ask for, or the plate shrinks to a speck.
+                else (maxCellPx * 8f + 8f).toInt()
                 val cell = cellFor(height.toFloat())
                 val gap = cell / 6f
                 val platePad = (cell * 0.4f).coerceAtLeast(3f)

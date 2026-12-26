@@ -1,15 +1,12 @@
 package com.sinq.app.ui.common
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -106,6 +103,17 @@ enum class Tab(val route: String, val icon: ImageVector, val selectedIcon: Image
 
 /** Material's compact-to-rail breakpoint, evaluated from the current window width. */
 internal fun usesNavigationRail(width: Dp): Boolean = width >= 600.dp
+
+/** Past this the four labels no longer fit side by side on a narrow phone. */
+private const val MAX_BAR_FONT_SCALE = 1.5f
+
+/** What the bar adds to its height for enlarged text. */
+@Composable
+fun bottomBarTextGrowth(): Dp =
+    (18 * (LocalDensity.current.fontScale.coerceIn(1f, MAX_BAR_FONT_SCALE) - 1f)).dp
+
+/** False while the opening page is still over the app, so nothing interrupts it. */
+val LocalOpeningDone = compositionLocalOf { true }
 
 /** Extra bottom padding applied to scrollable content when the floating bottom bar is present. */
 val LocalBottomBarPadding = compositionLocalOf { 0.dp }
@@ -226,6 +234,9 @@ class NotchedBarShape(
     }
 }
 
+/** How long the flame stays lively before it burns still. */
+private const val FLICKER_SECONDS = 4f
+
 /**
  * Realistic candle flame indicator.
  *
@@ -247,21 +258,20 @@ fun CandleFlame(
     alpha: Float = 1f,
     accentColor: Color = sinqColors.onHeroGold,
     timeSeconds: Float? = null,
+    /** Change it to light the flame again. */
+    burnKey: Any? = Unit,
     motionEnabled: Boolean = LocalMotion.current.enabled,
 ) {
     val sinq = sinqColors
-    val infiniteTransition = rememberInfiniteTransition(label = "candleFlameFlicker")
-    val defaultCycleTime by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 60f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(60_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "flameTimeSeconds",
-    )
-
-    val time = if (!motionEnabled) 0f else (timeSeconds ?: defaultCycleTime)
+    // The flame flickers as it is lit and then settles. It sits on every tab, so
+    // a loop that never ended kept the whole app drawing for as long as it was open.
+    val flicker = remember { Animatable(0f) }
+    LaunchedEffect(burnKey, motionEnabled) {
+        flicker.snapTo(0f)
+        if (motionEnabled) {
+            flicker.animateTo(FLICKER_SECONDS, tween((FLICKER_SECONDS * 1000).toInt(), easing = LinearEasing))
+        }
+    }
     val arke = sinq.arke
     val highlightBlue = sinq.highlightBlue
     val heroColor = sinq.hero
@@ -287,11 +297,16 @@ fun CandleFlame(
         val flameW = 14.dp.toPx()
         val flameH = 22.dp.toPx()
 
+        // Read here and not above, so a flicker only redraws the flame.
+        val time = timeSeconds ?: flicker.value
+        val live = if (timeSeconds != null) 1f
+        else ((FLICKER_SECONDS - time) / 1.5f).coerceIn(0f, 1f)
+
         // Multi-frequency sine waves
         val t = time.toDouble()
-        val s1 = sin(2.1 * 2 * PI * t).toFloat()
-        val s2 = sin(3.7 * 2 * PI * t).toFloat()
-        val s3 = sin(5.3 * 2 * PI * t).toFloat()
+        val s1 = sin(2.1 * 2 * PI * t).toFloat() * live
+        val s2 = sin(3.7 * 2 * PI * t).toFloat() * live
+        val s3 = sin(5.3 * 2 * PI * t).toFloat() * live
 
         val sway = if (motionEnabled) (0.50f * s1 + 0.35f * s2 + 0.15f * s3) else 0f
         val stretch = if (motionEnabled) (1.0f + 0.08f * (0.6f * s2 + 0.4f * s1)) else 1.0f
@@ -380,8 +395,8 @@ fun CandleFlame(
         )
 
         // 4. Inner core: smaller teardrop inside, brighter center fading to edges
-        val coreS1 = sin(2.1 * 2 * PI * t + 0.85).toFloat()
-        val coreS2 = sin(3.7 * 2 * PI * t + 1.25).toFloat()
+        val coreS1 = sin(2.1 * 2 * PI * t + 0.85).toFloat() * live
+        val coreS2 = sin(3.7 * 2 * PI * t + 1.25).toFloat() * live
         val coreSway = if (motionEnabled) (0.55f * coreS1 + 0.45f * coreS2) else 0f
         val coreTipX = cx + coreSway * 1.0.dp.toPx() + leanTipOffset * 0.65f
         val coreTipY = baseY - (baseY - tipY) * 0.60f
@@ -463,9 +478,10 @@ fun AgpeyaBottomBar(
     val notchDepth = 13.dp
     val notchWidth = 52.dp
     val cornerRadius = 24.dp
-    val barSurfaceHeight = 60.dp
+    // The labels grow with the phone's text size, and the bar grows with them.
+    val barSurfaceHeight = 60.dp + bottomBarTextGrowth()
     val flameOverlap = 12.dp
-    val totalBarHeight = barSurfaceHeight + flameOverlap // 72.dp preserved height
+    val totalBarHeight = barSurfaceHeight + flameOverlap
 
     var barWidthPx by remember { mutableFloatStateOf(0f) }
 
@@ -606,6 +622,7 @@ fun AgpeyaBottomBar(
                 val flameTopYPx = with(density) { (flameOverlap + 2.5.dp - 38.dp).toPx() }
 
                 CandleFlame(
+                    burnKey = current,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .graphicsLayer {
@@ -760,14 +777,22 @@ private fun RowScope.TabSlot(
 
         Spacer(Modifier.height(2.dp))
 
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) sinq.onHeroGold else sinq.onHeroMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
+        val density = LocalDensity.current
+        CompositionLocalProvider(
+            LocalDensity provides Density(
+                density.density,
+                density.fontScale.coerceAtMost(MAX_BAR_FONT_SCALE),
+            ),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) sinq.onHeroGold else sinq.onHeroMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
     }
 }
 

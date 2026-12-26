@@ -91,6 +91,15 @@ internal fun canonTestament(book: ScriptureBookMeta): String =
     if (book.key == JOSIPPON) "old" else book.testament
 
 /**
+ * Whether [book] is listed under [testament]. ብሉይ carries the deuterocanon with
+ * it: tagged as a testament of their own, those books matched neither list.
+ */
+internal fun inTestament(book: ScriptureBookMeta, testament: String): Boolean {
+    val t = canonTestament(book)
+    return t == testament || (testament == "old" && t == "deuterocanonical")
+}
+
+/**
  * Which heading a book sits under: the Church's own placement where the
  * upstream catalogue differs, the catalogue's otherwise, and the books of
  * church order for what it leaves unplaced.
@@ -112,14 +121,9 @@ fun ScriptureListScreen(
     val booksLoad = com.sinq.app.ui.common.rememberContentLoad { ScriptureRepository.books(context) }
     val books = booksLoad.value.orEmpty()
     if (com.sinq.app.ui.common.contentLoadScreen(booksLoad, s.scripturesTitle, onBack, books.isEmpty())) return
-    // ብሉይ carries the deuterocanon with it — the books are part of this canon,
-    // and tagged as their own testament they matched neither list and so had no
-    // door at all. Books are already in canonical order, so the groups are too.
+    // Books are already in canonical order, so the groups are too.
     val groups = books
-        .filter {
-            val t = canonTestament(it)
-            t == testament || (testament == "old" && t == "deuterocanonical")
-        }
+        .filter { inTestament(it, testament) }
         .groupBy(::canonSectionKey)
         .toList()
 

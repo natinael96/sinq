@@ -60,6 +60,7 @@ class SystemEventsReceiver : BroadcastReceiver() {
                                 )
                             }
                             runCatching { SpecialHabitReminderScheduler.syncAll(context) }
+                            runCatching { ChecklistReminderScheduler.rearmAll(context) }
                             runCatching {
                                 BreathPrayerScheduler.sync(
                                     context,
