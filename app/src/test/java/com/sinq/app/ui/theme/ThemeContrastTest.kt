@@ -111,6 +111,9 @@ class ThemeContrastTest {
         assertBodyContrast("VigilBlack: onBackground on background", c.onBackground, c.background)
         assertBodyContrast("VigilBlack: onSurface on surface", c.onSurface, c.surface)
         assertBodyContrast("VigilBlack: onSurfaceVariant on surface", c.onSurfaceVariant, c.surface)
+        // The borderless cards of ቤት.
+        assertBodyContrast("VigilBlack: onSurfaceVariant on Home card", c.onSurfaceVariant, c.surfaceContainerHighest)
+        assertBodyContrast("VigilBlack: secondary on Home card", c.secondary, c.surfaceContainerHighest)
         assertBodyContrast("VigilBlack: onPrimary on primary", c.onPrimary, c.primary)
         assertBodyContrast("VigilBlack: onSecondary on secondary", c.onSecondary, c.secondary)
         assertBodyContrast("VigilBlack: onTertiary on tertiary", c.onTertiary, c.tertiary)

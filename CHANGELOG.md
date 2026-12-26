@@ -5,6 +5,13 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.9.1] — 2026-12-26
+
+_versionCode 133 · A Lighter Home_
+
+### Changed
+- **Home cards without borders.** The ግጻዌ card and the shortcut buttons stand on the page by colour alone. In the Vigil Black theme they are slightly lighter so they stay visible.
+
 ## [1.9.0] — 2026-12-26
 
 _versionCode 132 · Clearer, Steadier and Easier to Pick Up Again_

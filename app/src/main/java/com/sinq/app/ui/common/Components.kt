@@ -309,6 +309,8 @@ fun SinqCard(
     enabled: Boolean = true,
     /** Draw attention to this card without changing its shape or size. */
     accented: Boolean = false,
+    /** ቤት sets its cards on the page by their colour alone, with no line around them. */
+    bordered: Boolean = true,
     contentPadding: androidx.compose.foundation.layout.PaddingValues =
         androidx.compose.foundation.layout.PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg),
     fillMaxHeight: Boolean = false,
@@ -323,6 +325,10 @@ fun SinqCard(
         animationSpec = motion.spec(Motion.standard),
         label = "cardBorder",
     )
+    // On ትጋት's pure black the usual card is all but black itself, and with no
+    // line around it there would be nothing left to see.
+    val scheme = MaterialTheme.colorScheme
+    val fill = if (!bordered && scheme.background == Color.Black) scheme.surfaceContainerHighest else scheme.surface
     val body: @Composable () -> Unit = {
         Column(
             modifier = Modifier
@@ -339,16 +345,16 @@ fun SinqCard(
             enabled = enabled,
             modifier = modifier.fillMaxWidth(),
             shape = shape,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, border),
+            color = fill,
+            border = if (bordered) BorderStroke(1.dp, border) else null,
             content = body,
         )
     } else {
         Surface(
             modifier = modifier.fillMaxWidth(),
             shape = shape,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, border),
+            color = fill,
+            border = if (bordered) BorderStroke(1.dp, border) else null,
             content = body,
         )
     }
