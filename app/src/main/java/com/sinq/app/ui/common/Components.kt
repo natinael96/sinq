@@ -1167,6 +1167,7 @@ fun PeriodStepper(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
     nextEnabled: Boolean = true,
+    previousEnabled: Boolean = true,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
@@ -1174,7 +1175,7 @@ fun PeriodStepper(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        SinqStepperButton(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, previousDescription, onPrevious)
+        SinqStepperButton(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, previousDescription, onPrevious, enabled = previousEnabled)
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,

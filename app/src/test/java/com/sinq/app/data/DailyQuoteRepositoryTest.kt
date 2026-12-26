@@ -1,5 +1,6 @@
 package com.sinq.app.data
 
+import com.sinq.app.model.excerpt
 import com.sinq.app.model.DailyQuote
 import com.sinq.app.model.toBookmark
 import kotlinx.serialization.json.Json
@@ -84,5 +85,65 @@ class DailyQuoteRepositoryTest {
         assertEquals(firstQuote.authorAm, bookmark.title)
         assertEquals(firstQuote.quote, bookmark.subtitle)
         assertEquals("daily_quote?id=${firstQuote.quoteId}", bookmark.route)
+    }
+
+    private fun corpus(): List<DailyQuote> {
+        assertNotNull("daily_quotes.json must exist in assets", file)
+        return json.decodeFromString(file!!.readText())
+    }
+
+    @Test
+    fun `interleaved rotation is a permutation of the whole corpus`() {
+        val quotes = corpus()
+        val order = DailyQuoteRepository.interleavedOrder(quotes.map { it.authorEn })
+        assertEquals(quotes.indices.toList(), order.sorted())
+    }
+
+    @Test
+    fun `consecutive days never give the same Father, across the wrap too`() {
+        val authors = corpus().map { it.authorEn }
+        val order = DailyQuoteRepository.interleavedOrder(authors)
+        for (k in order.indices) {
+            val today = authors[order[k]]
+            val tomorrow = authors[order[(k + 1) % order.size]]
+            assertTrue("Day $k and ${k + 1} both give $today", today != tomorrow)
+        }
+    }
+
+    @Test
+    fun `every saying shortens cleanly for the notification`() {
+        for (q in corpus()) {
+            val short = q.excerpt(120)
+            assertTrue(q.quoteId, short.isNotBlank() && short.length <= 122)
+            assertTrue(q.quoteId, '{' !in short && '}' !in short)
+        }
+    }
+
+    @Test
+    fun `interleaved rotation is deterministic`() {
+        val authors = corpus().map { it.authorEn }
+        assertTrue(
+            DailyQuoteRepository.interleavedOrder(authors)
+                .contentEquals(DailyQuoteRepository.interleavedOrder(authors)),
+        )
+    }
+
+    @Test
+    fun `another saying is never the same Father`() {
+        val quotes = corpus()
+        val random = kotlin.random.Random(7)
+        repeat(500) {
+            val current = quotes[random.nextInt(quotes.size)]
+            val next = DailyQuoteRepository.randomFrom(quotes, current, random)
+            assertTrue(next.authorEn != current.authorEn)
+        }
+    }
+
+    @Test
+    fun `another saying falls back to a different saying when only one Father exists`() {
+        val quotes = corpus().filter { it.authorEn == "Abba Poemen" }
+        val current = quotes.first()
+        val next = DailyQuoteRepository.randomFrom(quotes, current, kotlin.random.Random(1))
+        assertTrue(next.quoteId != current.quoteId)
     }
 }

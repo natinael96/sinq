@@ -50,7 +50,6 @@
         tools:text="አባ እንጦንስ ዓቢይ"
         android:textColor="#F2EDDE"
         android:textSize="15sp"
-        android:textStyle="bold"
         android:maxLines="1"
         android:ellipsize="end" />
 

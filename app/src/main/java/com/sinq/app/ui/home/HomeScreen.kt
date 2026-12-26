@@ -1,5 +1,7 @@
 package com.sinq.app.ui.home
 
+import com.sinq.app.model.excerpt
+import com.sinq.app.model.author
 import androidx.compose.material.icons.outlined.DonutLarge
 import androidx.compose.material.icons.outlined.GridOn
 import android.Manifest
@@ -153,6 +155,7 @@ fun HomeScreen(
     onOpenDesertFathersHub: () -> Unit = {},
     onReflectQuote: ((com.sinq.app.model.DailyQuote) -> Unit)? = null,
     openDailyQuote: Boolean = false,
+    dailyQuoteId: String? = null,
     onDailyQuoteConsumed: (() -> Unit)? = null,
     onOpenTour: () -> Unit = {},
     homeViewModel: HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
@@ -213,7 +216,7 @@ fun HomeScreen(
     var showReminderSetup by remember { mutableStateOf(false) }
 
     val dailyQuote = uiState.dynamic.dailyQuote
-    var showDailyQuoteSheet by remember { mutableStateOf(false) }
+    var openedQuote by remember { mutableStateOf<com.sinq.app.model.DailyQuote?>(null) }
 
     val bookmarks = uiState.bookmarks
     val isDailyQuoteBookmarked = remember(bookmarks, dailyQuote?.quoteId) {
@@ -223,7 +226,10 @@ fun HomeScreen(
 
     LaunchedEffect(openDailyQuote) {
         if (openDailyQuote) {
-            showDailyQuoteSheet = true
+            // The saying that was tapped, which on yesterday's notification is
+            // not the one this page has moved on to.
+            openedQuote = dailyQuoteId?.let { com.sinq.app.data.DailyQuoteRepository.byId(context, it) }
+                ?: com.sinq.app.data.DailyQuoteRepository.quoteFor(context, today)
             onDailyQuoteConsumed?.invoke()
         }
     }
@@ -405,30 +411,20 @@ fun HomeScreen(
                         }
                     }
                 },
-                onOpenDailyQuote = { showDailyQuoteSheet = true },
+                onOpenDailyQuote = { openedQuote = dailyQuote },
                 onOpenDesertFathersHub = onOpenDesertFathersHub,
             )
         }
       }
     }
 
-    if (showDailyQuoteSheet && dailyQuote != null) {
+    openedQuote?.let { opened ->
         DailyQuoteSheet(
-            quote = dailyQuote!!,
-            isBookmarked = isDailyQuoteBookmarked,
-            onToggleBookmark = {
-                scope.launch {
-                    dailyQuote?.let { q ->
-                        com.sinq.app.data.UserDataRepository.toggleBookmark(
-                            context,
-                            q.toBookmark(strings.dailyQuoteChannelName),
-                        )
-                    }
-                }
-            },
-            onDismiss = { showDailyQuoteSheet = false },
+            quote = opened,
+            today = today,
+            onDismiss = { openedQuote = null },
             onReflectInJournal = { q ->
-                showDailyQuoteSheet = false
+                openedQuote = null
                 onReflectQuote?.invoke(q)
             },
         )
@@ -1370,7 +1366,7 @@ private fun DailyQuoteRowContent(
 ) {
     val s = LocalStrings.current
     val gold = MaterialTheme.colorScheme.secondary
-    val author = quote.authorAm.ifBlank { quote.authorEn }
+    val author = quote.author(s.isAmharic)
 
     Column(
         modifier = modifier
@@ -1435,14 +1431,14 @@ private fun DailyQuoteRowContent(
                 )
             }
         }
-        val quoteText = quote.quote.trim()
+        val quoteText = remember(quote) { quote.excerpt(200) }
         if (quoteText.isNotBlank()) {
             Spacer(Modifier.height(Spacing.xs))
             Text(
-                text = "“$quoteText”",
+                text = "«$quoteText»",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

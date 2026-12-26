@@ -1,5 +1,7 @@
 package com.sinq.app.widget
 
+import com.sinq.app.model.excerpt
+import com.sinq.app.model.author
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -80,26 +82,25 @@ class DailyQuoteWidgetProvider : AppWidgetProvider() {
         }.getOrDefault(Language.AMHARIC)
         val s = stringsFor(lang)
 
-        val author = if (lang == Language.ENGLISH) {
-            quote.authorEn.ifBlank { quote.authorAm }
-        } else {
-            quote.authorAm.ifBlank { quote.authorEn }
-        }
+        val author = quote.author(amharic = lang != Language.ENGLISH)
 
         views.setTextViewText(R.id.widget_quote_tag, "☩ ${s.dailyQuoteChannelName}")
         views.setTextViewText(R.id.widget_quote_author, author)
-        views.setTextViewText(R.id.widget_quote_body, "«${quote.quote}»")
+        views.setTextViewText(R.id.widget_quote_body, "«${quote.excerpt(700)}»")
+        val height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+        views.setInt(R.id.widget_quote_body, "setMaxLines", bodyLines(height))
 
-        views.setOnClickPendingIntent(R.id.widget_quote_root, openApp(context))
+        views.setOnClickPendingIntent(R.id.widget_quote_root, openApp(context, quote.quoteId))
         return views
     }
 
-    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
+    private fun openApp(context: Context, quoteId: String): PendingIntent = PendingIntent.getActivity(
         context,
         REQUEST_CODE,
         Intent(context, MainActivity::class.java).apply {
             putExtra(MainActivity.EXTRA_SKIP_INTRO, true)
             putExtra(DailyQuoteReceiver.EXTRA_OPEN_DAILY_QUOTE, true)
+            putExtra(DailyQuoteReceiver.EXTRA_QUOTE_ID, quoteId)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         },
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -138,6 +139,13 @@ class DailyQuoteWidgetProvider : AppWidgetProvider() {
             Intent.ACTION_BOOT_COMPLETED,
             ACTION_DAY_REFRESH,
         )
+
+        /**
+         * Lines of the saying that fit under the name in a widget [heightDp]
+         * tall. 0 is a launcher that does not say, which keeps the old five.
+         */
+        internal fun bodyLines(heightDp: Int): Int =
+            if (heightDp <= 0) 5 else ((heightDp - 78) / 18).coerceIn(1, 16)
 
         fun componentOf(context: Context) = ComponentName(context, DailyQuoteWidgetProvider::class.java)
 

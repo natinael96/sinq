@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
     private val pendingOpenReading = mutableStateOf(false)
     private val pendingGitsaweEpochDay = mutableStateOf<Long?>(null)
     private val pendingOpenDailyQuote = mutableStateOf(false)
+    private val pendingDailyQuoteId = mutableStateOf<String?>(null)
     private val pendingShortcutRoute = mutableStateOf<String?>(null)
 
     // Play's own consent dialog for an update. Registered unconditionally —
@@ -178,7 +179,11 @@ class MainActivity : ComponentActivity() {
                                 pendingGitsaweEpochDay.value = null
                             },
                             openDailyQuote = pendingOpenDailyQuote.value,
-                            onDailyQuoteHandled = { pendingOpenDailyQuote.value = false },
+                            dailyQuoteId = pendingDailyQuoteId.value,
+                            onDailyQuoteHandled = {
+                                pendingOpenDailyQuote.value = false
+                                pendingDailyQuoteId.value = null
+                            },
                             shortcutRoute = pendingShortcutRoute.value,
                             onShortcutRouteHandled = { pendingShortcutRoute.value = null },
                         )
@@ -260,6 +265,8 @@ class MainActivity : ComponentActivity() {
         }
         if (intent.getBooleanExtra(com.sinq.app.reminders.DailyQuoteReceiver.EXTRA_OPEN_DAILY_QUOTE, false)) {
             pendingOpenDailyQuote.value = true
+            pendingDailyQuoteId.value =
+                intent.getStringExtra(com.sinq.app.reminders.DailyQuoteReceiver.EXTRA_QUOTE_ID)
             intent.removeExtra(com.sinq.app.reminders.DailyQuoteReceiver.EXTRA_OPEN_DAILY_QUOTE)
         }
         if (intent.getBooleanExtra(com.sinq.app.widget.PrayerClockWidgetProvider.EXTRA_OPEN_CLOCK, false)) {
@@ -345,10 +352,12 @@ private fun AgpeyaNavHost(
     gitsaweEpochDay: Long?,
     onGitsaweHandled: () -> Unit,
     openDailyQuote: Boolean = false,
+    dailyQuoteId: String? = null,
     onDailyQuoteHandled: () -> Unit = {},
     shortcutRoute: String? = null,
     onShortcutRouteHandled: () -> Unit = {},
 ) {
+    val amharic = LocalStrings.current.isAmharic
     val navController = rememberNavController()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -628,13 +637,12 @@ private fun AgpeyaNavHost(
                                                 onSelectTab = goToTab,
                                                 onOpenDesertFathersHub = { navController.navigate("desert_fathers") { launchSingleTop = true } },
                                                 onReflectQuote = { quote ->
-                                                    val author = quote.authorAm.ifBlank { quote.authorEn }
-                                                    val label = "የአበው ምክር · $author"
-                                                    navController.navigate("journal/entry?kind=${com.sinq.app.model.JournalKind.REFLECTION.name}&label=${android.net.Uri.encode(label)}") {
+                                                    navController.navigate(com.sinq.app.ui.navigation.reflectOnSayingRoute(quote, amharic)) {
                                                         launchSingleTop = true
                                                     }
                                                 },
                                                 openDailyQuote = openDailyQuote,
+                                                dailyQuoteId = dailyQuoteId,
                                                 onDailyQuoteConsumed = onDailyQuoteHandled,
                                                 onOpenTour = { navController.navigate("whatsNew") { launchSingleTop = true } },
                                             )

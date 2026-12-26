@@ -14,10 +14,13 @@ _versionCode 132 · Clearer, Steadier and Easier to Pick Up Again_
 - **Remembered editions.** The Bible, Psalter and Wudase Maryam keep the chosen language, and every reader uses the same edition menu.
 - **Text size in the reader menu.** A− and A+ stay open while the page changes.
 - **New doors.** Fasting in the Library, the prayer list in Journey, and a visible way into each prayer hour from Journey.
+- **The day's saying, turned back and shared.** The የአበው ምክር sheet steps back through the last 30 days, offers a saying by another Father, and shares as an image card. A reflection written about a saying keeps a link back to it.
 - **Canon explained.** Scriptures counts its books from the bundle and says how they relate to the 81-book canon.
 
 ### Changed
 - **One header for every tab**, one stepper for months and periods, one row and menu for tithe, vow and penance records.
+- **Daily sayings rotate between the Fathers.** No two days in a row give the same one; before, they ran in book order, up to 209 days of one Father. IDs and bookmarks are unchanged.
+- **One saying a day everywhere.** Home, the widget and the notification always agree, and a tap opens the saying that was shown. The old random-notification setting is gone.
 - **Theme picker** shows the four themes two by two in their own colours.
 - **Memento Mori** still opens every cold start, but for less time; the candle settles after a few seconds.
 - **Ethiopic type** no longer uses imitation bold or italics. Amharic dates use Ge'ez numerals.
@@ -28,6 +31,7 @@ _versionCode 132 · Clearer, Steadier and Easier to Pick Up Again_
 ### Fixed
 - **Checklist reminders.** Each task keeps its own alarm; finishing or deleting it cancels the alarm; preset tasks ring; alarms return after a reboot, update or restore.
 - **Home graph and reading-card flame.** The small prayer graph had shrunk to a speck and the flame could be drawn black.
+- **Long sayings** end at a sentence in the notification and widget, without raw `{}` notes, and a taller widget shows more.
 - **Heatmap months** stand over their own weeks instead of drifting through the year.
 - **Next hour on Home** comes round to the first hour after the last.
 - **Sayings search** treats interchangeable Ethiopic letters as one, like the other searches.

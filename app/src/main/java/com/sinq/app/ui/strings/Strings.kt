@@ -172,7 +172,6 @@ interface Strings {
     val sayingsSource: String
     val sayingsCredit: String
     val filterSaved: String
-    fun sayingDay(geez: String, day: Int): String
     val suggestedByTime: String
     val whatsNewTitle: String
     val close: String
@@ -420,14 +419,14 @@ interface Strings {
     val notificationTimeoutTitle: String
     val notificationTimeoutSubtitle: String
     fun notificationTimeoutOption(minutes: Int): String
+    val anotherSaying: String
+    val todaysSaying: String
     val desertFathersHubTitle: String
     val desertFathersHubSubtitle: String
     val desertFathersLibrarySubtitle: String
     val desertFathersViewAll: String
     val monasticGlossaryTitle: String
     val monasticGlossarySubtitle: String
-    val randomizeDailyQuoteTitle: String
-    val randomizeDailyQuoteDesc: String
     val notifDisabledTitle: String
     val notifDisabledBody: String
 

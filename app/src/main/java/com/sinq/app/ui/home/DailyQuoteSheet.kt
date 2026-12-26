@@ -1,12 +1,28 @@
 package com.sinq.app.ui.home
 
+import com.sinq.app.ui.theme.inReadingFont
+import com.sinq.app.ui.common.formatEthiopianShort
+import com.sinq.app.ui.common.PeriodStepper
+import com.sinq.app.ui.common.Passage
+import com.sinq.app.ui.common.ManuscriptCardPreviewSheet
+import com.sinq.app.ui.common.CopyFormat
+import com.sinq.app.model.plainText
+import com.sinq.app.model.author
+import com.sinq.app.data.DailyQuoteRepository
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import java.time.LocalDate
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,9 +71,18 @@ import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
+/** How far back the sheet will turn: a missed week, not an archive. The hub is that. */
+private const val DAYS_BACK = 30
+
+/** Past this a card's type is too small to read, so the words travel as text. */
+private const val CARD_MAX_CHARS = 600
+
 /**
- * Bottom sheet displaying today's Desert Father saying for contemplation,
- * with quick actions to bookmark, share and journal.
+ * One saying for contemplation, to keep, share or write about.
+ *
+ * Opened for the day it also turns back through the days before it, for the
+ * morning that was missed, and offers another Father's word when the day's own
+ * does not speak. [today] null shows [quote] alone, as a bookmark does.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,25 +90,56 @@ fun DailyQuoteSheet(
     quote: DailyQuote,
     onDismiss: () -> Unit,
     onReflectInJournal: (DailyQuote) -> Unit,
-    isBookmarked: Boolean? = null,
-    onToggleBookmark: (() -> Unit)? = null,
+    today: LocalDate? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = LocalStrings.current
     val gold = MaterialTheme.colorScheme.secondary
 
-    val bookmarks by UserDataRepository.bookmarks(context).collectAsState(initial = emptyList())
-    val bookmarked = isBookmarked ?: remember(bookmarks, quote.quoteId) {
-        bookmarks.any { it.hourId == "daily_quote" && it.sectionId == quote.quoteId }
+    var shown by remember(quote) { mutableStateOf(quote) }
+    // Null while the saying on show belongs to no day in reach.
+    var daysBack by remember(quote) { mutableStateOf<Int?>(null) }
+    var dated by remember(quote) { mutableStateOf(false) }
+    LaunchedEffect(quote, today) {
+        if (today != null) {
+            daysBack = (0..DAYS_BACK).firstOrNull {
+                DailyQuoteRepository.quoteFor(context, today.minusDays(it.toLong())).quoteId == quote.quoteId
+            }
+            dated = true
+        }
     }
-    val toggle: () -> Unit = onToggleBookmark ?: {
+    fun turnTo(back: Int) {
+        val day = today ?: return
         scope.launch {
-            UserDataRepository.toggleBookmark(context, quote.toBookmark(s.dailyQuoteChannelName))
+            shown = DailyQuoteRepository.quoteFor(context, day.minusDays(back.toLong()))
+            daysBack = back
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val bookmarks by UserDataRepository.bookmarks(context).collectAsState(initial = emptyList())
+    val bookmarked = remember(bookmarks, shown.quoteId) {
+        bookmarks.any { it.hourId == "daily_quote" && it.sectionId == shown.quoteId }
+    }
+    val toggle: () -> Unit = {
+        scope.launch {
+            UserDataRepository.toggleBookmark(context, shown.toBookmark(s.dailyQuoteChannelName))
+        }
+    }
+
+    var card by remember { mutableStateOf<Passage?>(null) }
+    card?.let {
+        ManuscriptCardPreviewSheet(
+            passage = it,
+            format = CopyFormat(verseNumbers = false),
+            onDismiss = { card = null },
+        )
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -115,7 +171,7 @@ fun DailyQuoteSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
                 ) {
-                    IconButton(onClick = toggle, modifier = Modifier.size(44.dp)) {
+                    IconButton(onClick = toggle, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = if (bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                             contentDescription = s.bookmarkAction,
@@ -123,7 +179,7 @@ fun DailyQuoteSheet(
                             modifier = Modifier.size(IconSize.small),
                         )
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
                             contentDescription = s.dismiss,
@@ -134,6 +190,22 @@ fun DailyQuoteSheet(
                 }
             }
 
+            val back = daysBack
+            if (today != null && dated) {
+                if (back != null) {
+                    PeriodStepper(
+                        label = if (back == 0) s.todayLabel else formatEthiopianShort(today.minusDays(back.toLong()), s),
+                        previousDescription = s.previousDay,
+                        nextDescription = s.nextDay,
+                        onPrevious = { turnTo(back + 1) },
+                        onNext = { turnTo(back - 1) },
+                        previousEnabled = back < DAYS_BACK,
+                        nextEnabled = back > 0,
+                    )
+                } else {
+                    TextButton(onClick = { turnTo(0) }) { Text(s.todaysSaying) }
+                }
+            }
             Spacer(Modifier.height(Spacing.xs))
 
             // Author name & Saying Badge
@@ -144,26 +216,27 @@ fun DailyQuoteSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = quote.authorAm.ifBlank { quote.authorEn },
+                        text = shown.author(s.isAmharic),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    if (quote.authorEn.isNotBlank() && quote.authorAm.isNotBlank()) {
+                    if (shown.authorEn.isNotBlank() && shown.authorAm.isNotBlank()) {
                         Text(
-                            text = quote.authorEn,
+                            text = shown.author(!s.isAmharic),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                if (!quote.sayingNumberGeez.isNullOrBlank()) {
+                val numeral = shown.sayingNumberGeez
+                if (!numeral.isNullOrBlank()) {
                     Surface(
                         shape = MaterialTheme.shapes.extraSmall,
                         color = gold.copy(alpha = 0.12f),
                     ) {
                         Text(
-                            text = s.sayingNumber(quote.sayingNumberGeez, quote.sayingNumber),
+                            text = s.sayingNumber(numeral, shown.sayingNumber),
                             style = MaterialTheme.typography.labelSmall,
                             color = gold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -180,32 +253,27 @@ fun DailyQuoteSheet(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
             ) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .width(4.dp)
-                            .background(gold),
-                    )
+                // Each saying starts from its first word, however far the last was read.
+                key(shown.quoteId) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f)
-                            .padding(horizontal = Spacing.md, vertical = Spacing.md)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(rememberScrollState())
+                            .padding(Spacing.md),
                     ) {
                         val annotated = rememberAnnotatedQuote(
-                            rawQuote = quote.quote.trim(),
+                            rawQuote = shown.quote.trim(),
                             textColor = MaterialTheme.colorScheme.onSurface,
                             glossColor = gold,
                         )
                         Text(
                             text = annotated,
-                            style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp),
+                            style = MaterialTheme.typography.bodyLarge.inReadingFont().copy(lineHeight = 28.sp),
                         )
                         Spacer(Modifier.height(Spacing.sm))
-                        val sectionLabel = quote.sectionGeez ?: quote.section ?: ""
+                        val sectionLabel = shown.sectionGeez ?: shown.section ?: ""
                         Text(
                             text = if (sectionLabel.isNotBlank()) "Apophthegmata Patrum · $sectionLabel" else "Apophthegmata Patrum · የአበው ምክር",
                             style = MaterialTheme.typography.labelSmall,
@@ -223,13 +291,38 @@ fun DailyQuoteSheet(
 
             Spacer(Modifier.height(Spacing.lg))
 
+            if (today != null) {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            shown = DailyQuoteRepository.randomQuoteExcluding(context, shown)
+                            daysBack = null
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Icon(Icons.Outlined.Shuffle, contentDescription = null, modifier = Modifier.size(IconSize.small))
+                    Spacer(Modifier.width(Spacing.xs))
+                    Text(s.anotherSaying)
+                }
+            }
+
             // Action Buttons: Share & Journal
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 OutlinedButton(
-                    onClick = { shareQuote(context, quote, s) },
+                    onClick = {
+                        if (shown.plainText().length <= CARD_MAX_CHARS) {
+                            card = Passage(
+                                verses = listOf(null to "«${shown.plainText()}»"),
+                                citation = shown.author(s.isAmharic),
+                            )
+                        } else {
+                            shareQuote(context, shown, s)
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                     shape = MaterialTheme.shapes.medium,
                 ) {
@@ -245,7 +338,7 @@ fun DailyQuoteSheet(
                 Button(
                     onClick = {
                         onDismiss()
-                        onReflectInJournal(quote)
+                        onReflectInJournal(shown)
                     },
                     modifier = Modifier.weight(1.3f),
                     shape = MaterialTheme.shapes.medium,
@@ -271,10 +364,10 @@ fun DailyQuoteSheet(
 }
 
 private fun shareQuote(context: Context, quote: DailyQuote, s: com.sinq.app.ui.strings.Strings) {
-    val author = if (s.isAmharic) quote.authorAm.ifBlank { quote.authorEn } else quote.authorEn.ifBlank { quote.authorAm }
+    val author = quote.author(s.isAmharic)
     val title = s.desertFatherWisdomTitle
     val source = s.sayingsCredit
-    val text = "«${quote.quote}»\n\n— $author ($title)\n$source\n\nስንቅ (Sinq)"
+    val text = "«${quote.plainText()}»\n\n— $author ($title)\n$source\n\nስንቅ (Sinq)"
     val sendIntent = Intent().apply {
         action = Intent.ACTION_SEND
         putExtra(Intent.EXTRA_TEXT, text)
