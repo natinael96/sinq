@@ -1,5 +1,7 @@
 package com.sinq.app.reminders
 
+import com.sinq.app.model.excerpt
+import com.sinq.app.model.author
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -71,20 +73,21 @@ class DailyQuoteReceiver : BroadcastReceiver() {
 
         const val EXTRA_OPEN_DAILY_QUOTE = "open_daily_quote"
 
+        /** The saying that was on show, so a tap opens it even the morning after. */
+        const val EXTRA_QUOTE_ID = "daily_quote_id"
+
         fun postNow(context: Context) {
             ensureChannel(context)
             val lang = runBlocking { SettingsRepository.language(context).first() }
             val s = stringsFor(lang)
             val today = java.time.LocalDate.now()
-            val randomize = SettingsRepository.randomizeDailyQuoteBlocking(context)
-            val dailyQuote = if (randomize) {
-                com.sinq.app.data.DailyQuoteRepository.randomQuoteBlocking(context)
-            } else {
-                com.sinq.app.data.DailyQuoteRepository.quoteForBlocking(context, today)
-            }
-            val author = if (lang == com.sinq.app.data.Language.ENGLISH) dailyQuote.authorEn else dailyQuote.authorAm
+            // Always the day's own saying: the lock screen, the widget and ቤት
+            // must not each quote a different Father on the same morning.
+            val dailyQuote = com.sinq.app.data.DailyQuoteRepository.quoteForBlocking(context, today)
+            val author = dailyQuote.author(amharic = lang != com.sinq.app.data.Language.ENGLISH)
             val title = "${s.dailyQuoteTitle}  ·  $author"
-            val body = "«${dailyQuote.quote}»"
+            val line = "«${dailyQuote.excerpt(120)}»"
+            val body = "«${dailyQuote.excerpt(420)}»"
 
             val tap = PendingIntent.getActivity(
                 context,
@@ -92,6 +95,7 @@ class DailyQuoteReceiver : BroadcastReceiver() {
                 Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     putExtra(EXTRA_OPEN_DAILY_QUOTE, true)
+                    putExtra(EXTRA_QUOTE_ID, dailyQuote.quoteId)
                 },
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
@@ -99,7 +103,7 @@ class DailyQuoteReceiver : BroadcastReceiver() {
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title)
-                .setContentText(body)
+                .setContentText(line)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body).setSummaryText(author))
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

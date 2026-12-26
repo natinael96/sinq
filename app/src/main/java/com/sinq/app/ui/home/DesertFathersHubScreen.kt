@@ -441,7 +441,7 @@ fun DesertFathersHubScreen(
                                 )
                             }
 
-                            // Badges: Saying number & Day
+                            // Badge: saying number
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -459,14 +459,6 @@ fun DesertFathersHubScreen(
                                             fontWeight = FontWeight.SemiBold,
                                         )
                                     }
-                                }
-
-                                if (quote.dayGeez.isNotBlank()) {
-                                    Text(
-                                        text = s.sayingDay(quote.dayGeez, quote.day),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
                                 }
                             }
                         }

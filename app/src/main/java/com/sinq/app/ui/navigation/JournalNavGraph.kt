@@ -1,5 +1,8 @@
 package com.sinq.app.ui.navigation
 
+import com.sinq.app.model.author
+import com.sinq.app.model.DailyQuote
+import com.sinq.app.ui.strings.LocalStrings
 import android.content.Context
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -36,14 +39,11 @@ fun NavGraphBuilder.journalGraph(
         FastingScreen(onBack = { navController.popBackStack() })
     }
     composable("desert_fathers") {
+        val amharic = LocalStrings.current.isAmharic
         DesertFathersHubScreen(
             onBack = { navController.popBackStack() },
             onReflectInJournal = { quote ->
-                val author = quote.authorAm.ifBlank { quote.authorEn }
-                val label = "የአበው ምክር · $author"
-                navController.navigate(
-                    "journal/entry?kind=${JournalKind.REFLECTION.name}&label=${android.net.Uri.encode(label)}",
-                ) { launchSingleTop = true }
+                navController.navigate(reflectOnSayingRoute(quote, amharic)) { launchSingleTop = true }
             },
         )
     }
@@ -53,6 +53,7 @@ fun NavGraphBuilder.journalGraph(
             navArgument("id") { type = NavType.StringType; defaultValue = "" },
         ),
     ) { backStackEntry ->
+        val amharic = LocalStrings.current.isAmharic
         val quoteId = backStackEntry.arguments?.getString("id").orEmpty()
         val quote = remember(quoteId) {
             DailyQuoteRepository.quotesBlocking(context).find { it.quoteId == quoteId }
@@ -63,11 +64,7 @@ fun NavGraphBuilder.journalGraph(
                 onDismiss = { navController.popBackStack() },
                 onReflectInJournal = { reflectedQuote ->
                     navController.popBackStack()
-                    val author = reflectedQuote.authorAm.ifBlank { reflectedQuote.authorEn }
-                    val label = "የአበው ምክር · $author"
-                    navController.navigate(
-                        "journal/entry?kind=${JournalKind.REFLECTION.name}&label=${android.net.Uri.encode(label)}",
-                    ) { launchSingleTop = true }
+                    navController.navigate(reflectOnSayingRoute(reflectedQuote, amharic)) { launchSingleTop = true }
                 },
             )
         } else {
@@ -167,4 +164,12 @@ fun NavGraphBuilder.journalGraph(
             onBack = { navController.popBackStack() },
         )
     }
+}
+
+/** A reflection on [quote], holding a way back to the saying it was written about. */
+internal fun reflectOnSayingRoute(quote: DailyQuote, amharic: Boolean): String {
+    val title = if (amharic) "የአበው ምክር" else "Sayings of the Fathers"
+    val label = android.net.Uri.encode("$title · ${quote.author(amharic)}")
+    val route = android.net.Uri.encode("daily_quote?id=${quote.quoteId}")
+    return "journal/entry?kind=${JournalKind.REFLECTION.name}&route=$route&label=$label"
 }
