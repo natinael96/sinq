@@ -5,6 +5,13 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.9.2] — 2026-12-26
+
+_versionCode 134 · Softer Books and Settings_
+
+### Changed
+- **Books and Settings cards without borders.** They match Home now, including the Scriptures page and the pages inside Settings.
+
 ## [1.9.1] — 2026-12-26
 
 _versionCode 133 · A Lighter Home_

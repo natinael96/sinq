@@ -179,7 +179,7 @@ fun TitheScreen(onBack: () -> Unit, onOpenReminders: () -> Unit) {
 
                 // SinqCard already pads its content, so the column only sets
                 // the rhythm between the two rows of figures.
-                SinqCard(Modifier.fillMaxWidth()) {
+                SinqCard(Modifier.fillMaxWidth(), bordered = false) {
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         FigureRow(
                             leftLabel = s.titheIncome,
@@ -361,6 +361,7 @@ private fun LedgerRow(
     onEdit: () -> Unit,
 ) {
     SinqCard(
+        bordered = false,
         onClick = onEdit,
         modifier = Modifier.padding(vertical = Spacing.xs),
         contentPadding = PaddingValues(start = Spacing.md, top = Spacing.xs, bottom = Spacing.xs),

@@ -70,7 +70,7 @@ fun RecordsScreen(
         ) {
             item {
                 SectionHeader(s.remindersGroupGiving)
-                SinqCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
+                SinqCard(bordered = false, contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
                     NavRow(
                         title = s.settingsTitheTitle,
                         onClick = onOpenTithe,
@@ -95,7 +95,7 @@ fun RecordsScreen(
 
                 Spacer(Modifier.height(Spacing.lg))
                 SectionHeader(s.settingsGroupReading)
-                SinqCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
+                SinqCard(bordered = false, contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
                     NavRow(
                         title = s.marksTitle,
                         onClick = onOpenMarks,
@@ -126,7 +126,7 @@ fun RecordsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = Spacing.sm),
                 )
-                SinqCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
+                SinqCard(bordered = false, contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
                     EditableRow(s.yourNameLabel, name, s.addName) {
                         scope.launch { com.sinq.app.data.SettingsRepository.setProfileName(context, it) }
                     }

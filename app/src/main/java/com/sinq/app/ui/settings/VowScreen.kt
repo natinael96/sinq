@@ -276,6 +276,7 @@ private fun VowCard(
     }
 
     com.sinq.app.ui.common.SinqCard(
+        bordered = false,
         contentPadding = PaddingValues(Spacing.md),
     ) {
         Column {
