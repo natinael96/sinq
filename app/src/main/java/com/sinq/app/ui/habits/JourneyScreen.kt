@@ -334,15 +334,21 @@ fun JourneyScreen(
 
             item(key = "journal_inline") {
                 Spacer(Modifier.height(Spacing.xs))
-                JournalInlineCard(
-                    entryCount = journalCount,
-                    s = s,
+                JourneyDoorCard(
+                    title = s.journalTitle,
+                    subtitle = when {
+                        journalCount <= 0 -> s.journalKindReflectionDesc
+                        s.isAmharic -> "${com.sinq.app.ui.reading.geezNumeral(journalCount)} ማስታወሻዎች ተመዝግበዋል"
+                        else -> "$journalCount entries recorded"
+                    },
+                    icon = Icons.Outlined.EditNote,
                     onClick = onOpenJournal,
                 )
-                com.sinq.app.ui.common.NavRow(
+                Spacer(Modifier.height(Spacing.xs))
+                JourneyDoorCard(
                     title = s.prayerListTitle,
                     subtitle = s.prayerListDesc,
-                    leadingIcon = Icons.Outlined.VolunteerActivism,
+                    icon = Icons.Outlined.VolunteerActivism,
                     onClick = onOpenPrayerList,
                 )
             }
@@ -924,9 +930,10 @@ private fun daysBetweenInclusive(start: LocalDate, end: LocalDate): Int =
     (end.toEpochDay() - start.toEpochDay()).toInt() + 1
 
 @Composable
-private fun JournalInlineCard(
-    entryCount: Int,
-    s: Strings,
+private fun JourneyDoorCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -951,7 +958,7 @@ private fun JournalInlineCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.EditNote,
+                    icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(20.dp),
@@ -960,20 +967,12 @@ private fun JournalInlineCard(
             Spacer(Modifier.width(Spacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = s.journalTitle,
+                    text = title,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = if (entryCount > 0) {
-                        if (s.languageMode == com.sinq.app.data.Language.AMHARIC) {
-                            "${com.sinq.app.ui.reading.geezNumeral(entryCount)} ማስታወሻዎች ተመዝግበዋል"
-                        } else {
-                            "$entryCount entries recorded"
-                        }
-                    } else {
-                        s.journalKindReflectionDesc
-                    },
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

@@ -1214,7 +1214,7 @@ private fun TodayRowContent(
                     records = records,
                     today = today,
                     weeks = 12,
-                    maxCell = 11.dp * glyphScale,
+                    maxCell = 7.dp * glyphScale,
                 )
             }
             HomeHorizonMode.LITURGICAL_SEASON_HORIZON -> {

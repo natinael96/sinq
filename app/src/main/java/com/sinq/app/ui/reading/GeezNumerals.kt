@@ -57,3 +57,6 @@ fun parseGeezNumeral(text: String): Int? {
 
 private val GEEZ_DIGITS: Set<Char> =
     (ONES.drop(1) + TENS.drop(1) + listOf("፻", "፼")).map { it.first() }.toSet()
+
+/** A count that may be nothing yet. Ge'ez has no zero, so "፩/፯" read "/፯" before the first. */
+fun geezCount(n: Int): String = if (n == 0) "0" else geezNumeral(n)

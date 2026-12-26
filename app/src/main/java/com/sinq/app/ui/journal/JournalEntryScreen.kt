@@ -524,7 +524,7 @@ private fun ChecklistEditor(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = if (totalCount == 0) "—" else "${geezNumeral(doneCount)} / ${geezNumeral(totalCount)}",
+                    text = if (totalCount == 0) "—" else "${com.sinq.app.ui.reading.geezCount(doneCount)} / ${geezNumeral(totalCount)}",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.secondary,

@@ -27,6 +27,7 @@ _versionCode 132 · Clearer, Steadier and Easier to Pick Up Again_
 
 ### Fixed
 - **Checklist reminders.** Each task keeps its own alarm; finishing or deleting it cancels the alarm; preset tasks ring; alarms return after a reboot, update or restore.
+- **Home graph and reading-card flame.** The small prayer graph had shrunk to a speck and the flame could be drawn black.
 - **Heatmap months** stand over their own weeks instead of drifting through the year.
 - **Next hour on Home** comes round to the first hour after the last.
 - **Sayings search** treats interchangeable Ethiopic letters as one, like the other searches.

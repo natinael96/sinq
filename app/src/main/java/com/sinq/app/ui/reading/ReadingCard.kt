@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -83,7 +82,6 @@ data class ReadingCardPlan(
 
 // Flame color constants (independent of theme)
 private val FlameBodyOrange = Color(0xFFE8913A)
-private val FlameMidAmber = Color(0xFFF2B04A)
 private val FlameCoreYellow = Color(0xFFFFE9A8)
 private val FlameGlow = Color(0xFFE8913A).copy(alpha = 0.22f)
 
@@ -207,7 +205,8 @@ fun CandleProgress(
             center = Offset(flameX, flameMidY),
         )
 
-        // 3b. Outer flame body: cubicTo teardrop with vertical gradient
+        // 3b. Outer flame body: cubicTo teardrop. A flat colour, because the
+        // gradient it had could come out solid black.
         outerPath.reset()
         outerPath.moveTo(flameX, baselineY)
         outerPath.cubicTo(
@@ -230,11 +229,7 @@ fun CandleProgress(
 
         drawPath(
             path = outerPath,
-            brush = Brush.verticalGradient(
-                colors = listOf(FlameMidAmber, FlameBodyOrange),
-                startY = tipY,
-                endY = baselineY,
-            ),
+            color = FlameBodyOrange,
         )
 
         // 3c. Inner core: pale yellow core

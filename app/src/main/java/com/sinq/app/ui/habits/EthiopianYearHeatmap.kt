@@ -126,7 +126,7 @@ fun EthiopianYearSwitcher(
         }
         val eraText = when (s.languageMode) {
             com.sinq.app.data.Language.ENGLISH -> "$ecYear E.C."
-            com.sinq.app.data.Language.AMHARIC -> "$ecYear ዓ.ም"
+            com.sinq.app.data.Language.AMHARIC -> "${geezNumeral(ecYear)} ዓ.ም"
         }
         Text(
             text = eraText,

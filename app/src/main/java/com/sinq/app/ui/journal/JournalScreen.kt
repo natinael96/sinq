@@ -236,7 +236,7 @@ private fun JournalScreenContent(
                 ) {
                     val daysInMonth = if (month == 13) EthiopianDate.pagumeLength(year) else 30
                     Text(
-                        text = s.journalWrittenDays(geezNumeral(writtenDays.size), geezNumeral(daysInMonth)),
+                        text = s.journalWrittenDays(com.sinq.app.ui.reading.geezCount(writtenDays.size), geezNumeral(daysInMonth)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier

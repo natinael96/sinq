@@ -316,7 +316,10 @@ fun CompactHeatmap(
             .fillMaxHeight()
             .semantics { contentDescription = a11ySummary }
             .layout { measurable, constraints ->
-                val height = if (constraints.hasBoundedHeight) constraints.maxHeight else 0
+                val height = if (constraints.hasBoundedHeight) constraints.maxHeight
+                // Nothing to fill inside a page that scrolls: stand at the
+                // height the cells ask for, or the plate shrinks to a speck.
+                else (maxCellPx * 8f + 8f).toInt()
                 val cell = cellFor(height.toFloat())
                 val gap = cell / 6f
                 val platePad = (cell * 0.4f).coerceAtLeast(3f)
