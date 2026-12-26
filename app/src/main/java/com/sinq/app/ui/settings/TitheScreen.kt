@@ -1,5 +1,6 @@
 package com.sinq.app.ui.settings
 
+import com.sinq.app.ui.common.numeral
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -120,9 +121,9 @@ fun TitheScreen(onBack: () -> Unit, onOpenReminders: () -> Unit) {
         OfferingRepository.reckon(periodEntries, percent)
     }
     val periodLabel = if (month == null) {
-        "$year ${s.eraSuffix}"
+        "${s.numeral(year)} ${s.eraSuffix}"
     } else {
-        "${s.ethMonths.getOrElse(month - 1) { "" }} $year"
+        "${s.ethMonths.getOrElse(month - 1) { "" }} ${s.numeral(year)}"
     }
 
     var adding by remember { mutableStateOf<TitheEntryKind?>(null) }
@@ -163,24 +164,17 @@ fun TitheScreen(onBack: () -> Unit, onOpenReminders: () -> Unit) {
                 }
                 Spacer(Modifier.height(Spacing.sm))
 
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    TextButton(onClick = { offset += 1 }) { Text("← ${s.previousPeriod}") }
-                    Text(
-                        periodLabel,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                com.sinq.app.ui.common.PeriodStepper(
+                    label = periodLabel,
+                    previousDescription = s.previousPeriod,
+                    nextDescription = s.nextPeriod,
+                    onPrevious = { offset += 1 },
+                    onNext = { offset -= 1 },
                     // Nothing beyond the present to look at, so the forward
                     // step stops at the current period instead of scrolling
                     // through empty future months.
-                    TextButton(onClick = { offset -= 1 }, enabled = offset > 0) {
-                        Text("${s.nextPeriod} →")
-                    }
-                }
+                    nextEnabled = offset > 0,
+                )
                 Spacer(Modifier.height(Spacing.sm))
 
                 // SinqCard already pads its content, so the column only sets
@@ -268,7 +262,6 @@ fun TitheScreen(onBack: () -> Unit, onOpenReminders: () -> Unit) {
                     currency = currency,
                     label = if (entry.kind == TitheEntryKind.INCOME) s.incomeLabel else s.givenLabel,
                     dateLabel = entry.localDate?.let { formatEthiopianShort(it, s) } ?: entry.date,
-                    deleteDescription = s.delete,
                     onDelete = { deleting = entry },
                     onEdit = { editingEntry = entry },
                 )
@@ -357,47 +350,27 @@ fun TitheScreen(onBack: () -> Unit, onOpenReminders: () -> Unit) {
     }
 }
 
-/** One ledger line: what it was, when, how much, and a way to take it back. */
+/** One ledger line: what it was, when, how much, and a way to change or take it back. */
 @Composable
 private fun LedgerRow(
     entry: TitheEntry,
     currency: String,
     label: String,
     dateLabel: String,
-    deleteDescription: String,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
 ) {
-    Card(
+    SinqCard(
         onClick = onEdit,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.xs),
+        modifier = Modifier.padding(vertical = Spacing.xs),
+        contentPadding = PaddingValues(start = Spacing.md, top = Spacing.xs, bottom = Spacing.xs),
     ) {
-        Row(
-            Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    formatCents(entry.amount, currency),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    listOf(label, dateLabel).joinToString(" · ") +
-                        entry.note.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(Spacing.sm))
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Outlined.Delete,
-                    contentDescription = deleteDescription,
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
+        RecordLine(
+            title = formatCents(entry.amount, currency),
+            detail = listOfNotNull(label, dateLabel, entry.note.takeIf { it.isNotBlank() }).joinToString(" · "),
+            onDelete = onDelete,
+            onEdit = onEdit,
+        )
     }
 }
 

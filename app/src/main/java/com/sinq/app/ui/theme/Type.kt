@@ -1,5 +1,6 @@
 package com.sinq.app.ui.theme
 
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.PlatformTextStyle
@@ -57,6 +58,10 @@ private val EvenLines = LineHeightStyle(
  *    add invisible leading that makes rows sit off-centre against their icons;
  *  - **zero letter spacing.** Material's Latin type scale tracks labels out by
  *    up to 0.5sp, which visibly breaks Ethiopic syllables apart.
+ *
+ * And no synthesis: the bundled faces have one upright weight each, so a bold or
+ * an italic could only be the system smearing or slanting the letters, which
+ * closes up fine Ethiopic strokes. Rank is carried by size and colour.
  */
 private fun ethiopic(
     size: TextUnit,
@@ -68,6 +73,7 @@ private fun ethiopic(
     fontSize = size,
     lineHeight = lineHeight,
     letterSpacing = 0.sp,
+    fontSynthesis = FontSynthesis.None,
     platformStyle = NoFontPadding,
     lineHeightStyle = EvenLines,
 )
@@ -81,7 +87,7 @@ private fun ethiopic(
  * Material's Latin defaults: those labels were rendering in the *device's*
  * fallback font, at Latin tracking, beside text set in the bundled one.
  *
- * Hierarchy is carried by size and weight in even steps, so a heading reads as a
+ * Hierarchy is carried by size and colour in even steps, so a heading reads as a
  * heading at any system font scale rather than at one particular size.
  */
 /**
@@ -104,6 +110,7 @@ private fun ethiopic(
  */
 fun TextStyle.inLatin(tracking: TextUnit = 0.15.sp): TextStyle = copy(
     fontFamily = FontFamily.SansSerif,
+    fontSynthesis = FontSynthesis.All,
     letterSpacing = tracking,
 )
 

@@ -28,7 +28,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -187,7 +186,7 @@ fun MahletListScreen(
                                 Text(
                                     s.mahletSearchHint,
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
                             singleLine = true,
@@ -454,9 +453,9 @@ private fun MonthPill(
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(MaterialTheme.shapes.large)
             .background(background)
-            .border(1.dp, border, RoundedCornerShape(24.dp))
+            .border(1.dp, border, MaterialTheme.shapes.large)
             .selectable(selected = selected, onClick = onClick)
             .padding(start = Spacing.md, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -500,7 +499,7 @@ private fun TodayOrder(orders: List<MahletOrder>, onOpen: (String) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(sinqColors.hero)
             .clickable { onOpen(first.id) }
             .padding(horizontal = Spacing.lg, vertical = Spacing.lg),
@@ -527,7 +526,7 @@ private fun TodayOrder(orders: List<MahletOrder>, onOpen: (String) -> Unit) {
             orders.forEach { o ->
                 Surface(
                     onClick = { onOpen(o.id) },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.small,
                     color = sinqColors.onHero.copy(alpha = 0.12f),
                     border = BorderStroke(1.dp, sinqColors.onHeroGold.copy(alpha = 0.35f)),
                     modifier = Modifier.heightIn(min = 40.dp),
@@ -567,7 +566,7 @@ private fun SeasonRow(count: Int, onClick: () -> Unit) {
     val s = LocalStrings.current
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth(),
@@ -579,12 +578,12 @@ private fun SeasonRow(count: Int, onClick: () -> Unit) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f))
                     .border(
                         1.dp,
                         MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
-                        RoundedCornerShape(10.dp),
+                        MaterialTheme.shapes.small,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -646,7 +645,7 @@ private fun ServiceButton(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.small,
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
         modifier = modifier.heightIn(min = 40.dp),
@@ -689,7 +688,7 @@ private fun FeastRow(group: List<MahletOrderMeta>, onOpen: (String) -> Unit) {
             val target = if (isMulti) (group.find { it.kind == MahletKind.MAHLET } ?: first) else first
             onOpen(target.id)
         },
-        shape = RoundedCornerShape(14.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         modifier = Modifier
@@ -706,12 +705,12 @@ private fun FeastRow(group: List<MahletOrderMeta>, onOpen: (String) -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f))
                         .border(
                             1.dp,
                             MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f),
-                            RoundedCornerShape(10.dp),
+                            MaterialTheme.shapes.small,
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -754,7 +753,7 @@ private fun FeastRow(group: List<MahletOrderMeta>, onOpen: (String) -> Unit) {
                     Icon(
                         Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(IconSize.medium),
                     )
                 }

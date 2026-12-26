@@ -1,5 +1,16 @@
 package com.sinq.app.ui.settings
 
+import com.sinq.app.ui.strings.LocalStrings
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -182,5 +193,69 @@ fun FigureRow(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         FigureCell(leftLabel, leftValue, Modifier.weight(1f))
         FigureCell(rightLabel, rightValue, Modifier.weight(1f), emphasis = rightEmphasis)
+    }
+}
+
+/**
+ * What can be done to a record, behind one quiet ⋮. Deleting is rare and always
+ * asked about again, so it does not need a red button under every line.
+ */
+@Composable
+internal fun RecordMenu(
+    onDelete: () -> Unit,
+    onEdit: (() -> Unit)? = null,
+    enabled: Boolean = true,
+) {
+    val s = LocalStrings.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, enabled = enabled) {
+            Icon(
+                Icons.Outlined.MoreVert,
+                contentDescription = s.ledgerActions,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (onEdit != null) {
+                DropdownMenuItem(
+                    text = { Text(s.editPerson) },
+                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                    onClick = { open = false; onEdit() },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(s.delete, color = MaterialTheme.colorScheme.error) },
+                leadingIcon = {
+                    Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                },
+                onClick = { open = false; onDelete() },
+            )
+        }
+    }
+}
+
+/** One dated line of a record: what it was, when, and its menu. */
+@Composable
+internal fun RecordLine(
+    title: String,
+    detail: String?,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    onEdit: (() -> Unit)? = null,
+    enabled: Boolean = true,
+) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            if (!detail.isNullOrBlank()) {
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        RecordMenu(onDelete = onDelete, onEdit = onEdit, enabled = enabled)
     }
 }

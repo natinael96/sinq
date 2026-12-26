@@ -1,5 +1,9 @@
 package com.sinq.app.reminders
 
+import java.time.Instant
+import com.sinq.app.model.ChecklistParser
+import com.sinq.app.model.ChecklistItem
+import com.sinq.app.data.JournalRepository
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -84,7 +88,10 @@ object ChecklistReminderScheduler {
         var targetDateTime = date.atTime(time)
         val now = LocalDateTime.now()
         if (!targetDateTime.isAfter(now)) {
-            targetDateTime = targetDateTime.plusDays(1)
+            // The next time that hour comes round, from today: a bell set on an
+            // older entry would otherwise land in the past and ring at once.
+            targetDateTime = now.toLocalDate().atTime(time)
+            if (!targetDateTime.isAfter(now)) targetDateTime = targetDateTime.plusDays(1)
         }
         val triggerAt = targetDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
@@ -110,6 +117,80 @@ object ChecklistReminderScheduler {
         } catch (_: SecurityException) {
             // System policy may restrict exact alarms on certain devices; falls back gracefully.
         }
+    }
+
+    /**
+     * The alarm key of one task: what it says and when it is for, never where it
+     * sits. A key made from the list position moved every later task onto its
+     * neighbour's alarm as soon as one above it was removed.
+     */
+    fun taskId(entryId: String, item: ChecklistItem): String =
+        "$entryId:${item.scheduledHour.orEmpty().trim()}:${item.text.trim()}"
+
+    /** The tasks that should ring: the bell is on and the task is still to do. */
+    internal fun armed(entryId: String, items: List<ChecklistItem>): Map<String, ChecklistItem> =
+        items.filter { it.hasReminder && !it.isDone }.associateBy { taskId(entryId, it) }
+
+    /** Bring the alarms of one entry from [before] to [after]: cancel what left, arm what came. */
+    fun sync(
+        context: Context,
+        entryId: String,
+        before: List<ChecklistItem>,
+        after: List<ChecklistItem>,
+        date: LocalDate,
+    ) {
+        val old = armed(entryId, before)
+        val new = armed(entryId, after)
+        (old.keys - new.keys).forEach { cancel(context, it) }
+        (new - old.keys).forEach { (id, item) ->
+            schedule(context, id, item.text, item.scheduledHour, date, entryId)
+        }
+    }
+
+    /**
+     * When a stored task still has to ring, or null once its moment has passed.
+     *
+     * [schedule] moves a time already behind us to the next day, so a task
+     * written in the evening for 06:00 belongs to tomorrow; [lastEdited] is what
+     * tells that case from a reminder that has already rung.
+     */
+    internal fun nextRing(
+        date: LocalDate,
+        time: LocalTime,
+        lastEdited: LocalDateTime,
+        now: LocalDateTime,
+    ): LocalDateTime? {
+        val first = date.atTime(time)
+        if (first.isAfter(now)) return first
+        val second = first.plusDays(1)
+        return second.takeIf { it.isAfter(now) && !lastEdited.isBefore(first) }
+    }
+
+    /**
+     * Put every checklist alarm back after a reboot, an app update, a clock
+     * change or a restored backup. Alarms do not survive any of the first three.
+     */
+    suspend fun rearmAll(context: Context) {
+        val now = LocalDateTime.now()
+        JournalRepository.checklists(context).forEach { entry ->
+            val date = entry.localDate ?: return@forEach
+            val (items, _) = ChecklistParser.parse(entry.body)
+            // Alarms armed by a version that keyed them on list position.
+            items.indices.forEach { cancel(context, "${entry.id}-$it") }
+            val edited = Instant.ofEpochMilli(entry.updatedAt)
+                .atZone(ZoneId.systemDefault()).toLocalDateTime()
+            armed(entry.id, items).forEach { (id, item) ->
+                val ring = nextRing(date, resolveTime(item.scheduledHour), edited, now)
+                if (ring != null) schedule(context, id, item.text, item.scheduledHour, date, entry.id)
+            }
+        }
+    }
+
+    /** Silence every task of an entry that is being removed. */
+    fun cancelAll(context: Context, entryId: String, body: String) {
+        val (items, _) = ChecklistParser.parse(body)
+        armed(entryId, items).keys.forEach { cancel(context, it) }
+        items.indices.forEach { cancel(context, "$entryId-$it") }
     }
 
     /**

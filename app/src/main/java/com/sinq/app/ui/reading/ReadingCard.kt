@@ -1,5 +1,6 @@
 package com.sinq.app.ui.reading
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
@@ -297,9 +297,9 @@ fun ReadingCard(
     }
 
     val buttonText = when (plan.state) {
-        ReadingProgressState.NOT_STARTED -> if (s.isAmharic) "ንባብ ጀምር" else "Start reading"
-        ReadingProgressState.IN_PROGRESS -> if (s.isAmharic) "ቀጥል" else "Continue"
-        ReadingProgressState.FINISHED -> if (s.isAmharic) "እንደገና አንብብ" else "Read again"
+        ReadingProgressState.NOT_STARTED -> s.startReading
+        ReadingProgressState.IN_PROGRESS -> s.readingContinue
+        ReadingProgressState.FINISHED -> s.readingAgain
     }
 
     val effectiveProgress = when (plan.state) {
@@ -322,7 +322,7 @@ fun ReadingCard(
     CompositionLocalProvider(LocalDensity provides cappedDensity) {
         Surface(
             onClick = onContinue,
-            shape = RoundedCornerShape(18.dp),
+            shape = MaterialTheme.shapes.large,
             color = sinq.hero,
             contentColor = sinq.onHero,
             modifier = modifier

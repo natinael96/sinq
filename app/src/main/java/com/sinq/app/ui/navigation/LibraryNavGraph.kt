@@ -76,19 +76,23 @@ fun NavGraphBuilder.libraryGraph(
         BahreHasabReferenceScreen(onBack = { navController.popBackStack() })
     }
     composable(
-        route = "psalter?section={section}&start={start}&end={end}&lang={lang}",
+        route = "psalter?section={section}&start={start}&end={end}&lang={lang}&whole={whole}",
         arguments = listOf(
             navArgument("section") { type = NavType.IntType; defaultValue = -1 },
             navArgument("start") { type = NavType.IntType; defaultValue = -1 },
             navArgument("end") { type = NavType.IntType; defaultValue = -1 },
-            navArgument("lang") { type = NavType.StringType; defaultValue = "am" },
+            // Empty leaves the edition to the one last read in.
+            navArgument("lang") { type = NavType.StringType; defaultValue = "" },
+            navArgument("whole") { type = NavType.BoolType; defaultValue = false },
         ),
     ) { backStackEntry ->
         PsalterScreen(
             initialPsalmIndex = backStackEntry.arguments?.getInt("section") ?: -1,
             initialStartVerse = backStackEntry.arguments?.getInt("start") ?: -1,
             initialEndVerse = backStackEntry.arguments?.getInt("end") ?: -1,
-            initialGeez = backStackEntry.arguments?.getString("lang") in setOf("gez", "geez"),
+            initialGeez = backStackEntry.arguments?.getString("lang")?.takeIf { it.isNotEmpty() }
+                ?.let { it in setOf("gez", "geez") },
+            whole = backStackEntry.arguments?.getBoolean("whole") ?: false,
             onBack = { navController.popBackStack() },
             onOpenRoute = { route -> navController.navigate(route) { launchSingleTop = true } },
             onWriteNote = { route, label ->
@@ -103,13 +107,14 @@ fun NavGraphBuilder.libraryGraph(
         route = "wudase?sec={sec}&lang={lang}",
         arguments = listOf(
             navArgument("sec") { type = NavType.StringType; nullable = true; defaultValue = null },
-            navArgument("lang") { type = NavType.StringType; defaultValue = "am" },
+            navArgument("lang") { type = NavType.StringType; defaultValue = "" },
         ),
     ) { backStackEntry ->
         WudaseMaryamScreen(
             onBack = { navController.popBackStack() },
             initialSectionId = backStackEntry.arguments?.getString("sec"),
-            initialGeez = backStackEntry.arguments?.getString("lang") == "gez",
+            initialGeez = backStackEntry.arguments?.getString("lang")?.takeIf { it.isNotEmpty() }
+                ?.let { it == "gez" },
             onWriteNote = { route, label -> navController.navigate(writeNoteRoute(route, label)) },
             onOpenBook = { id -> navController.navigate("book/$id") { launchSingleTop = true } },
             onOpenPrayerList = { navController.navigate("prayerlist") { launchSingleTop = true } },
@@ -121,14 +126,15 @@ fun NavGraphBuilder.libraryGraph(
             onBack = { navController.popBackStack() },
             onOpenOldTestament = { navController.navigate("scripture/books/old") { launchSingleTop = true } },
             onOpenNewTestament = { navController.navigate("scripture/books/new") { launchSingleTop = true } },
-            onOpenPsalms = { navController.navigate("scripture/psalms/0") { launchSingleTop = true } },
+            onOpenPsalms = { navController.navigate("psalter?whole=true") { launchSingleTop = true } },
+            onContinue = { key -> navController.navigate(bibleBookRoute(key)) { launchSingleTop = true } },
         )
     }
     composable("scripture/books/{testament}") { backStackEntry ->
         ScriptureListScreen(
             testament = backStackEntry.arguments?.getString("testament") ?: "new",
             onBack = { navController.popBackStack() },
-            onOpenBook = { key -> navController.navigate("scripture/$key/0") { launchSingleTop = true } },
+            onOpenBook = { key -> navController.navigate(bibleBookRoute(key)) { launchSingleTop = true } },
             onSearch = { navController.navigate("search") { launchSingleTop = true } },
         )
     }
@@ -275,3 +281,7 @@ fun NavGraphBuilder.libraryGraph(
         )
     }
 }
+
+/** A book opened as a book, where it was left. The Psalms have one reader, the Psalter. */
+private fun bibleBookRoute(key: String): String =
+    if (key == "psalms") "psalter?whole=true" else "scripture/$key/0"

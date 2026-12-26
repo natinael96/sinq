@@ -164,8 +164,7 @@ fun PrayerSettingsScreen(onBack: () -> Unit, onOpenManageHours: () -> Unit, onOp
                                 color = MaterialTheme.colorScheme.onBackground,
                             )
                             Text(
-                                if (s.isAmharic) "የሰዓታት ጸሎት ሥርዓት፣ የጸሎት ደረጃና መንፈሳዊ ጉዞ"
-                                else "Canonical prayer structure, depth level, and devotional habits",
+                                s.prayerSettingsIntro,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -187,14 +186,14 @@ fun PrayerSettingsScreen(onBack: () -> Unit, onOpenManageHours: () -> Unit, onOp
                     NavRow(
                         title = s.manageHours,
                         onClick = onOpenManageHours,
-                        subtitle = if (s.isAmharic) "የሰባቱ ሰዓታት ጸሎት ክፍሎችን ማስተካከያ" else "Canonical prayer hours configuration",
+                        subtitle = s.manageHoursDesc,
                         leadingIcon = Icons.Outlined.Schedule,
                     )
                     SinqDivider()
                     NavRow(
                         title = s.manageHabits,
                         onClick = onOpenManageHabits,
-                        subtitle = if (s.isAmharic) "መንፈሳዊ ጉዞና የጸሎት ልማዶች" else "Spiritual journey and devotional habits",
+                        subtitle = s.habitsDesc,
                         leadingIcon = Icons.Outlined.VolunteerActivism,
                     )
                 }
@@ -220,12 +219,12 @@ fun PrayerSettingsScreen(onBack: () -> Unit, onOpenManageHours: () -> Unit, onOp
                 )
 
                 Spacer(Modifier.height(Spacing.lg))
-                SectionHeader(if (s.isAmharic) "የመነሻ ገጽ እይታ" else "Home Horizon Mode")
+                SectionHeader(s.homeGraphHeader)
                 SinqCard(
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs),
                 ) {
                     NavRow(
-                        title = if (s.isAmharic) "የመነሻ ገጽ እይታ ሁነታ" else "Home Horizon Display",
+                        title = s.homeGraphTitle,
                         subtitle = when (horizonMode) {
                             HomeHorizonMode.DEVOTIONAL_HEATMAP -> s.homeHorizonModeHeatmap
                             HomeHorizonMode.LITURGICAL_SEASON_HORIZON -> s.homeHorizonModeSeason

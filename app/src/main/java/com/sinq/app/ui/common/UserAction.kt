@@ -36,7 +36,7 @@ fun rememberUserAction(): UserAction {
     if (action.failed) {
         AlertDialog(
             onDismissRequest = action::dismissError,
-            text = { Text(if (s.isAmharic) "ይህን ተግባር ማጠናቀቅ አልተቻለም። እንደገና ይሞክሩ።" else "Could not finish this action. Please try again.") },
+            text = { Text(s.actionFailed) },
             confirmButton = { TextButton(onClick = action::dismissError) { Text(s.dismiss) } },
         )
     }

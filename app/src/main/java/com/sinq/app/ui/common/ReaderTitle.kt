@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,7 +63,7 @@ fun ReaderTitleBar(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(MaterialTheme.shapes.small)
                 .then(if (pickable) Modifier.heightIn(min = 48.dp).clickable(onClick = onPick) else Modifier)
                 .padding(horizontal = if (pickable) Spacing.xs else 0.dp, vertical = 2.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,

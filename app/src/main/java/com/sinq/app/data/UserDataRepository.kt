@@ -176,6 +176,9 @@ object UserDataRepository {
         }
     }
 
+    /** The last Bible chapter or psalm read, which መጻሕፍት offers to continue. */
+    const val LAST_SCRIPTURE = "scripture:last"
+
     private val KEY_SCRIPTURE_POSITIONS = stringPreferencesKey("scripture_verse_positions_json")
 
     fun scriptureVerseKey(edition: String, bookKey: String, chapter: Int, verse: Int): String =

@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -428,7 +427,7 @@ private fun MahletReferences(references: List<MahletReference>, heading: String)
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 36.dp)
+                    .heightIn(min = 48.dp)
                     .clickable { uriHandler.openUri(r.url) }
                     .padding(vertical = Spacing.xxs),
                 verticalAlignment = Alignment.CenterVertically,
@@ -593,7 +592,7 @@ private fun MahletPartRow(
                 Text(
                     "·  ${s.mahletNth(ordinal, total)}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
                 if (location != null) {
@@ -604,7 +603,7 @@ private fun MahletPartRow(
                         color = MaterialTheme.colorScheme.secondary,
                         maxLines = 1,
                         modifier = Modifier
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 48.dp)
                             .clickable {
                                 onOpenBook(location.book.id, location.chapter, location.block)
                             }
@@ -626,7 +625,6 @@ private fun MahletPartRow(
             ),
             style = when {
                 rubric -> MaterialTheme.typography.bodyMedium.inReadingFont()
-                refrain -> readingBodyStyle(bodyFontSp).copy(fontStyle = FontStyle.Italic)
                 else -> readingBodyStyle(bodyFontSp)
             },
             color = if (refrain || rubric) MaterialTheme.colorScheme.onSurfaceVariant

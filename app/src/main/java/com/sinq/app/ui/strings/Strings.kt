@@ -148,6 +148,112 @@ interface Strings {
     /** The chip on ቤት's prayer hero: this hour, right now. */
     val nowChip: String
     val continueReading: String
+
+    // Phrases the screens used to carry inside themselves.
+    val catenaOfflineBody: String
+    val actionFailed: String
+    val dayNoPrayers: String
+    val dayOnePrayer: String
+    fun dayPrayers(level: Int): String
+    val fastingDayLower: String
+    val heatLess: String
+    val heatThreePlus: String
+    val heatFasting: String
+    val heatFull: String
+    fun prayedInWeeks(days: Int, weeks: Int): String
+    fun weekSummary(prayed: Int, fasts: Int): String
+    fun hoursPrayedOnDay(count: Int): String
+    val noPrayerRecorded: String
+    fun hoursShort(count: Int): String
+    val notPrayed: String
+    val completedLabel: String
+    val notCompletedLabel: String
+    fun sayingNumber(geez: String, number: Int?): String
+    val sayingsSource: String
+    val sayingsCredit: String
+    val filterSaved: String
+    fun sayingDay(geez: String, day: Int): String
+    val suggestedByTime: String
+    val whatsNewTitle: String
+    val close: String
+    fun pageOf(page: Int, count: Int): String
+    val noNewUpdates: String
+    fun noTourFor(version: String): String
+    val computusTitle: String
+    val computusEnterYear: String
+    val computusCalculate: String
+    val pickYear: String
+    val computusFormulae: String
+    val ameteAlemLabel: String
+    val evangelistLabel: String
+    val medebLabel: String
+    val wenberLabel: String
+    val abekteLabel: String
+    val metqiLabel: String
+    val metqiDateLabel: String
+    val mebajaHamerLabel: String
+    val librarySectionScripture: String
+    val librarySectionChurch: String
+    val librarySectionMarks: String
+    val psalmWord: String
+    val startReading: String
+    val readingContinue: String
+    val readingAgain: String
+    val fifteenMinutesADay: String
+    fun calendarDay(day: Int): String
+    val currentRelease: String
+    val linkFailed: String
+    val prayerSettingsIntro: String
+    val manageHoursDesc: String
+    val habitsDesc: String
+    val homeGraphHeader: String
+    val homeGraphTitle: String
+    val readingPreview: String
+    val readingPreviewText: String
+    val typographyHeader: String
+    val readingBehaviourHeader: String
+    val pageStyleTitle: String
+    val misbakLanguageTitle: String
+    val sharingHeader: String
+    val resetReader: String
+    val copyOptionsHeader: String
+    val prayerListDesc: String
+    val fastingDesc: String
+    val recordsNote: String
+    fun timesDaily(count: Int): String
+    val reminderTimes: String
+    val saveSchedule: String
+    val quoteLockscreenTitle: String
+    val quoteTestSent: String
+    val sendTest: String
+    val textSmaller: String
+    val textLarger: String
+    fun sectionsCount(count: Int): String
+    val gospelTag: String
+    val deviceManufacturer: String
+    val journalNoneOfKind: String
+    val showAll: String
+    fun openHour(name: String): String
+    val weekHasToday: String
+    fun scriptureBooksCount(count: Int): String
+    fun scriptureHubSubtitle(files: Int): String
+    val oldTestamentDesc: String
+    val newTestamentDesc: String
+    fun psalmTag(n: Int): String
+    val psalterHubDesc: String
+    val psalterHubHeader: String
+    val psalmsCount: String
+    fun canonNote(files: Int): String
+    fun seasonDay(day: Int, of: Int): String
+    fun seasonWeekDay(week: Int, day: Int, of: Int): String
+    val seasonNineveh: String
+    val seasonLent: String
+    val seasonFifty: String
+    val seasonTsige: String
+    val seasonProphets: String
+    val seasonFilseta: String
+    val ledgerActions: String
+
     val hoursHeader: String
 
     val contents: String

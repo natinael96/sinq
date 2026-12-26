@@ -1,5 +1,7 @@
 package com.sinq.app.ui.journal
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -255,7 +257,7 @@ private fun JournalEntryScreenContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f))
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -316,7 +318,7 @@ private fun JournalEntryScreenContent(
                                     borderWidth = 1.dp,
                                     selectedBorderWidth = 1.2.dp,
                                 ),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = MaterialTheme.shapes.small,
                             )
                         }
                     }
@@ -487,18 +489,26 @@ private fun ChecklistEditor(
     val progress = if (totalCount > 0) doneCount.toFloat() / totalCount else 0f
     val allDone = totalCount > 0 && doneCount == totalCount
 
+    // Every change to the list goes through here, so the alarms always follow it.
+    val commit: (List<ChecklistItem>) -> Unit = { updated ->
+        onBodyChange(ChecklistParser.serialize(updated, note))
+        com.sinq.app.reminders.ChecklistReminderScheduler.sync(
+            context, entryId, before = items, after = updated, date = entryDate,
+        )
+    }
+
     Column(modifier = modifier.fillMaxWidth()) {
         // ── 1. Progress and stats card ──────────────────────────────────────
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
                 .border(
                     width = 1.dp,
                     color = if (allDone) MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
                     else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                 )
                 .padding(14.dp),
         ) {
@@ -514,7 +524,7 @@ private fun ChecklistEditor(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = if (totalCount == 0) "—" else "${geezNumeral(doneCount)} ከ ${geezNumeral(totalCount)}",
+                    text = if (totalCount == 0) "—" else "${geezNumeral(doneCount)} / ${geezNumeral(totalCount)}",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.secondary,
@@ -554,11 +564,10 @@ private fun ChecklistEditor(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items.forEachIndexed { index, item ->
-                    val taskId = "$entryId-$index"
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(
                                 if (item.isDone) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
                                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
@@ -567,31 +576,22 @@ private fun ChecklistEditor(
                                 width = 1.dp,
                                 color = if (item.isDone) MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f)
                                 else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = MaterialTheme.shapes.small,
                             )
-                            .clickable {
+                            .toggleable(value = item.isDone, role = Role.Checkbox) {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 val updated = items.mapIndexed { i, it ->
                                     if (i == index) it.copy(isDone = !it.isDone) else it
                                 }
-                                onBodyChange(ChecklistParser.serialize(updated, note))
+                                commit(updated)
                             }
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                val updated = items.mapIndexed { i, it ->
-                                    if (i == index) it.copy(isDone = !it.isDone) else it
-                                }
-                                onBodyChange(ChecklistParser.serialize(updated, note))
-                            },
-                            modifier = Modifier.size(44.dp),
-                        ) {
+                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (item.isDone) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                                contentDescription = if (item.isDone) s.checklistTaskDone else s.checklistTaskPending,
+                                contentDescription = null,
                                 tint = if (item.isDone) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp),
                             )
@@ -601,7 +601,7 @@ private fun ChecklistEditor(
                                 text = item.text,
                                 style = MaterialTheme.typography.bodyMedium,
                                 textDecoration = if (item.isDone) TextDecoration.LineThrough else null,
-                                color = if (item.isDone) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                color = if (item.isDone) MaterialTheme.colorScheme.onSurfaceVariant
                                 else MaterialTheme.colorScheme.onSurface,
                             )
                             if (item.scheduledHour != null) {
@@ -631,22 +631,7 @@ private fun ChecklistEditor(
                                 val updated = items.mapIndexed { i, it ->
                                     if (i == index) it.copy(hasReminder = nextArmed) else it
                                 }
-                                onBodyChange(ChecklistParser.serialize(updated, note))
-                                if (nextArmed) {
-                                    com.sinq.app.reminders.ChecklistReminderScheduler.schedule(
-                                        context = context,
-                                        taskId = taskId,
-                                        taskText = item.text,
-                                        scheduledHour = item.scheduledHour,
-                                        date = entryDate,
-                                        entryId = entryId,
-                                    )
-                                } else {
-                                    com.sinq.app.reminders.ChecklistReminderScheduler.cancel(
-                                        context = context,
-                                        taskId = taskId,
-                                    )
-                                }
+                                commit(updated)
                             },
                             modifier = Modifier.size(44.dp),
                         ) {
@@ -654,22 +639,21 @@ private fun ChecklistEditor(
                                 imageVector = if (item.hasReminder) Icons.Outlined.NotificationsActive else Icons.Outlined.Notifications,
                                 contentDescription = if (item.hasReminder) s.checklistAlarmOn else s.checklistAlarmOff,
                                 tint = if (item.hasReminder) MaterialTheme.colorScheme.secondary
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
                         IconButton(
                             onClick = {
-                                com.sinq.app.reminders.ChecklistReminderScheduler.cancel(context, taskId)
                                 val updated = items.filterIndexed { i, _ -> i != index }
-                                onBodyChange(ChecklistParser.serialize(updated, note))
+                                commit(updated)
                             },
                             modifier = Modifier.size(44.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
                                 contentDescription = s.delete,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -684,12 +668,12 @@ private fun ChecklistEditor(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                 .border(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                 )
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -703,18 +687,7 @@ private fun ChecklistEditor(
                         hasReminder = hasReminder,
                     )
                     val updated = items + task
-                    onBodyChange(ChecklistParser.serialize(updated, note))
-                    if (hasReminder) {
-                        val taskId = "$entryId-${items.size}"
-                        com.sinq.app.reminders.ChecklistReminderScheduler.schedule(
-                            context = context,
-                            taskId = taskId,
-                            taskText = task.text,
-                            scheduledHour = task.scheduledHour,
-                            date = entryDate,
-                            entryId = entryId,
-                        )
-                    }
+                    commit(updated)
                     newTaskText = ""
                 }
             }
@@ -743,10 +716,10 @@ private fun ChecklistEditor(
                                     hasReminder = hasReminder,
                                 )
                                 val updated = items + task
-                                onBodyChange(ChecklistParser.serialize(updated, note))
+                                commit(updated)
                             },
                             label = { Text("+ $preset", style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.small,
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f),
                                 labelColor = MaterialTheme.colorScheme.secondary,
@@ -769,7 +742,7 @@ private fun ChecklistEditor(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onAddTask() }),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
+                shape = MaterialTheme.shapes.small,
             )
 
             // When is it for? Custom time / presets
@@ -789,7 +762,7 @@ private fun ChecklistEditor(
                     placeholder = { Text("06:00 / ነግህ") },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.small,
                     leadingIcon = {
                         Icon(
                             Icons.Outlined.Schedule,
@@ -814,7 +787,7 @@ private fun ChecklistEditor(
                             selected = selectedHour == timeVal,
                             onClick = { selectedHour = if (selectedHour == timeVal) null else timeVal },
                             label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.small,
                         )
                     }
                 }
@@ -853,7 +826,7 @@ private fun ChecklistEditor(
                 onClick = onAddTask,
                 enabled = newTaskText.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
+                shape = MaterialTheme.shapes.small,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.secondary,
                     contentColor = MaterialTheme.colorScheme.onSecondary,
@@ -887,7 +860,7 @@ private fun ChecklistEditor(
             placeholder = { Text(s.entryBodyHint) },
             minLines = 3,
             modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
-            shape = RoundedCornerShape(10.dp),
+            shape = MaterialTheme.shapes.small,
         )
     }
 }

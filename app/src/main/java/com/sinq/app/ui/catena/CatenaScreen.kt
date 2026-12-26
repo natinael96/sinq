@@ -100,8 +100,7 @@ fun CatenaScreen(url: String, reference: String, onBack: () -> Unit) {
             if (failed) {
                 com.sinq.app.ui.common.StatePanel(
                     title = s.contentUnavailable,
-                    body = if (s.isAmharic) "ይህ ማብራሪያ ከCatena ድረ ገጽ ይጫናል፤ የኢንተርኔት ግንኙነት ያስፈልጋል። እንደገና ይሞክሩ ወይም በአሳሽ ይክፈቱ።"
-                        else "This commentary loads from Catena and needs an internet connection. Retry or open it in your browser.",
+                    body = s.catenaOfflineBody,
                     actionLabel = s.retryAction, onAction = { failed = false; progress = 0; webView?.reload() },
                 )
             }

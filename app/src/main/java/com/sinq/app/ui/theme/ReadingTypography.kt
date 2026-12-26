@@ -90,6 +90,7 @@ fun readingBodyStyle(
         platformStyle = NoFontPadding,
         lineHeightStyle = EvenLines,
         textAlign = LocalReadingTextAlign.current,
+        fontSynthesis = androidx.compose.ui.text.font.FontSynthesis.None,
     )
 }
 

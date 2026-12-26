@@ -1,5 +1,6 @@
 package com.sinq.app.ui.books
 
+import com.sinq.app.data.UserDataRepository
 import androidx.compose.foundation.selection.selectable
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Icon
@@ -27,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -86,7 +85,7 @@ import com.sinq.app.ui.theme.sinqColors
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun BookScreen(
     bookId: String,
-    /** 1-based explicit chapter; 0 opens the first chapter. */
+    /** 1-based explicit chapter; 0 opens the book where it was left. */
     openAtChapter: Int = 0,
     /**
      * Stanza within that chapter to land on; -1 lands at the top. Set when a
@@ -108,15 +107,25 @@ fun BookScreen(
         fontStep.coerceIn(0, SettingsRepository.FONT_STEPS_SP.lastIndex),
     ]
 
-    val bookLoad = com.sinq.app.ui.common.rememberContentLoad(bookId) { BookRepository.book(context, bookId) to BookRepository.meta(context, bookId) }
+    val bookLoad = com.sinq.app.ui.common.rememberContentLoad(bookId) {
+        Triple(
+            BookRepository.book(context, bookId),
+            BookRepository.meta(context, bookId),
+            // Chapter in index, stanza in offset, both counted from nought.
+            if (openAtChapter > 0 || openAtBlock >= 0) null
+            else UserDataRepository.readerPosition(context, "book:$bookId"),
+        )
+    }
     val book = bookLoad.value?.first
     val meta = bookLoad.value?.second
     val isComingSoon = meta?.comingSoon == true
     if (com.sinq.app.ui.common.contentLoadScreen(bookLoad, meta?.title ?: s.booksTitle, onBack, book?.chapters.isNullOrEmpty(), comingSoon = isComingSoon)) return
     val chapters = book?.chapters.orEmpty()
+    val left = bookLoad.value?.third
+    val landAtBlock = left?.offset ?: openAtBlock
 
     var chapter by rememberSaveable(bookId) {
-        mutableIntStateOf((openAtChapter - 1).coerceAtLeast(0))
+        mutableIntStateOf((left?.index ?: (openAtChapter - 1)).coerceIn(0, (chapters.size - 1).coerceAtLeast(0)))
     }
     val shown = chapters.getOrNull(chapter.coerceIn(0, (chapters.size - 1).coerceAtLeast(0)))
     val blocks = shown?.blocks.orEmpty()
@@ -138,12 +147,29 @@ fun BookScreen(
             (listState.firstVisibleItemIndex - leadingItems + 1).coerceIn(1, blocks.size.coerceAtLeast(1))
         }
     }
-    LaunchedEffect(bookId, blocksNow.size, openAtBlock) {
-        if (!landed && openAtBlock >= 0 && openAtBlock < blocksNow.size) {
+    LaunchedEffect(bookId, blocksNow.size, landAtBlock) {
+        if (!landed && blocksNow.isNotEmpty()) {
+            if (landAtBlock > 0 || (landAtBlock == 0 && left == null)) {
+                listState.scrollToItem(leadingItems + landAtBlock.coerceAtMost(blocksNow.lastIndex))
+            }
             landed = true
-            listState.scrollToItem(leadingItems + openAtBlock)
         }
     }
+    com.sinq.app.ui.common.KeepPlace(
+        enabled = landed && openAtBlock < 0,
+        key = bookId to chapter,
+        place = {
+            // A book read to its end starts again from the top: a መልክእ prayed
+            // every day must not open on its last stanza.
+            val finished = chapter >= chapters.lastIndex && !listState.canScrollForward &&
+                listState.canScrollBackward
+            if (finished) UserDataRepository.ReaderPosition(bookId, 0)
+            else UserDataRepository.ReaderPosition(
+                bookId, chapter, (listState.firstVisibleItemIndex - leadingItems).coerceAtLeast(0),
+            )
+        },
+        save = { UserDataRepository.savePosition(context, "book:$bookId", it.index, it.sectionId, it.offset) },
+    )
     var selA by rememberSaveable(bookId, chapter) { mutableIntStateOf(-1) }
     var selB by rememberSaveable(bookId, chapter) { mutableIntStateOf(-1) }
     val selRange = flatSelectionRange(selA, selB)
@@ -374,7 +400,7 @@ private fun BookBlockRow(
             }
             Surface(
                 color = bg,
-                shape = RoundedCornerShape(4.dp),
+                shape = MaterialTheme.shapes.extraSmall,
                 modifier = Modifier.padding(bottom = Spacing.xxs),
             ) {
                 Text(
@@ -388,7 +414,7 @@ private fun BookBlockRow(
         if (!block.rubric.isNullOrBlank()) {
             Text(
                 text = block.rubric,
-                style = MaterialTheme.typography.bodySmall.inReadingFont().copy(fontStyle = FontStyle.Italic),
+                style = MaterialTheme.typography.bodySmall.inReadingFont(),
                 color = sinqColors.arke,
                 modifier = Modifier.padding(bottom = Spacing.xxs),
             )

@@ -119,7 +119,7 @@ python3 tools/build_reading_plans.py
 - **Red Rubrication (ቀይ ጽሑፍ)**: Holy names (God, Christ, Mary, saints, angels) and liturgical directives must be wrapped using the app's rubrication system (`Rubrication.kt`, `Scope.SINKSAR`, `Scope.MELKIE`, `Scope.GENERAL`). Never render raw strings where rubricated rendering is expected.
 - **Ge'ez Numerals**: All liturgical and scripture numbering displayed in reading surfaces must use Ge'ez numerals (`geezNumeral(n)` from `GeezNumerals.kt`), not Arabic digits.
 - **Calendar Calculations**: Date mathematics must go through `EthiopianDate.kt` and `BahreHasab.kt`. Do not attempt naive Gregorian offset math.
-- **Parallel Text Independence**: In bilingual readers (e.g. Sinksar, Wudase Maryam), Amharic and Ge'ez are parallel *editions*, not parallel verses. Only switch editions at the document or day level; never force them side-by-side into a two-column verse grid where paragraph counts diverge.
+- **Parallel Text Independence**: In bilingual readers (e.g. Sinksar, Wudase Maryam), Amharic and Ge'ez are parallel *editions*, not parallel verses. Switch those only at the document or day level; never force them side-by-side into a two-column verse grid where paragraph counts diverge. The Bible and Psalter readers are the exception: their editions share chapter and verse numbers, so they may offer a verse-by-verse mode, matched by verse number and never by position.
 
 ### Rule 2: Absolute Offline Guarantee
 - The core application (Bible, Psalter, Hours, Sinksar, Mahlet, Books, Calendar, Search, Journal) must **never require a network connection**.

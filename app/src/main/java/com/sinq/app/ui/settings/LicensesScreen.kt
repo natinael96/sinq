@@ -284,8 +284,7 @@ private fun LicenseLink(label: String, url: String) {
         }) { Text(label) }
         SelectionContainer { Text(url, style = MaterialTheme.typography.bodySmall) }
         if (failed) Text(
-            if (s.isAmharic) "አገናኙን መክፈት አልተቻለም። አድራሻውን ገልብጠው በአሳሽ ይክፈቱ።"
-            else "Could not open this link. Copy the address into a browser.",
+            s.linkFailed,
             color = MaterialTheme.colorScheme.error,
         )
     }

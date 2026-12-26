@@ -1,5 +1,6 @@
 package com.sinq.app.ui.psalter
 
+import com.sinq.app.ui.common.EditionOption
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,7 +10,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +102,10 @@ import kotlinx.coroutines.flow.first
 /** Pseudo hour id psalter bookmarks are stored under — never a real hour id. */
 const val PSALTER_BOOKMARK_ID = "psalter"
 
+/** Where the whole Psalter, and today's division of it, were left. */
+private const val PSALTER_WHOLE = "psalter"
+private const val PSALTER_TODAY = "psalter:today"
+
 private val FONT_STEPS_SP = com.sinq.app.data.SettingsRepository.FONT_STEPS_SP
 
 /** Traditional weekday division of the Psalter; Sunday is not yet defined.
@@ -122,11 +126,9 @@ enum class PsalterMode {
     ENGLISH,
     PARALLEL_AMH_GEEZ;
 
-    fun next(): PsalterMode = when (this) {
-        AMHARIC -> GEEZ
-        GEEZ -> ENGLISH
-        ENGLISH -> PARALLEL_AMH_GEEZ
-        PARALLEL_AMH_GEEZ -> AMHARIC
+    companion object {
+        /** The stored edition, or Amharic when nothing usable is stored. */
+        fun of(stored: String): PsalterMode = entries.firstOrNull { it.name == stored } ?: AMHARIC
     }
 }
 
@@ -136,7 +138,10 @@ fun PsalterScreen(
     initialPsalmIndex: Int = -1,
     initialStartVerse: Int = -1,
     initialEndVerse: Int = -1,
-    initialGeez: Boolean = false,
+    /** Null reads in the edition last chosen here. */
+    initialGeez: Boolean? = null,
+    /** Open the whole book where it was left, rather than today's division. */
+    whole: Boolean = false,
     onBack: () -> Unit,
     onWriteNote: (route: String, label: String) -> Unit,
     /** Opens a chapter of a shelf book — Sunday's reading lives there, not here. */
@@ -148,8 +153,17 @@ fun PsalterScreen(
     val context = LocalContext.current
     val s = LocalStrings.current
     val scope = rememberCoroutineScope()
-    var psalterMode by rememberSaveable {
-        mutableStateOf(if (initialGeez) PsalterMode.GEEZ else PsalterMode.AMHARIC)
+    var chosenMode by rememberSaveable {
+        mutableStateOf(initialGeez?.let { if (it) PsalterMode.GEEZ else PsalterMode.AMHARIC })
+    }
+    val storedMode by SettingsRepository.readerEdition(context, "psalter")
+        .collectAsState(initial = null)
+    val psalterMode = chosenMode ?: storedMode?.let(PsalterMode::of)
+    if (psalterMode == null) {
+        com.sinq.app.ui.common.contentLoadScreen(
+            com.sinq.app.ui.common.ContentLoad<Unit>(null) {}, s.psalterTitle, onBack,
+        )
+        return
     }
     val isParallel = psalterMode == PsalterMode.PARALLEL_AMH_GEEZ
     val geez = psalterMode == PsalterMode.GEEZ
@@ -202,7 +216,7 @@ fun PsalterScreen(
 
     // A ግጻዌ psalm link carries the cited verse range; tint just that psalm's verses.
     // Opened from a bookmark: show the whole psalter so the target psalm exists.
-    var daily by rememberSaveable { mutableStateOf(initialPsalmIndex < 0) }
+    var daily by rememberSaveable { mutableStateOf(initialPsalmIndex < 0 && !whole) }
     val today by rememberCurrentDate()
     val range = remember(today) { dailyRange(today.dayOfWeek) }
     // derivedStateOf (not a plain remember) so the pager/list lambdas below read
@@ -243,6 +257,45 @@ fun PsalterScreen(
             ReadingMode.HORIZONTAL -> pagerState.scrollToPage(target)
         }
     }
+
+    // Carry on where the reader stopped. Today's division only does so within
+    // the day: next week it is a new reading and starts from its first psalm.
+    var placed by rememberSaveable { mutableStateOf(initialPsalmIndex >= 0) }
+    LaunchedEffect(placed, shown.isEmpty()) {
+        if (placed || shown.isEmpty()) return@LaunchedEffect
+        val place = UserDataRepository.readerPosition(context, if (daily) PSALTER_TODAY else PSALTER_WHOLE)
+            ?.takeIf { !daily || it.index == today.toEpochDay().toInt() }
+        val target = shown.indexOfFirst { it.id == place?.sectionId }
+        if (target >= 0) when (readingMode) {
+            ReadingMode.VERTICAL -> listState.scrollToItem(target + headerCount(), place?.offset ?: 0)
+            ReadingMode.HORIZONTAL -> pagerState.scrollToPage(target)
+        }
+        placed = true
+    }
+    com.sinq.app.ui.common.KeepPlace(
+        // A cited verse is a visit, not the reader's own place in the book.
+        enabled = placed && initialStartVerse <= 0 && shown.isNotEmpty(),
+        key = daily to readingMode,
+        place = {
+            val vertical = readingMode == ReadingMode.VERTICAL
+            val index = if (vertical) listState.firstVisibleItemIndex - headerCount() else pagerState.currentPage
+            shown.getOrNull(index.coerceAtLeast(0))?.let {
+                UserDataRepository.ReaderPosition(
+                    sectionId = it.id,
+                    index = if (daily) today.toEpochDay().toInt() else it.number ?: 1,
+                    offset = if (vertical && index >= 0) listState.firstVisibleItemScrollOffset else 0,
+                )
+            }
+        },
+        save = {
+            UserDataRepository.savePosition(
+                context, if (daily) PSALTER_TODAY else PSALTER_WHOLE, it.index, it.sectionId, it.offset,
+            )
+            if (!daily) {
+                UserDataRepository.savePosition(context, UserDataRepository.LAST_SCRIPTURE, it.index, "psalms")
+            }
+        },
+    )
 
     val readingProgress by remember(shown.size, listState, pagerState, readingMode) {
         derivedStateOf {
@@ -311,33 +364,23 @@ fun PsalterScreen(
                     subtitle = if (daily && range != null) s.psalmRange(range.first, range.last) else null,
                     onBack = onBack,
                     actions = {
-                        val gold = MaterialTheme.colorScheme.secondary
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(gold.copy(alpha = 0.12f))
-                                .border(1.dp, gold.copy(alpha = 0.45f), CircleShape)
-                                .clickable(
-                                    onClickLabel = "ቀይር",
-                                    onClick = { psalterMode = psalterMode.next() },
-                                )
-                                .heightIn(min = 48.dp)
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            val editionText = when (psalterMode) {
-                                PsalterMode.AMHARIC -> s.wudaseLangAmharic
-                                PsalterMode.GEEZ -> s.wudaseLangGeez
-                                PsalterMode.ENGLISH -> "English"
-                                PsalterMode.PARALLEL_AMH_GEEZ -> "አማ + ግእዝ"
-                            }
-                            Text(
-                                text = editionText,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = gold,
-                                maxLines = 1,
-                            )
-                        }
+                        com.sinq.app.ui.common.EditionMenu(
+                            options = listOf(
+                                EditionOption(PsalterMode.AMHARIC, s.wudaseLangAmharic),
+                                EditionOption(PsalterMode.GEEZ, s.wudaseLangGeez),
+                                EditionOption(PsalterMode.ENGLISH, "English"),
+                                EditionOption(
+                                    PsalterMode.PARALLEL_AMH_GEEZ,
+                                    "${s.wudaseLangAmharic} + ${s.wudaseLangGeez}",
+                                    short = "አማ + ግእዝ",
+                                ),
+                            ),
+                            selected = psalterMode,
+                            onSelect = { mode ->
+                                chosenMode = mode
+                                scope.launch { SettingsRepository.setReaderEdition(context, "psalter", mode.name) }
+                            },
+                        )
                         com.sinq.app.ui.common.ReaderToolsMenu(
                             fontStep = fontStep,
                             maxFontStep = FONT_STEPS_SP.lastIndex,
@@ -622,12 +665,12 @@ private fun SundayCanticles(
                     .padding(bottom = Spacing.md)
                     .background(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = MaterialTheme.shapes.medium,
                     )
                     .border(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = MaterialTheme.shapes.medium,
                     )
                     .padding(Spacing.md),
             ) {
@@ -684,7 +727,7 @@ private fun SundayCanticles(
             Spacer(Modifier.height(Spacing.md))
             Surface(
                 onClick = onWholePsalter,
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
@@ -737,7 +780,7 @@ private fun CanticleItemRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onClick)
             .padding(horizontal = Spacing.xs, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -747,12 +790,12 @@ private fun CanticleItemRow(
                 .size(36.dp)
                 .background(
                     color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.small,
                 )
                 .border(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = MaterialTheme.shapes.small,
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -794,7 +837,7 @@ private fun CanticleItemRow(
         Icon(
             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp),
         )
     }

@@ -1,5 +1,6 @@
 package com.sinq.app.data
 
+import androidx.datastore.preferences.core.Preferences
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -393,7 +394,7 @@ object SettingsRepository {
                     .getOrDefault(ReadingLineSpacing.NORMAL),
                 readingAlignment = runCatching { ReadingAlignment.valueOf(prefs[KEY_READING_ALIGNMENT] ?: "") }
                     .getOrDefault(ReadingAlignment.JUSTIFIED),
-                followSystemFontScale = prefs[KEY_FOLLOW_SYSTEM_FONT_SCALE] ?: false,
+                followSystemFontScale = followsSystemFontScale(prefs),
             )
         }
 
@@ -426,8 +427,15 @@ object SettingsRepository {
         context.settingsDataStore.edit { it[KEY_JOURNEY_VIEW_MODE] = mode.name }
     }
 
+    /**
+     * On from the first run for a new install; an install already in use keeps
+     * the size it has been reading at until its owner says otherwise.
+     */
+    private fun followsSystemFontScale(prefs: Preferences): Boolean =
+        prefs[KEY_FOLLOW_SYSTEM_FONT_SCALE] ?: (prefs[KEY_ONBOARDED] != true)
+
     fun followSystemFontScale(context: Context): Flow<Boolean> =
-        context.settingsDataStore.data.map { it[KEY_FOLLOW_SYSTEM_FONT_SCALE] ?: false }
+        context.settingsDataStore.data.map(::followsSystemFontScale)
 
     suspend fun setFollowSystemFontScale(context: Context, value: Boolean) {
         context.settingsDataStore.edit { it[KEY_FOLLOW_SYSTEM_FONT_SCALE] = value }
@@ -519,6 +527,17 @@ object SettingsRepository {
     suspend fun setSynaxariumEdition(context: Context, edition: String) {
         if (edition !in com.sinq.app.model.SynaxariumEdition.all) return
         context.settingsDataStore.edit { it[KEY_SINKSAR_EDITION] = edition }
+    }
+
+    /**
+     * The edition a reader was last read in, as that reader names it: "" when
+     * none has been chosen yet. [reader] is "psalter", "wudase" or "bible".
+     */
+    fun readerEdition(context: Context, reader: String): Flow<String> =
+        context.settingsDataStore.data.map { it[stringPreferencesKey("edition_$reader")].orEmpty() }
+
+    suspend fun setReaderEdition(context: Context, reader: String, edition: String) {
+        context.settingsDataStore.edit { it[stringPreferencesKey("edition_$reader")] = edition }
     }
 
     fun sinksarPunctuation(context: Context): Flow<Boolean> =
@@ -1157,6 +1176,9 @@ object SettingsRepository {
 
     suspend fun setOnboarded(context: Context) {
         context.settingsDataStore.edit {
+            if (it[KEY_FOLLOW_SYSTEM_FONT_SCALE] == null && it[KEY_ONBOARDED] != true) {
+                it[KEY_FOLLOW_SYSTEM_FONT_SCALE] = true
+            }
             it[KEY_ONBOARDED] = true
             it[KEY_ONBOARDING_STEP] = 0
             it[KEY_SHOW_HOME_REMINDER_SETUP] = false

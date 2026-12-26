@@ -59,6 +59,6 @@ class DateDisplayTest {
 
     @Test
     fun `the short form stays short`() {
-        assertEquals("ነሐሴ 4", formatEthiopianShort(day, AmharicStrings))
+        assertEquals("ነሐሴ ፬", formatEthiopianShort(day, AmharicStrings))
     }
 }

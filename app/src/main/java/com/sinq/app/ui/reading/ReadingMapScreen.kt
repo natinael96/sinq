@@ -223,7 +223,7 @@ private fun Milestone(
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f))
             .padding(horizontal = Spacing.md, vertical = Spacing.sm),
     ) {
@@ -272,7 +272,7 @@ private fun BookCell(book: ReadingMapBook, onClick: () -> Unit) {
             .fillMaxWidth(0.5f)
             .padding(end = Spacing.xxs)
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),
     ) {
@@ -355,7 +355,7 @@ private fun BookSheet(book: ReadingMapBook, onOpen: (Int) -> Unit) {
                     Modifier
                         .size(48.dp)
                         .semantics { stateDescription = if (read) s.readingDone else s.readingUnread }
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(if (read) gold else MaterialTheme.colorScheme.surfaceVariant)
                         .clickable { onOpen(n) },
                     contentAlignment = Alignment.Center,
@@ -415,7 +415,7 @@ fun ReadingHeroCard(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val planData = if (kept.isEmpty()) {
         val offer = content.plans.firstOrNull()
         val chapterText = offer?.let { s.readingPerDay(geezNumeral(planMinutes(it))) }
-            ?: (if (s.isAmharic) "በቀን ፲፭ ደቂቃ" else "15 min a day")
+            ?: (s.fifteenMinutesADay)
         ReadingCardPlan(
             planLine = s.readingTitle,
             title = s.readingIntro,

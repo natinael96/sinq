@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.NewReleases
@@ -77,13 +76,13 @@ fun WhatsNewUpdateDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = if (isAmharic) "ምን አዲስ ነገር አለ?" else "What's New in Sinq",
+                    text = s.whatsNewTitle,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(Spacing.xxs))
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f),
                 ) {
                     Text(
@@ -121,7 +120,7 @@ fun WhatsNewUpdateDialog(
         },
         confirmButton = {
             Button(onClick = onDismiss) {
-                Text(if (isAmharic) "እሺ / ተረድቻለሁ" else "Got It")
+                Text(s.gotIt)
             }
         },
         dismissButton = if (onOpenTour != null) {

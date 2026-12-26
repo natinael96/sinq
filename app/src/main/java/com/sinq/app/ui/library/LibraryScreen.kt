@@ -1,5 +1,7 @@
 package com.sinq.app.ui.library
 
+import androidx.compose.material.icons.outlined.NoMeals
+import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -31,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sinq.app.ui.common.SectionHeader
@@ -52,6 +53,7 @@ fun LibraryScreen(
     onOpenReading: () -> Unit,
     onOpenMarks: () -> Unit,
     onOpenDesertFathersHub: () -> Unit = {},
+    onOpenFasting: () -> Unit = {},
 ) {
     val s = LocalStrings.current
     Scaffold(
@@ -66,29 +68,13 @@ fun LibraryScreen(
             contentPadding = PaddingValues(
                 start = Spacing.screen,
                 end = Spacing.screen,
-                top = Spacing.sm,
+                top = Spacing.md,
                 bottom = Spacing.sm + bottomBarPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             item {
-                Spacer(Modifier.height(Spacing.lg))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            s.libraryTitle,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Text(
-                            s.librarySubtitle,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                com.sinq.app.ui.common.TabHeader(title = s.libraryTitle, subtitle = s.librarySubtitle) {
                     IconButton(onClick = onSearch) {
                         Icon(
                             Icons.Outlined.Search,
@@ -103,7 +89,7 @@ fun LibraryScreen(
             // ── ፩. ቅዱሳት መጻሕፍትና ጸሎት ───────────────────────────────────
             item {
                 SectionHeader(
-                    text = if (s.isAmharic) "ቅዱሳት መጻሕፍትና ጸሎት" else "Scriptures & Devotion",
+                    text = s.librarySectionScripture,
                     modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.xxs),
                 )
             }
@@ -130,7 +116,7 @@ fun LibraryScreen(
             // ── ፪. የቤተ ክርስቲያን መጻሕፍትና ትውፊት ─────────────────────────
             item {
                 SectionHeader(
-                    text = if (s.isAmharic) "የቤተ ክርስቲያን መጻሕፍት" else "Church Tradition",
+                    text = s.librarySectionChurch,
                     modifier = Modifier.padding(top = Spacing.md, bottom = Spacing.xxs),
                 )
             }
@@ -144,7 +130,7 @@ fun LibraryScreen(
             }
             item {
                 LibraryCard(
-                    icon = Icons.Outlined.AutoStories,
+                    icon = Icons.AutoMirrored.Outlined.LibraryBooks,
                     title = s.booksTitle,
                     subtitle = s.booksSubtitle,
                     onClick = onOpenBooks,
@@ -160,6 +146,14 @@ fun LibraryScreen(
             }
             item {
                 LibraryCard(
+                    icon = Icons.Outlined.NoMeals,
+                    title = s.fastingTitle,
+                    subtitle = s.fastingDesc,
+                    onClick = onOpenFasting,
+                )
+            }
+            item {
+                LibraryCard(
                     icon = Icons.Outlined.FormatQuote,
                     title = s.desertFathersHubTitle,
                     subtitle = s.desertFathersLibrarySubtitle,
@@ -170,7 +164,7 @@ fun LibraryScreen(
             // ── ፫. የግል ምልክቶች ─────────────────────────────────────────
             item {
                 SectionHeader(
-                    text = if (s.isAmharic) "የግል ምልክቶች" else "Reader's Marks",
+                    text = s.librarySectionMarks,
                     modifier = Modifier.padding(top = Spacing.md, bottom = Spacing.xxs),
                 )
             }
@@ -227,19 +221,17 @@ private fun LibraryCard(
                 )
                 Text(
                     subtitle,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontStyle = if (enabled) FontStyle.Normal else FontStyle.Italic,
-                    ),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(
-                Icons.AutoMirrored.Outlined.ArrowForward,
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(IconSize.small),
             )
         }
     }

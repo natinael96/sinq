@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -133,7 +132,7 @@ fun ScrollIndicator(
                     .align(Alignment.TopEnd)
                     .offset(y = travel * fraction + thumb / 2 - 16.dp)
                     .padding(end = Spacing.lg)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .padding(horizontal = Spacing.md, vertical = Spacing.xs),
             ) {
@@ -188,7 +187,7 @@ fun ScrollIndicator(
                     .padding(end = Spacing.xxs)
                     .width(barWidth)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .alpha(alpha)
                     .background(MaterialTheme.colorScheme.onSurfaceVariant),
             )

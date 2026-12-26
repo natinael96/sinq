@@ -57,7 +57,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,7 +106,7 @@ internal fun SectionView(
     val bookmarkTint by animateColorAsState(
         // Muted, but not below the 3:1 an icon control needs against the page.
         targetValue = if (isBookmarked) MaterialTheme.colorScheme.secondary
-        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+        else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = motion.spec(Motion.standard),
         label = "bookmarkTint",
     )
@@ -131,7 +130,6 @@ internal fun SectionView(
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodyMedium.inReadingFont(),
-                        fontStyle = FontStyle.Italic,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )

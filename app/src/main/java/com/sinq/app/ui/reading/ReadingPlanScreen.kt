@@ -1,5 +1,6 @@
 package com.sinq.app.ui.reading
 
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.outlined.Add
@@ -429,7 +429,7 @@ private fun PlanHeading(
     Column(Modifier.fillMaxWidth().padding(top = if (only) 0.dp else Spacing.md)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             val label = if (calendarDay != null && calendarDay > day) {
-                "${s.readingDayLabel(geezNumeral(day))} (${if (s.isAmharic) "የቀን መቁጠሪያ፡ ዕለት ${geezNumeral(calendarDay)}" else "Calendar: Day $calendarDay"})"
+                "${s.readingDayLabel(geezNumeral(day))} (${s.calendarDay(calendarDay)})"
             } else {
                 s.readingDayLabel(geezNumeral(day))
             }
@@ -505,12 +505,12 @@ private fun PassageRow(
         Box(
             Modifier
                 .size(48.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(MaterialTheme.shapes.small)
                 .background(if (read) gold else Color.Transparent)
                 .border(
                     width = 1.5.dp,
                     color = if (read) gold else MaterialTheme.colorScheme.outlineVariant,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.small,
                 )
                 .toggleable(value = read, role = Role.Checkbox, onValueChange = { onToggle() })
                 .semantics {
@@ -577,9 +577,9 @@ private fun CatchUpBanner(
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(gold.copy(alpha = 0.08f))
-            .border(1.dp, gold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .border(1.dp, gold.copy(alpha = 0.35f), MaterialTheme.shapes.medium)
             .padding(Spacing.md),
     ) {
         Column {
@@ -596,8 +596,10 @@ private fun CatchUpBanner(
                 Text(
                     text = s.moreActions,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .clickable(onClick = onMoreOptions)
+                        .clip(MaterialTheme.shapes.extraSmall)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onMoreOptions)
+                        .heightIn(min = 48.dp)
+                        .wrapContentHeight()
                         .padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary,
@@ -616,10 +618,12 @@ private fun CatchUpBanner(
             ) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(gold)
-                        .clickable(onClick = onReadOldest)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onReadOldest)
+                        .heightIn(min = 48.dp)
                         .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = s.readingCatchReadFrom(geezNumeral(oldest)),
@@ -629,10 +633,12 @@ private fun CatchUpBanner(
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, gold, RoundedCornerShape(8.dp))
-                        .clickable(onClick = onCatchMeUp)
+                        .clip(MaterialTheme.shapes.small)
+                        .border(1.dp, gold, MaterialTheme.shapes.small)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onCatchMeUp)
+                        .heightIn(min = 48.dp)
                         .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = s.readingCatchMeUp,
@@ -661,9 +667,9 @@ private fun StudyCard(
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(gold.copy(alpha = 0.05f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
             .padding(Spacing.md),
     ) {
         Column {
@@ -711,7 +717,7 @@ private fun WeekRow(days: Int) {
             Box(
                 Modifier
                     .size(15.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(
                         if (i < days) MaterialTheme.colorScheme.secondary
                         else MaterialTheme.colorScheme.surfaceVariant,

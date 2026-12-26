@@ -28,7 +28,7 @@ import com.sinq.app.data.ThemeChoice
 // ── Light: warm ivory ground, deep green, bronzed gold ───────────────────────
 private val GreenDeep = Color(0xFF0E3B31)
 private val IvoryGround = Color(0xFFEFEDE2)
-private val IvorySurface = Color(0xFFF7F5EB)
+private val IvorySurface = Color(0xFFFFFDF7)
 private val InkLight = Color(0xFF1D2B24)
 // Bronzed rather than bright: #A67F2E only reached 3.1:1 on the ivory ground,
 // and gold carries small text (kickers, counts, verse numerals) all over the app.
@@ -74,7 +74,7 @@ internal val LightColors = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE8E6D9),
 
     outline = Color(0xFF77826F),
-    outlineVariant = Color(0xFFD9D6C6),
+    outlineVariant = Color(0xFFC4BEA6),
     scrim = Color(0xFF000000),
     inverseSurface = Color(0xFF2A3830),
     inverseOnSurface = Color(0xFFF1EFE4),
@@ -115,33 +115,33 @@ internal val DarkColors = darkColorScheme(
     onBackground = IvoryDark,
     // A step above the ground, so a card still lifts off the page in the dark
     // theme instead of relying on its border alone.
-    surface = Color(0xFF103A31),
+    surface = Color(0xFF143F35),
     onSurface = IvoryDark,
-    surfaceVariant = Color(0xFF1B4438),
+    surfaceVariant = Color(0xFF1F4B3F),
     onSurfaceVariant = Color(0xFFA6C2B4),
     surfaceTint = Color(0xFF86CBB1),
 
     surfaceContainerLowest = Color(0xFF06231D),
     surfaceContainerLow = Color(0xFF0D342C),
-    surfaceContainer = Color(0xFF103A31),
-    surfaceContainerHigh = Color(0xFF154237),
-    surfaceContainerHighest = Color(0xFF1B4B3E),
+    surfaceContainer = Color(0xFF143F35),
+    surfaceContainerHigh = Color(0xFF18463B),
+    surfaceContainerHighest = Color(0xFF1E5043),
 
     outline = Color(0xFF6E8C7D),
-    outlineVariant = Color(0xFF235043),
+    outlineVariant = Color(0xFF2F6052),
     scrim = Color(0xFF000000),
     inverseSurface = IvoryDark,
     inverseOnSurface = Color(0xFF17322A),
 )
 
-// The hero green is the same colour in both themes — that constancy is what
-// makes it read as the brand rather than as "the dark surface".
+// The hero is the brand green in every theme, stepped up on the dark green ground
+// so it still stands clear of the cards around it.
 internal val LightSinq = SinqColors(
     hero = GreenDeep,
     onHero = Color(0xFFF4F1E4),
     onHeroMuted = Color(0xFFB9CCC0),
     onHeroGold = GoldDark,
-    heroGlow = Color(0x57E4BC5A),
+    heroGlow = Color(0x57E0BC65),
     success = Color(0xFF44654F),
     // The coral that reads on the dark ground fails contrast on ivory; the
     // light theme deepens it to a brick red that still says "liturgical red".
@@ -157,12 +157,13 @@ internal val LightSinq = SinqColors(
     fastingBorder = Color(0xFF4D785B),
     fastingDot = Color(0xFF35533F),
     fastingWash = Color(0x243E5A47),
+    todayRing = Color(0xFF0D6B4F),
 )
 
 internal val DarkSinq = SinqColors(
-    hero = Color(0xFF12463A),
+    hero = Color(0xFF1A5747),
     onHero = Color(0xFFF0EBDC),
-    onHeroMuted = Color(0xFFA9C6B6),
+    onHeroMuted = Color(0xFFB9D3C5),
     onHeroGold = GoldDark,
     heroGlow = Color(0x4DE0BC65),
     success = Color(0xFF9EC7AB),
@@ -179,12 +180,12 @@ internal val DarkSinq = SinqColors(
     fastingBorder = Color(0xFF529467),
     fastingDot = Color(0xFF7ECA96),
     fastingWash = Color(0x3362A478),
+    todayRing = Color(0xFFFFFFFF),
 )
 
 // ── OLED Vigil Black: pure pitch black ground for zero backlight bleed at night vigils
 private val VigilBlackGround = Color(0xFF000000)
 private val VigilBlackSurface = Color(0xFF071411)
-private val VigilBlackGold = Color(0xFFE8C46B)
 private val VigilBlackText = Color(0xFFD8D0C5)
 private val VigilBlackCrimson = Color(0xFFEE7367)
 
@@ -195,7 +196,7 @@ internal val VigilBlackColors = darkColorScheme(
     onPrimaryContainer = Color(0xFFA6E8CD),
     inversePrimary = GreenDeep,
 
-    secondary = VigilBlackGold,
+    secondary = GoldDark,
     onSecondary = Color(0xFF3A2C05),
     secondaryContainer = Color(0xFF2E240B),
     onSecondaryContainer = Color(0xFFF6DFAB),
@@ -224,19 +225,19 @@ internal val VigilBlackColors = darkColorScheme(
     surfaceContainerHigh = Color(0xFF0C1F1B),
     surfaceContainerHighest = Color(0xFF112A24),
 
-    outline = Color(0xFF384F45),
-    outlineVariant = Color(0xFF1A2A23),
+    outline = Color(0xFF5B756A),
+    outlineVariant = Color(0xFF30473D),
     scrim = Color(0xFF000000),
     inverseSurface = VigilBlackText,
     inverseOnSurface = Color(0xFF071411),
 )
 
 internal val VigilBlackSinq = SinqColors(
-    hero = VigilBlackSurface,
+    hero = GreenDeep,
     onHero = VigilBlackText,
     onHeroMuted = Color(0xFFA6B8AE),
-    onHeroGold = VigilBlackGold,
-    heroGlow = Color(0x33E8C46B),
+    onHeroGold = GoldDark,
+    heroGlow = Color(0x33E0BC65),
     success = Color(0xFF6B9C82),
     arke = VigilBlackCrimson,
     highlightYellow = Color(0x59FFD980),
@@ -245,10 +246,11 @@ internal val VigilBlackSinq = SinqColors(
     highlightPink = Color(0x59FF88BE),
     manuscriptBg = Color(0xFF071411),
     manuscriptBorder = Color(0xFF1A3830),
-    goldFillet = VigilBlackGold,
+    goldFillet = GoldDark,
     fastingBorder = Color(0xFF3B6B4C),
     fastingDot = Color(0xFF6B9C82),
     fastingWash = Color(0x333B6B4C),
+    todayRing = Color(0xFFFFFFFF),
 )
 
 @Composable
@@ -293,3 +295,11 @@ fun AgpeyaTheme(
     themeChoice: ThemeChoice = ThemeChoice.LIGHT,
     content: @Composable () -> Unit,
 ) = SinqTheme(themeChoice = themeChoice, content = content)
+
+/** The two colours a theme is recognised by in the picker: its page and its card. */
+internal fun themeSample(choice: ThemeChoice): Pair<Color, Color> = when (choice) {
+    ThemeChoice.SYSTEM -> LightColors.background to DarkColors.background
+    ThemeChoice.LIGHT -> LightColors.background to LightColors.primary
+    ThemeChoice.DARK -> DarkColors.background to DarkColors.secondary
+    ThemeChoice.VIGIL_BLACK -> Color.Black to DarkColors.secondary
+}

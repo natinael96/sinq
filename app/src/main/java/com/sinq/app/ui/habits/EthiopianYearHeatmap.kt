@@ -1,5 +1,6 @@
 package com.sinq.app.ui.habits
 
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,10 +76,9 @@ import com.sinq.app.ui.theme.Spacing
 import com.sinq.app.ui.theme.sinqColors
 import java.time.LocalDate
 
-// Generous dimensions: 15dp cell + 2.5dp gap = 17.5dp column.
+// A 15dp cell with 2.5dp around it on every side, so a week column is 20dp wide.
 private val CELL = 15.dp
 private val GAP = 2.5.dp
-private val COL = 17.5.dp
 
 /** Nothing can be logged before Hamle 1, 2018 EC — the app's first day. */
 internal val APP_EPOCH_EC = EthiopianDate(2018, 11, 1)
@@ -243,7 +243,7 @@ fun EthiopianYearHeatmap(
 
     val empty = MaterialTheme.colorScheme.surfaceVariant
     val gold = MaterialTheme.colorScheme.secondary
-    val todayBorderColor = if (isDark) Color.White else Color(0xFF00875A)
+    val todayBorderColor = sinq.todayRing
 
     fun cellColor(date: LocalDate, isFast: Boolean, level: Int): Color {
         if (date.isBefore(start) || date.isAfter(end)) return Color.Transparent
@@ -264,7 +264,8 @@ fun EthiopianYearHeatmap(
         val spans = mutableListOf<Pair<Int, Int>>() // (ecMonth, columns)
         var lastMonth = -1
         weeks.forEach { week ->
-            val anchor = week.firstOrNull { !it.isBefore(start) && !it.isAfter(end) }
+            // A month is named over the column its first day falls in.
+            val anchor = week.lastOrNull { !it.isBefore(start) && !it.isAfter(end) }
             val m = anchor?.let { EthiopianDate.from(it).month } ?: lastMonth
             if (m == lastMonth && spans.isNotEmpty()) {
                 val (mm, c) = spans.removeAt(spans.size - 1)
@@ -282,9 +283,11 @@ fun EthiopianYearHeatmap(
     val fontScale = density.fontScale.coerceAtLeast(1f)
     val cell = CELL * fontScale
     val gap = GAP * fontScale
-    val columnWidth = COL * fontScale
+    // The one width a week has: the month labels, the grid and the jump to today
+    // all measure by it, or the labels drift off their months across the year.
+    val columnWidth = cell + gap * 2
     val rowHeight = cell + gap * 2
-    val monthHeaderHeight = 16.dp
+    val monthHeaderHeight = 18.dp * fontScale
 
     LaunchedEffect(weeks.size, ecYear) {
         if (ecYear == currentEc && weeks.isNotEmpty()) {
@@ -328,7 +331,7 @@ fun EthiopianYearHeatmap(
                         color = MaterialTheme.colorScheme.secondary,
                     )
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = MaterialTheme.shapes.extraSmall,
                         color = if (isDark) Color(0x33E0BC65) else Color(0x227E5F1E),
                     ) {
                         Text(
@@ -336,7 +339,7 @@ fun EthiopianYearHeatmap(
                                 com.sinq.app.data.Language.AMHARIC -> "${geezNumeral(yearStats.first)} ቀናት"
                                 com.sinq.app.data.Language.ENGLISH -> "${yearStats.first} days"
                             },
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = goldFillet,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         )
@@ -405,7 +408,7 @@ fun EthiopianYearHeatmap(
             }
 
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
                 color = if (isDark) Color(0x28000000) else Color(0x08000000),
                 border = BorderStroke(1.dp, manuscriptBorder.copy(alpha = 0.45f)),
                 modifier = Modifier
@@ -438,7 +441,7 @@ fun EthiopianYearHeatmap(
                                 ) {
                                     Text(
                                         text = d,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                     )
                                 }
@@ -454,34 +457,24 @@ fun EthiopianYearHeatmap(
                                 monthSpans.forEach { (m, cols) ->
                                     Text(
                                         text = if (m in 1..13) s.ethMonths[m - 1] else "",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = goldFillet,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Clip,
+                                        overflow = TextOverflow.Visible,
                                         softWrap = false,
-                                        modifier = Modifier.width(columnWidth * cols),
+                                        // ጳጉሜን is one or two columns wide and its name is
+                                        // longer; it may run on past its own weeks.
+                                        modifier = Modifier
+                                            .width(columnWidth * cols)
+                                            .padding(start = gap)
+                                            .wrapContentWidth(Alignment.Start, unbounded = true),
                                     )
                                 }
                             }
 
                             // Day Grid
-                            Row {
-                                var prevMonth = -1
-                                weeks.forEachIndexed { wIdx, week ->
-                                    val curMonth = week.firstOrNull { !it.isBefore(start) && !it.isAfter(end) }
-                                        ?.let { EthiopianDate.from(it).month } ?: prevMonth
-                                    val isNewMonth = wIdx > 0 && curMonth != prevMonth && curMonth > 0
-                                    prevMonth = curMonth
-
-                                    if (isNewMonth) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(1.dp)
-                                                .height(rowHeight * 7)
-                                                .background(goldFillet.copy(alpha = 0.25f))
-                                        )
-                                    }
-
+                            Row(Modifier.padding(end = columnWidth)) {
+                                weeks.forEach { week ->
                                     Column {
                                         week.forEach { date ->
                                             val inRange = selectableRange?.contains(date) == true
@@ -496,16 +489,31 @@ fun EthiopianYearHeatmap(
                                             val a11yDesc = run {
                                                 val ethDate = formatEthiopian(date, s)
                                                 val prayStatus = when {
-                                                    level <= 0 -> if (s.isAmharic) "ያልተጸለየ" else "No prayers logged"
-                                                    level == 1 -> if (s.isAmharic) "፩ ጸሎት" else "1 prayer"
-                                                    else -> if (s.isAmharic) "$level ጸሎቶች" else "$level prayers"
+                                                    level <= 0 -> s.dayNoPrayers
+                                                    level == 1 -> s.dayOnePrayer
+                                                    else -> s.dayPrayers(level)
                                                 }
-                                                val fastStatus = if (isFast) (if (s.isAmharic) "የጾም ቀን" else "Fasting day") else ""
+                                                val fastStatus = if (isFast) (s.fastingDayLower) else ""
                                                 listOf(ethDate, prayStatus, fastStatus).filter { it.isNotBlank() }.joinToString("፣ ")
                                             }
 
                                             Box(
                                                 modifier = Modifier
+                                                    // The line between two months, stepped along
+                                                    // the very day the new one begins.
+                                                    .drawBehind {
+                                                        if (date.isBefore(start) || date.isAfter(end)) return@drawBehind
+                                                        val month = EthiopianDate.from(date).month
+                                                        fun begins(other: LocalDate) =
+                                                            !other.isBefore(start) && EthiopianDate.from(other).month != month
+                                                        val line = goldFillet.copy(alpha = 0.55f)
+                                                        if (begins(date.minusWeeks(1))) {
+                                                            drawLine(line, Offset.Zero, Offset(0f, size.height), 1.dp.toPx())
+                                                        }
+                                                        if (date.dayOfWeek.value > 1 && begins(date.minusDays(1))) {
+                                                            drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx())
+                                                        }
+                                                    }
                                                     .padding(gap)
                                                     .size(cell)
                                                     .clip(shape)
@@ -659,7 +667,7 @@ fun EthiopianYearHeatmap(
                     com.sinq.app.data.Language.ENGLISH -> "3+ prayers"
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(lessLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(lessLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     listOf(
                         0 to empty,
                         1 to (if (isDark) gold.copy(alpha = 0.28f) else gold.copy(alpha = 0.30f)),
@@ -674,7 +682,7 @@ fun EthiopianYearHeatmap(
                                 .semantics { contentDescription = "Level $lvl" }
                         )
                     }
-                    Text(moreLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(moreLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 // Fasting indicator
@@ -708,19 +716,19 @@ fun EthiopianYearHeatmap(
                             com.sinq.app.data.Language.AMHARIC -> "● ጾም"
                             com.sinq.app.data.Language.ENGLISH -> "● Fasting"
                         },
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
                 // Today indicator
-                val todayBorder = if (isDark) Color.White else Color(0xFF0D6B4F)
+                val todayBorder = todayBorderColor
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(
                         Modifier
                             .size(CELL)
                             .clip(RoundedCornerShape(2.5.dp))
-                            .background(if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFF0D6B4F).copy(alpha = 0.12f))
+                            .background(todayBorderColor.copy(alpha = 0.12f))
                             .border(1.6.dp, todayBorder, RoundedCornerShape(2.5.dp))
                     )
                     Text(
@@ -728,7 +736,7 @@ fun EthiopianYearHeatmap(
                             com.sinq.app.data.Language.AMHARIC -> "ዛሬ"
                             com.sinq.app.data.Language.ENGLISH -> "Today"
                         },
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -754,7 +762,7 @@ fun EthiopianYearHeatmap(
                             com.sinq.app.data.Language.AMHARIC -> "✦ ሙሉ"
                             com.sinq.app.data.Language.ENGLISH -> "✦ Full"
                         },
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

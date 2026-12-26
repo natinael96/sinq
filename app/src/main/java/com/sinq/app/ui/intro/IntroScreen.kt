@@ -1,5 +1,6 @@
 package com.sinq.app.ui.intro
 
+import com.sinq.app.ui.theme.sinqColors
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,7 +13,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +31,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -112,11 +111,12 @@ fun IntroScreen(onDone: () -> Unit) {
     val storedStep by SettingsRepository.onboardingStep(context).collectAsState(initial = 0)
     var currentStep by remember(storedStep) { mutableIntStateOf(storedStep) }
 
-    val isDark = isSystemInDarkTheme()
-    val manuscriptBg = if (isDark) Color(0xFF0B2822) else Color(0xFFFAF7EF)
-    val manuscriptBorder = if (isDark) Color(0xFF235448) else Color(0xFFD6C7A1)
-    val goldAccent = Color(0xFFE8C46B)
-    val rubricRed = Color(0xFF931A1D)
+    // The app's own theme, not the phone's: Sinq opens in Light whatever the
+    // system is set to, and the two mixed put dark ink on a dark card.
+    val manuscriptBg = sinqColors.manuscriptBg
+    val manuscriptBorder = sinqColors.manuscriptBorder
+    val goldAccent = sinqColors.goldFillet
+    val rubricRed = sinqColors.arke
 
     fun advanceTo(step: Int) {
         val next = step.coerceIn(0, 2)
@@ -257,7 +257,7 @@ private fun LanguageStep(
                 .clickable {
                     scope.launch { SettingsRepository.setLanguage(context, lang) }
                 },
-            shape = RoundedCornerShape(14.dp),
+            shape = MaterialTheme.shapes.medium,
             color = if (selected) manuscriptBg else MaterialTheme.colorScheme.surface,
             border = BorderStroke(
                 width = if (selected) 2.dp else 1.dp,
@@ -345,7 +345,7 @@ private fun TypographyStep(
     // Live Preview Manuscript Card
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = manuscriptBg,
         border = BorderStroke(1.5.dp, manuscriptBorder),
     ) {
@@ -353,7 +353,7 @@ private fun TypographyStep(
             Text(
                 text = "✦  መዝሙረ ዳዊት ፳፫  ✦",
                 style = MaterialTheme.typography.labelMedium,
-                color = Color(0xFF931A1D),
+                color = sinqColors.arke,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
@@ -364,7 +364,7 @@ private fun TypographyStep(
                 fontSize = currentFontSize,
                 lineHeight = (18f * (1f + fontStep * 0.12f) * 1.4f).sp,
                 fontFamily = readingFontFamily(currentFont),
-                color = if (isSystemInDarkTheme()) Color(0xFFEDE0C8) else Color(0xFF1C1B1F),
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }
@@ -503,7 +503,7 @@ private fun RemindersStep(
     // Main Toggle Card
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = manuscriptBg,
         border = BorderStroke(1.5.dp, manuscriptBorder),
     ) {
@@ -547,7 +547,7 @@ private fun RemindersStep(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -578,7 +578,7 @@ private fun RemindersStep(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(

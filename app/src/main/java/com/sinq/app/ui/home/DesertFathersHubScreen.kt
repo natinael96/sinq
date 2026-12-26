@@ -1,5 +1,6 @@
 package com.sinq.app.ui.home
 
+import com.sinq.app.search.AmharicSearch
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -29,7 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -72,7 +72,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -114,7 +113,7 @@ private val PROMINENT_FATHERS = listOf(
 
 /**
  * Builds rich annotated string where {word explanation} tags are formatted as
- * graceful italicized monastic glosses.
+ * quiet gold monastic glosses.
  */
 @Composable
 fun rememberAnnotatedQuote(
@@ -137,7 +136,6 @@ fun rememberAnnotatedQuote(
             withStyle(
                 SpanStyle(
                     color = glossColor,
-                    fontStyle = FontStyle.Italic,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                 )
@@ -186,15 +184,20 @@ fun DesertFathersHubScreen(
         allQuotes.mapNotNull { it.section }.distinct()
     }
 
+    // Folded once: ሰ/ሠ, ሀ/ሐ/ኀ and አ/ዐ are one letter to search, as they are in
+    // every other search in the app.
+    val haystacks = remember(allQuotes) {
+        allQuotes.associate {
+            it.quoteId to AmharicSearch.fold("${it.authorEn} ${it.authorAm} ${it.quote}".lowercase())
+        }
+    }
     val filteredQuotes = remember(allQuotes, searchQuery, selectedFather, selectedSection, onlyBookmarked, bookmarks) {
-        val query = searchQuery.trim().lowercase()
+        val query = AmharicSearch.fold(searchQuery.trim().lowercase())
         allQuotes.filter { quote ->
             val matchesQuery = if (query.isBlank()) {
                 true
             } else {
-                quote.authorEn.lowercase().contains(query) ||
-                    quote.authorAm.contains(query) ||
-                    quote.quote.lowercase().contains(query)
+                haystacks[quote.quoteId].orEmpty().contains(query)
             }
 
             val matchesFather = if (selectedFather == null) {
@@ -290,7 +293,7 @@ fun DesertFathersHubScreen(
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MaterialTheme.shapes.medium,
                         )
 
                         Spacer(Modifier.height(Spacing.sm))
@@ -308,7 +311,7 @@ fun DesertFathersHubScreen(
                                         selectedSection = null
                                         onlyBookmarked = false
                                     },
-                                    label = { Text(if (isAmharic) "ሁሉም" else "All") },
+                                    label = { Text(s.filterAll) },
                                 )
                             }
                             item {
@@ -321,7 +324,7 @@ fun DesertFathersHubScreen(
                                             selectedSection = null
                                         }
                                     },
-                                    label = { Text(if (isAmharic) "★ የተቀመጡ" else "★ Saved") },
+                                    label = { Text(s.filterSaved) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = gold.copy(alpha = 0.16f),
                                         selectedLabelColor = gold,
@@ -445,11 +448,11 @@ fun DesertFathersHubScreen(
                             ) {
                                 if (!quote.sayingNumberGeez.isNullOrBlank()) {
                                     Surface(
-                                        shape = RoundedCornerShape(6.dp),
+                                        shape = MaterialTheme.shapes.extraSmall,
                                         color = gold.copy(alpha = 0.12f),
                                     ) {
                                         Text(
-                                            text = if (isAmharic) "ምክር ${quote.sayingNumberGeez}" else "Saying #${quote.sayingNumber ?: quote.sayingNumberGeez}",
+                                            text = s.sayingNumber(quote.sayingNumberGeez, quote.sayingNumber),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = gold,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -460,7 +463,7 @@ fun DesertFathersHubScreen(
 
                                 if (quote.dayGeez.isNotBlank()) {
                                     Text(
-                                        text = if (isAmharic) "ቀን ${quote.dayGeez}" else "Day ${quote.day}",
+                                        text = s.sayingDay(quote.dayGeez, quote.day),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -489,7 +492,7 @@ fun DesertFathersHubScreen(
                             Text(
                                 text = "Apophthegmata Patrum · $subtitleText",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
@@ -659,7 +662,7 @@ private fun MonasticGlossarySheet(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                         ),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.medium,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Column(

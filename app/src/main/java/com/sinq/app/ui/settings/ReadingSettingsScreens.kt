@@ -236,7 +236,7 @@ fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCop
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("☩ ", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
                                     Text(
-                                        if (s.isAmharic) "የንባብ ቅድመ እይታ" else "Live Reading Preview",
+                                        s.readingPreview,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.secondary,
                                     )
@@ -249,10 +249,7 @@ fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCop
                             }
                             Spacer(Modifier.height(Spacing.sm))
                             Text(
-                                if (s.isAmharic)
-                                    "አቡነ ዘበሰማያት ይትቀደስ ስምከ፤ ትምጻእ መንግሥትከ፤ ይኩን ፈቃድከ በከመ በሰማይ ከማሁ በምድር። የዕለት እንጀራችንን ስጠን ዛሬ፤"
-                                else
-                                    "Our Father who art in heaven, hallowed be Thy name. Thy kingdom come, Thy will be done, on earth as it is in heaven. Give us this day our daily bread;",
+                                s.readingPreviewText,
                                 style = com.sinq.app.ui.theme.readingBodyStyle(size),
                                 color = MaterialTheme.colorScheme.onBackground,
                             )
@@ -263,7 +260,7 @@ fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCop
                 Spacer(Modifier.height(Spacing.lg))
 
                 // Group 1: Typography & Formatting
-                SectionHeader(if (s.isAmharic) "የፊደልና የቅርጸት ምርጫዎች" else "Typography & Formatting")
+                SectionHeader(s.typographyHeader)
                 SinqCard(
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
                 ) {
@@ -368,13 +365,13 @@ fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCop
                 Spacer(Modifier.height(Spacing.lg))
 
                 // Group 2: Reading Behavior & Display
-                SectionHeader(if (s.isAmharic) "የንባብ ባሕርይና ማሳያ" else "Reading Behavior & Display")
+                SectionHeader(s.readingBehaviourHeader)
                 SinqCard(
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
                         Text(
-                            if (s.isAmharic) "የገጽ አቀራረብ (ለሰዓታትና ለዳዊት)" else "Page style (Hours & Psalter)",
+                            s.pageStyleTitle,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
@@ -414,7 +411,7 @@ fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCop
 
                     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
                         Text(
-                            if (s.isAmharic) "የምስባክ ቋንቋ" else "Misbak Language",
+                            s.misbakLanguageTitle,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
@@ -439,7 +436,7 @@ fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCop
                 Spacer(Modifier.height(Spacing.lg))
 
                 // Group 3: Sharing
-                SectionHeader(if (s.isAmharic) "ማጋራት" else "Sharing")
+                SectionHeader(s.sharingHeader)
                 SinqCard(
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs),
                 ) {
@@ -470,7 +467,7 @@ fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCop
                         )
                         Spacer(Modifier.width(Spacing.xs))
                         Text(
-                            if (s.isAmharic) "የንባብ ቅንብሮችን ወደ መጀመሪያው መልስ" else "Reset reader appearance",
+                            s.resetReader,
                             color = MaterialTheme.colorScheme.secondary,
                         )
                     }
@@ -521,7 +518,7 @@ fun CopyFormatScreen(onBack: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(Spacing.lg))
-                SectionHeader(if (s.isAmharic) "የቅዳና አጋራ አማራጮች" else "Format Options")
+                SectionHeader(s.copyOptionsHeader)
                 SinqCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
                     ToggleRow(
                         s.copyVerseNumbers,
