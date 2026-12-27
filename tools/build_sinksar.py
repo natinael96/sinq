@@ -25,6 +25,7 @@ import json
 import re
 import sys
 from collections import Counter
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from ethiopic import GEEZ_VALUE, Mender, geez_int, tidy
@@ -80,6 +81,25 @@ def is_hymn(text: str, before: str) -> bool:
     if len(lines) < 3:
         return before == "hymn" and len(text) > 60 and language(text) == "ge"
     return before in ("hymn", "text") and language(text) != "am" and max(map(len, lines)) <= 110
+
+
+# Hymns the scan runs on from the paragraph before them, by their first words.
+TRAPPED = {
+    "ge:1-13": "በዛቲ ዕለት እግዚአብሔር ገብረ፤",
+    "ge:3-25": "በእንተ ዝንቱ ሥጋከ በመልዕልተ መስቀል",
+    "ge:4-23": "ሰላም ለአቦሊ እንተ ጸለየ",
+    "ge:7-30": "ዘአቅረብኩ ማኅሌተ አዘኪርየ",
+    "ge:11-25": "ሰላም ለዘኢየሱስ ተጋድሎ",
+    "ge:11-27": "ዘይሀውርዎ እንስሳ",
+    "ge:12-30": "ዘአቅረብኩ ማኅሌተ አዘኪርየ",
+}
+# And one paragraph it runs on from a hymn.
+NOT_SUNG = {"ge:6-29": "ወበዛቲ ዕለት ተዝካረ በዓለ ልደቱ"}
+
+
+def same_hymn(a: str, b: str) -> bool:
+    """One stanza printed twice, spelled or worded a little differently."""
+    return SequenceMatcher(None, key(a), key(b), autojunk=False).ratio() > 0.72
 
 
 def key(text: str) -> str:
@@ -211,6 +231,7 @@ class Edition:
                     last_n = n
                 paragraphs.append({"n": n, "text": text})
             before = "text"
+        self.part_hymns(f"{self.code}:{date}", entries)
         # A shipped id always wins over a fresh hash that happens to equal it.
         held = {e["id"] for e in entries if f"{self.code}:{date}:{e['raw']}" in self.ids}
         for e in entries:
@@ -227,6 +248,26 @@ class Edition:
                     p["text"] += "።"
                 p["text"] = spaced(p["text"])
         return entries
+
+    def part_hymns(self, day: str, entries: list[dict]) -> None:
+        """Set hymn and prose apart where the scan ran one into the other."""
+        if first := TRAPPED.get(day):
+            entry, p = next((e, p) for e in entries for p in e["paragraphs"] if first in p["text"])
+            prose, verse = p["text"].split(first, 1)
+            p["text"] = prose.strip()
+            stanza = self.hymn(first + verse)
+            entry["arke"] = entry["arke"] + "\n" + stanza if "arke" in entry else stanza
+            self.count["hymn parted from prose"] += 1
+        if first := NOT_SUNG.get(day):
+            entry = next(e for e in entries if spaced(first) in e.get("arke", ""))
+            stanzas = []
+            for stanza in entry["arke"].split("\n"):
+                verse, _, prose = stanza.partition(spaced(first))
+                stanzas.append(re.sub(r"[፤\s]+$", "።", verse) if prose else stanza)
+                if prose:
+                    entry["paragraphs"].append({"n": 0, "text": first + prose.replace("፤ ሣህሉ", "። ሣህሉ").replace("፤ ", "፡").replace("፡", " ")})
+            entry["arke"] = "\n".join(stanzas)
+            self.count["prose parted from hymn"] += 1
 
     @staticmethod
     def whole_stanzas(texts: list[str]) -> list[str]:
@@ -311,20 +352,24 @@ def share_hymns(am: list[dict], ge: list[dict]) -> int:
     """Give a commemoration that lost its አርኬ the one the other book prints.
 
     The hymns are Ge'ez in both books, so this mixes no language. It is done
-    only where the two books hold the day's commemorations one for one.
+    only where the two books hold the day's commemorations one for one, and
+    never with a hymn the day already prints in other spelling.
     """
     shared = 0
     for m_am, m_ge in zip(am, ge):
         for d_am, d_ge in zip(m_am["days"], m_ge["days"]):
             if len(d_am["entries"]) != len(d_ge["entries"]):
                 continue
-            printed = [{key(s)[:24] for e in d["entries"] for s in e.get("arke", "").split("\n")}
+            printed = [[s for e in d["entries"] for s in e.get("arke", "").split("\n") if s]
                        for d in (d_am, d_ge)]
             for a, g in zip(d_am["entries"], d_ge["entries"]):
                 for to, source, there in ((a, g, printed[0]), (g, a, printed[1])):
                     if "arke" not in to and "arke" in source:
-                        if key(source["arke"])[:24] not in there:
-                            to["arke"] = source["arke"]
+                        fresh = [s for s in source["arke"].split("\n")
+                                 if not any(same_hymn(s, x) for x in there)]
+                        if fresh:
+                            to["arke"] = "\n".join(fresh)
+                            there += fresh
                             shared += 1
     return shared
 

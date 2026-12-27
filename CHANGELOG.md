@@ -5,6 +5,15 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.10.1] — 2026-12-27
+
+_versionCode 136 · ስንክሳር and ቅዳሴ read line by line_
+
+### Fixed
+- **ስንክሳር:** all thirteen months were read line by line in Amharic and Ge'ez, and several thousand misprints corrected: wrong letters, split and run-together words, sentences the scan had shuffled, and numbers checked against the other language.
+- **ስንክሳር:** the last repeated አርኬ are gone, and hymns that had run into the text of a commemoration stand apart again.
+- **መጽሐፈ ቅዳሴ:** every line was read in both languages and about 290 corrections made, including a few places where the wrong speaker was marked and the list of patriarchs in the Amharic ቅዳሴ ባስልዮስ.
+
 ## [1.10.0] — 2026-12-27
 
 _versionCode 135 · ቅዳሴ, a corrected ስንክሳር, faster search_
