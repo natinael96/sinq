@@ -53,6 +53,21 @@ internal data class ReleaseNote(
 
 internal val releaseHistory = listOf(
     ReleaseNote(
+        version = "1.10.1",
+        title = "The Synaxarium and the Liturgy, read line by line",
+        titleAm = "በየመስመሩ ተነብበው የታረሙ ስንክሳርና ቅዳሴ",
+        changes = listOf(
+            "The Synaxarium: all thirteen months were read line by line in Amharic and Ge’ez, and several thousand misprints are corrected.",
+            "The last repeated hymns are gone, and hymns that had run into the text stand apart again.",
+            "The Liturgy: every line was read in both languages, and its misprints are corrected.",
+        ),
+        changesAm = listOf(
+            "ስንክሳር፦ ዐሥራ ሦስቱም ወራት በአማርኛና በግእዝ በየመስመሩ ተነብበው በሺህ የሚቈጠሩ የኅትመት ስሕተቶች ታርመዋል።",
+            "ተደግመው የነበሩ አርኬዎች ወጥተዋል፤ ከንባቡ ጋር ተቀላቅለው የነበሩ አርኬዎችም ተለይተዋል።",
+            "መጽሐፈ ቅዳሴ፦ እያንዳንዱ መስመር በሁለቱም ቋንቋ ተነብቦ የኅትመት ስሕተቶቹ ታርመዋል።",
+        ),
+    ),
+    ReleaseNote(
         version = "1.10.0",
         title = "The Liturgy, a corrected Synaxarium, faster search",
         titleAm = "መጽሐፈ ቅዳሴ፣ የታረመ ስንክሳርና ፈጣን ፍለጋ",
