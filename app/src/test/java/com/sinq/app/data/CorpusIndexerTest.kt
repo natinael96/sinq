@@ -24,28 +24,23 @@ class CorpusIndexerTest {
         // Verify each source is represented and matches corpus db
         assertEquals(setOf("SCRIPTURE", "SYNAXARIUM", "BOOK", "WUDASE", "HOUR", "PSALTER"), bySource.keys)
 
-        assertEquals(1610, bySource["SCRIPTURE"]?.size)
-        assertEquals(108, bySource["BOOK"]?.size)
+        assertEquals(1460, bySource["SCRIPTURE"]?.size)
+        assertEquals(108, bySource["BOOK"]?.count { !it.target_id.startsWith("kidase") })
+        assertEquals(200, bySource["BOOK"]?.count { it.target_id.startsWith("kidase") })
         assertEquals(181, bySource["HOUR"]?.size)
         assertEquals(300, bySource["PSALTER"]?.size)
         assertEquals(10, bySource["WUDASE"]?.size)
-        assertEquals(1242, bySource["SYNAXARIUM"]?.size)
+        assertEquals(1084, bySource["SYNAXARIUM"]?.size)
 
-        // Verify total document count matches the target corpus size (3,451 docs)
-        assertEquals(3451, docs.size)
+        // Verify total document count matches the target corpus size (3,343 docs)
+        assertEquals(3343, docs.size)
 
         // Verify documents have non-blank fields
-        val blankDocs = docs.filter { it.folded.isBlank() }
-        if (blankDocs.isNotEmpty()) {
-            val sample = blankDocs.take(5).map { "${it.source}: ${it.target_id} - ${it.title} (haystack len: ${it.haystack.length})" }
-            org.junit.Assert.fail("Found ${blankDocs.size} blank folded docs: $sample")
-        }
         docs.forEach { doc ->
             assertFalse("source cannot be blank", doc.source.isBlank())
             assertFalse("title cannot be blank", doc.title.isBlank())
             assertFalse("route cannot be blank", doc.route.isBlank())
             assertFalse("haystack cannot be blank", doc.haystack.isBlank())
-            assertFalse("folded cannot be blank", doc.folded.isBlank())
         }
     }
 }

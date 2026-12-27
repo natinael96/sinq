@@ -10,6 +10,8 @@ import com.sinq.app.ui.books.BookScreen
 import com.sinq.app.ui.books.BookShelfPageScreen
 import com.sinq.app.ui.books.BookShelfScreen
 import com.sinq.app.ui.catena.CatenaScreen
+import com.sinq.app.ui.kidase.KidaseReaderScreen
+import com.sinq.app.ui.kidase.KidaseScreen
 import com.sinq.app.ui.library.BahreHasabReferenceScreen
 import com.sinq.app.ui.library.ScriptureHubScreen
 import com.sinq.app.ui.library.ScriptureListScreen
@@ -165,10 +167,41 @@ fun NavGraphBuilder.libraryGraph(
             },
         )
     }
+    composable("kidase") {
+        KidaseScreen(
+            onBack = { navController.popBackStack() },
+            onOpen = { id -> navController.navigate("kidase/$id") { launchSingleTop = true } },
+        )
+    }
+    composable(
+        route = "kidase/{text}?section={section}&n={n}&edition={edition}",
+        arguments = listOf(
+            navArgument("text") { type = NavType.StringType },
+            navArgument("section") { type = NavType.StringType; defaultValue = "" },
+            navArgument("n") { type = NavType.IntType; defaultValue = 0 },
+            // Empty leaves the edition to the one last read in.
+            navArgument("edition") { type = NavType.StringType; defaultValue = "" },
+        ),
+    ) { backStackEntry ->
+        KidaseReaderScreen(
+            textId = backStackEntry.arguments?.getString("text").orEmpty(),
+            openAtSection = backStackEntry.arguments?.getString("section").orEmpty(),
+            openAtNumber = backStackEntry.arguments?.getInt("n") ?: 0,
+            openInEdition = backStackEntry.arguments?.getString("edition").orEmpty(),
+            onBack = { navController.popBackStack() },
+            onOpenRoute = { route -> navController.navigate(route) },
+            // Turning to the next part is not a page to come back through.
+            onTurnTo = { id ->
+                navController.navigate("kidase/$id") { popUpTo(backStackEntry.destination.id) { inclusive = true } }
+            },
+            onWriteNote = { route, label -> navController.navigate(writeNoteRoute(route, label)) { launchSingleTop = true } },
+        )
+    }
     composable("books") {
         BookShelfScreen(
             onBack = { navController.popBackStack() },
             onOpenShelf = { key -> navController.navigate("books/$key") { launchSingleTop = true } },
+            onOpenKidase = { navController.navigate("kidase") { launchSingleTop = true } },
             onOpenMahlets = { navController.navigate("mahlets") { launchSingleTop = true } },
         )
     }

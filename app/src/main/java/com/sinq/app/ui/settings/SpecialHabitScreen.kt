@@ -40,7 +40,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.sinq.app.ui.common.SinqDestructiveButton
-import com.sinq.app.ui.common.SinqOutlinedButton
+import com.sinq.app.ui.common.SinqSoftButton
 import com.sinq.app.ui.common.SinqPrimaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -243,7 +243,7 @@ fun SpecialHabitScreen(
                 Spacer(Modifier.height(Spacing.md))
             }
 
-            SinqOutlinedButton(enabled = !action.busy, onClick = { add() }, leadingIcon = Icons.Outlined.Add) {
+            SinqSoftButton(enabled = !action.busy, onClick = { add() }, leadingIcon = Icons.Outlined.Add) {
                 Text(s.addSpecialReminder)
             }
 

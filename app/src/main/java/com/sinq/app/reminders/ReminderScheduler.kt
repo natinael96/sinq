@@ -30,6 +30,9 @@ object ReminderScheduler {
     const val EXTRA_SNOOZE = "snooze"
     const val EXTRA_SNOOZE_COUNT = "snooze_count"
 
+    /** Stands where an hour id would in an alarm set only to be heard. */
+    const val TEST_ID = "test"
+
     /**
      * Schedule a one-shot alarm for the same hour, as far ahead as the reader
      * asked for in ማንቂያ. [count] is how many times this hour has been postponed
@@ -39,7 +42,6 @@ object ReminderScheduler {
     fun snooze(context: Context, hourId: String, hourName: String, count: Int = 1): LocalDateTime {
         val minutes = com.sinq.app.data.SettingsRepository.snoozeMinutesBlocking(context)
         val at = LocalDateTime.now().plusMinutes(minutes.toLong())
-        val triggerAt = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = "com.sinq.app.SNOOZE"
             data = "agpeya://snooze/$hourId".toUri()
@@ -53,20 +55,29 @@ object ReminderScheduler {
             context, "snooze_$hourId".hashCode(), intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val showPi = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val am = context.getSystemService(AlarmManager::class.java)
-        if (canScheduleExact(context)) {
-            try {
-                am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showPi), pi)
-            } catch (_: SecurityException) {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
-            }
-        } else {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+        arm(context, at, pi)
+        return at
+    }
+
+    /**
+     * Ring once in a minute, by the road every prayer alarm takes, so that what
+     * is proved is the thing itself. Returns when it will ring.
+     */
+    fun test(context: Context): LocalDateTime {
+        val at = LocalDateTime.now().plusMinutes(1)
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = "com.sinq.app.TEST"
+            data = "agpeya://test".toUri()
+            putExtra(EXTRA_ENTRY_ID, TEST_ID)
+            putExtra(EXTRA_HOUR_ID, TEST_ID)
         }
+        arm(
+            context, at,
+            PendingIntent.getBroadcast(
+                context, TEST_ID.hashCode(), intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ),
+        )
         return at
     }
 
@@ -123,7 +134,7 @@ object ReminderScheduler {
             // Hidden hours don't ring: hourNames is built from the visible hours.
             if (entry.hourId !in hourNames) continue
             val at = nextOccurrence(entry, now) ?: continue
-            scheduleAt(app, alarmManager, entry, hourNames[entry.hourId] ?: entry.hourId, at)
+            scheduleAt(app, entry, hourNames[entry.hourId] ?: entry.hourId, at)
             scheduled += entry.id
         }
         ModesRepository.setScheduledIds(app, scheduled)
@@ -164,20 +175,22 @@ object ReminderScheduler {
             .any { it.id == current.hourId }
         if (!visible) return@withLock false
         val at = nextOccurrence(current, LocalDateTime.now()) ?: return@withLock false
-        val alarmManager = context.getSystemService(AlarmManager::class.java)
-        scheduleAt(context, alarmManager, current, hourName, at)
+        scheduleAt(context, current, hourName, at)
         true
     }
 
     private fun scheduleAt(
         context: Context,
-        alarmManager: AlarmManager,
         entry: ReminderEntry,
         hourName: String,
         at: LocalDateTime,
     ) {
+        arm(context, at, pendingIntent(context, entry.id, entry.hourId, hourName, create = true)!!)
+    }
+
+    private fun arm(context: Context, at: LocalDateTime, pi: PendingIntent) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java)
         val triggerAt = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val pi = pendingIntent(context, entry.id, entry.hourId, hourName, create = true)!!
         val showPi = PendingIntent.getActivity(
             context,
             0,

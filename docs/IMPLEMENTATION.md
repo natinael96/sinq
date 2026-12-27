@@ -67,7 +67,8 @@ See [content structure](CONTENT_STRUCTURE.md) for the schemas and hour inventory
 | `extract_bible_editions.py` | Sibling `80-weahadu/data/am-1980` and `gez-1980`; full Amharic Bible and Ge'ez Psalms |
 | `split_gitsawe_months.py`, `split_gitsawe_parts.py` | Preserved Gitsawe master → auditable source splits |
 | `import_gitsawe_months.py`, `import_gitsawe_part2.py`, `import_gitsawe_part3.py`, `import_gitsawe_part5.py` | Fixed offices, movable weekdays, Sunday cycle and historical table |
-| `build_sinksar.py` | `sources/sinksar/{am,ge}` → both Synaxarium editions |
+| `build_sinksar.py` | `sources/sinksar/{am,ge}` and `sources/text-corrections.json` → both Synaxarium editions |
+| `build_kidase.py` | `sources/kidase/{am,ge}` and its `corrections.json` → the ቅዳሴ in both languages |
 | `build_wudase.py` | External Wudase source → devotional asset |
 | `merge_seatat.py`, `merge_tsige.py`, `merge_tselot_nebiyat.py`, `build_books.py` | Scanned books and generated intermediates → curated library |
 | `build_mahlet.py` | Merged Mahlet, Tsige and Gitsawe sources → orders and index |

@@ -36,7 +36,6 @@ class SynaxariumSearchTest {
     private fun search(query: String) = AmharicSearch.searchDocs(
         docs = docs,
         needle = AmharicSearch.fold(query.trim()),
-        matchLen = query.trim().length,
         labels = labels,
     )
 

@@ -17,6 +17,19 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val entryId = intent.getStringExtra(ReminderScheduler.EXTRA_ENTRY_ID) ?: return
         val hourId = intent.getStringExtra(ReminderScheduler.EXTRA_HOUR_ID) ?: return
+        if (hourId == ReminderScheduler.TEST_ID) {
+            // Asked for a minute ago with the phone in hand: nothing to check,
+            // nothing to chain, and quiet hours were not meant for it.
+            val pending = goAsync()
+            Thread {
+                try {
+                    AlarmRinger.ring(context, hourId, "")
+                } finally {
+                    pending.finish()
+                }
+            }.start()
+            return
+        }
         val hourName = intent.getStringExtra(ReminderScheduler.EXTRA_HOUR_NAME) ?: hourId
         val isSnooze = intent.getBooleanExtra(ReminderScheduler.EXTRA_SNOOZE, false)
         val snoozeCount = intent.getIntExtra(ReminderScheduler.EXTRA_SNOOZE_COUNT, 0)

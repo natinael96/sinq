@@ -142,8 +142,8 @@ fun ReadingMapScreen(onBack: () -> Unit, onOpenRoute: (String) -> Unit) {
             SinqTopBar(
                 title = s.readingMapTitle,
                 accentLine = if (total > 0) {
-                    "${s.readingChaptersOf(geezNumeral(read), geezNumeral(total))} · " +
-                        s.readingBooksDone(geezNumeral(done))
+                    "${s.readingChaptersOf(geezCount(read), geezNumeral(total))} · " +
+                        s.readingBooksDone(geezCount(done))
                 } else null,
                 onBack = onBack,
             )
@@ -173,10 +173,13 @@ fun ReadingMapScreen(onBack: () -> Unit, onOpenRoute: (String) -> Unit) {
                 item(key = "books_$key") {
                     FlowRow(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        maxItemsInEachRow = 2,
                     ) {
-                        group.forEach { book -> BookCell(book) { open = book } }
+                        group.forEach { book -> BookCell(book, Modifier.weight(1f)) { open = book } }
+                        // An odd book out keeps its half rather than stretching.
+                        if (group.size % 2 == 1) Spacer(Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(Spacing.sm))
                 }
@@ -216,7 +219,7 @@ private fun Milestone(
 ) {
     val (book, section) = milestone
     val text = when {
-        book != null -> s.readingInBook(book.name, geezNumeral(book.chapters - book.read))
+        book != null -> s.readingInBook(book.name, geezCount(book.chapters - book.read))
         section != null -> s.readingSectionLeft(s.canonSection(section.first), geezNumeral(section.second))
         else -> return
     }
@@ -254,7 +257,7 @@ private fun SectionRule(label: String, done: Int, total: Int) {
         )
         Spacer(Modifier.width(Spacing.sm))
         Text(
-            "${geezNumeral(done)}/${geezNumeral(total)}",
+            "${geezCount(done)}/${geezNumeral(total)}",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -263,15 +266,13 @@ private fun SectionRule(label: String, done: Int, total: Int) {
 
 /** One book: a bar that fills with its chapters, named across the fill. */
 @Composable
-private fun BookCell(book: ReadingMapBook, onClick: () -> Unit) {
+private fun BookCell(book: ReadingMapBook, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val gold = MaterialTheme.colorScheme.secondary
     val fraction = if (book.chapters > 0) book.read.toFloat() / book.chapters else 0f
     val whole = fraction >= 1f
     Box(
-        Modifier
-            .fillMaxWidth(0.5f)
-            .padding(end = Spacing.xxs)
-            .heightIn(min = 48.dp)
+        modifier
+            .height(56.dp)
             .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),
@@ -285,8 +286,8 @@ private fun BookCell(book: ReadingMapBook, onClick: () -> Unit) {
         Text(
             book.name,
             style = MaterialTheme.typography.labelMedium,
-            color = if (whole) sinqColors.hero else MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
+            color = if (whole) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onBackground,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = Spacing.sm),
         )
@@ -339,7 +340,7 @@ private fun BookSheet(book: ReadingMapBook, onOpen: (Int) -> Unit) {
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-            s.readingBookChapters(geezNumeral(book.read), geezNumeral(book.chapters)),
+            s.readingBookChapters(geezCount(book.read), geezNumeral(book.chapters)),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.secondary,
         )
@@ -436,9 +437,9 @@ fun ReadingHeroCard(onOpen: () -> Unit, modifier: Modifier = Modifier) {
         }
         val progressVal = if (total > 0) (read.toFloat() / total).coerceIn(0f, 1f) else 0f
         val chapterText = if (complete) {
-            s.readingChaptersOf(geezNumeral(read), geezNumeral(total))
+            s.readingChaptersOf(geezCount(read), geezNumeral(total))
         } else {
-            "${s.readingDayLabel(geezNumeral(day))} / ${geezNumeral(plan.days)} · ${s.readingChaptersOf(geezNumeral(read), geezNumeral(total))}"
+            "${s.readingDayLabel(geezNumeral(day))} / ${geezNumeral(plan.days)} · ${s.readingChaptersOf(geezCount(read), geezNumeral(total))}"
         }
         ReadingCardPlan(
             planLine = if (kept.size > 1) plan.title else "${s.readingTitle} · ${plan.title}",

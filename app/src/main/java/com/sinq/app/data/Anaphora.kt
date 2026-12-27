@@ -1,10 +1,12 @@
 package com.sinq.app.data
 
+import com.sinq.app.model.GitsaweServices
+
 /**
  * The ቅዳሴ named on a day, normalised.
  *
  * The lectionary writes the anaphora as free text, and across the bundled year
- * it does so 120 different ways for what are only thirteen anaphoras: with and
+ * it does so 120 different ways for what are only fourteen anaphoras: with and
  * without the ዘ- prefix, as the council's number or as its byname, with the
  * incipit in brackets, with ጐ or ጎ, and with a handful of plain typos. The
  * ግጻዌ header printed all of it verbatim, so the same liturgy appeared under
@@ -18,12 +20,15 @@ object Anaphora {
 
     /** A day's ቅዳሴ: which anaphora, and the incipit the book prints with it. */
     data class Named(val name: String, val incipit: String? = null) {
+        /** The text of መጽሐፈ ቅዳሴ this is; null when the name matched none. */
+        val textId: String? get() = TEXTS[name]
+
         /** "ዘሠለስቱ ምዕት · ግሩም" — what the header shows. */
         val label: String get() = listOfNotNull(name, incipit).joinToString("  ·  ")
     }
 
     /**
-     * The thirteen, each with the words that identify it. The council of ፫፻፲፰
+     * The anaphoras, each with the words that identify it. The council of ፫፻፲፰
      * and the council of ፫፻ are both written for ሠለስቱ ምዕት, whose byname is
      * ግሩም; ግሩም alone therefore names it too.
      */
@@ -33,14 +38,36 @@ object Anaphora {
         "ዘሐዋርያት" to listOf("ሐዋርያት"),
         "ዘዮሐንስ ወልደ ነጎድጓድ" to listOf("ወልደ ነጎድጓድ", "ወልደ ነጐድጓድ", "ነጉድንድ"),
         "ዘሠለስቱ ምዕት" to listOf("፫፻፲፰", "፫፻", "፻፶", "ሠለስቱ ምዕት", "ሠለስቱ ምእት", "ግሩም", "ጋሩም"),
-        "ዘባስልዮስ" to listOf("ባስልዮስ"),
+        // Ahead of ባስልዮስ, because the book tells this one apart as his brother:
+        // "ዘጎርጎርዮስ እኅወ ባስልዮስ" is Gregory's ቅዳሴ.
         "ዘጎርጎርዮስ" to listOf("ጎርጎርዮስ", "ጐርጐርዮስ"),
+        "ዘባስልዮስ" to listOf("ባስልዮስ"),
         "ዘኤጲፋንዮስ" to listOf("ኤጲፋንዮስ", "ኢዲፋንዮስ", "ኤጵፋንዮስ"),
         "ዘዮሐንስ አፈወርቅ" to listOf("አፈ ወርቅ", "አፈወርቅ"),
         "ዘቄርሎስ" to listOf("ቄርሎስ"),
         "ዘያዕቆብ ዘሥሩግ" to listOf("ያዕቆብ", "ተንሥኡ"),
         "ዘዲዮስቆሮስ" to listOf("ዲዮስቆሮስ"),
         "ዘአትናቴዎስ" to listOf("አትናቴዎስ"),
+    )
+
+    private const val SECOND_GREGORY = "ዘጎርጎርዮስ ካልዕ"
+
+    /** Each name's text in assets/content/kidase/. */
+    private val TEXTS = mapOf(
+        "ዘእግዝእትነ ማርያም" to "mary",
+        "ዘእግዚእነ" to "lord",
+        "ዘሐዋርያት" to "apostles",
+        "ዘዮሐንስ ወልደ ነጎድጓድ" to "john-son-of-thunder",
+        "ዘሠለስቱ ምዕት" to "three-hundred",
+        "ዘጎርጎርዮስ" to "gregory",
+        SECOND_GREGORY to "gregory-second",
+        "ዘባስልዮስ" to "basil",
+        "ዘኤጲፋንዮስ" to "epiphanius",
+        "ዘዮሐንስ አፈወርቅ" to "john-chrysostom",
+        "ዘቄርሎስ" to "cyril",
+        "ዘያዕቆብ ዘሥሩግ" to "jacob-of-serugh",
+        "ዘዲዮስቆሮስ" to "dioscorus",
+        "ዘአትናቴዎስ" to "athanasius",
     )
 
     /** Which anaphora [raw] names, with its incipit; null when nothing matches. */
@@ -53,6 +80,7 @@ object Anaphora {
         // incipit as the whole entry and the anaphora inside the brackets —
         // "ተንሥኡ (ያዕቆብ ዘሥሩግ)" is the same liturgy the other way round. An
         // incipit that belongs to exactly one anaphora names it either way.
+        if (match(body) == "ዘጎርጎርዮስ" && SECOND.any { it in text }) return Named(SECOND_GREGORY)
         val name = match(body) ?: incipit?.let { match(it) }
         // What matches nothing is passed through rather than guessed at.
             ?: return Named(name = tidy(text))
@@ -71,6 +99,15 @@ object Anaphora {
 
     private fun match(text: String): String? =
         CANON.firstOrNull { (_, keys) -> keys.any { text.contains(it) } }?.first
+
+    /** Every ቅዳሴ the three services of a day name, once each. */
+    fun ofDay(services: GitsaweServices): List<Named> =
+        allOf(
+            listOfNotNull(services.negh, services.kidassie, services.serk)
+                .flatMap { it.kidassie }.map { it.trim() }.filter { it.isNotEmpty() },
+        )
+
+    private val SECOND = listOf("ካልዕ", "ካልእ")
 
     private val INCIPIT = Regex("""\(([^)]*)\)""")
 

@@ -23,7 +23,6 @@ class AmharicSearchRankingTest {
             title = "ስለ ጸሎት",
             route = "book/1",
             haystack = "ይህ ስለ ጸሎት የተጻፈ ትምህርት ነው።",
-            folded = AmharicSearch.fold("ይህ ስለ ጸሎት የተጻፈ ትምህርት ነው።"),
         )
         val docFolded = AmharicSearch.Doc(
             source = AmharicSearch.Source.BOOK,
@@ -32,7 +31,6 @@ class AmharicSearchRankingTest {
             title = "ስለ ፀሎት",
             route = "book/2",
             haystack = "ይህ ስለ ፀሎት የተጻፈ ትምህርት ነው።",
-            folded = AmharicSearch.fold("ይህ ስለ ፀሎት የተጻፈ ትምህርት ነው።"),
         )
 
         // Querying with exact "ጸሎት"
@@ -40,7 +38,6 @@ class AmharicSearchRankingTest {
         val resultsExact = AmharicSearch.searchDocs(
             docs = listOf(docFolded, docExact),
             needle = AmharicSearch.fold(queryExact),
-            matchLen = queryExact.length,
             labels = labels,
             rawQuery = queryExact,
         )
@@ -58,7 +55,6 @@ class AmharicSearchRankingTest {
         val resultsVariant = AmharicSearch.searchDocs(
             docs = listOf(docExact, docFolded),
             needle = AmharicSearch.fold(queryVariant),
-            matchLen = queryVariant.length,
             labels = labels,
             rawQuery = queryVariant,
         )
@@ -81,7 +77,6 @@ class AmharicSearchRankingTest {
             title = "ሀይማኖት",
             route = "book/ha1",
             haystack = "ኦርቶዶክሳዊት ሀይማኖት",
-            folded = AmharicSearch.fold("ኦርቶዶክሳዊት ሀይማኖት"),
         )
         val doc2 = AmharicSearch.Doc(
             source = AmharicSearch.Source.BOOK,
@@ -90,7 +85,6 @@ class AmharicSearchRankingTest {
             title = "ሐይማኖት",
             route = "book/ha2",
             haystack = "ኦርቶዶክሳዊት ሐይማኖት",
-            folded = AmharicSearch.fold("ኦርቶዶክሳዊት ሐይማኖት"),
         )
         val doc3 = AmharicSearch.Doc(
             source = AmharicSearch.Source.BOOK,
@@ -99,13 +93,11 @@ class AmharicSearchRankingTest {
             title = "ኀይማኖት",
             route = "book/ha3",
             haystack = "ኦርቶዶክሳዊት ኀይማኖት",
-            folded = AmharicSearch.fold("ኦርቶዶክሳዊት ኀይማኖት"),
         )
 
         val results = AmharicSearch.searchDocs(
             docs = listOf(doc1, doc2, doc3),
             needle = AmharicSearch.fold("ሐይማኖት"),
-            matchLen = 7,
             labels = labels,
             rawQuery = "ሐይማኖት",
         )
@@ -126,7 +118,6 @@ class AmharicSearchRankingTest {
             title = "ዓለም",
             route = "book/alem1",
             haystack = "ፍቅረ ዓለም",
-            folded = AmharicSearch.fold("ፍቅረ ዓለም"),
         )
         val docAlemVariant = AmharicSearch.Doc(
             source = AmharicSearch.Source.BOOK,
@@ -135,13 +126,11 @@ class AmharicSearchRankingTest {
             title = "አለም",
             route = "book/alem2",
             haystack = "ፍቅረ አለም",
-            folded = AmharicSearch.fold("ፍቅረ አለም"),
         )
 
         val results = AmharicSearch.searchDocs(
             docs = listOf(docAlemVariant, docAlem),
             needle = AmharicSearch.fold("ዓለም"),
-            matchLen = 3,
             labels = labels,
             rawQuery = "ዓለም",
         )

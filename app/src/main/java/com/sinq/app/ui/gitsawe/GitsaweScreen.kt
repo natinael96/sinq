@@ -1,6 +1,5 @@
 package com.sinq.app.ui.gitsawe
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.EditCalendar
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,7 +79,6 @@ import com.sinq.app.ui.common.formatEthiopianShort
 import com.sinq.app.ui.common.formatEthiopianWithGregorian
 import com.sinq.app.ui.common.liturgicalSeasonLabel
 import com.sinq.app.ui.reading.geezNumeral
-import com.sinq.app.ui.common.LoadingPanel
 import com.sinq.app.ui.common.SelectPill
 import com.sinq.app.ui.common.SinqCard
 import com.sinq.app.ui.common.SinqTopBar
@@ -94,6 +93,7 @@ import com.sinq.app.ui.theme.inReadingFont
 import com.sinq.app.ui.strings.Strings
 import java.time.LocalDate
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.outlined.Church
 import androidx.compose.material.icons.outlined.Image
 
 /** One reading office the user can switch to on a given day. */
@@ -121,13 +121,11 @@ fun GitsaweScreen(
     onOpenSynaxarium: (Long) -> Unit,
     onOpenSundayCycle: (Long) -> Unit,
     onOpenMahlet: (subFeastKey: String) -> Unit,
+    onOpenKidase: (textId: String) -> Unit = {},
     initialEpochDay: Long? = null,
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val misbakLanguage by SettingsRepository.misbakLanguage(context)
-        .collectAsState(initial = MisbakLanguage.GEEZ)
     // The day being viewed, as an epoch-day so it survives rotation.
     var epochDay by rememberSaveable(initialEpochDay) { mutableLongStateOf(initialEpochDay ?: LocalDate.now().toEpochDay()) }
     androidx.compose.runtime.LaunchedEffect(initialEpochDay) {
@@ -136,6 +134,8 @@ fun GitsaweScreen(
         }
     }
     var showPicker by rememberSaveable { mutableStateOf(false) }
+    // The service being read, kept from one day to the next.
+    var office by rememberSaveable { mutableStateOf("ቅዳሴ") }
     val currentDay by rememberCurrentDate()
     val readingsLoad = com.sinq.app.ui.common.rememberContentLoad(epochDay) {
         val wanted = epochDay
@@ -163,7 +163,7 @@ fun GitsaweScreen(
 
     // Keyed on the strings too, so the source labels re-localize on a language switch.
     val sources = remember(data, s) {
-        if (data == null) emptyList() else buildList {
+        buildList {
             data.daily?.let { add(Source(s.srcDaily, it.title, it.sourcePages, it)) }
             data.seasonal.forEach { add(Source(s.srcSeasonal, it.title, it.sourcePages, it)) }
             data.monthly.forEach { add(Source(s.srcMonthly, it.title ?: it.raw, emptyList(), it)) }
@@ -190,83 +190,95 @@ fun GitsaweScreen(
                             )
                         }
                     })
-                    IconButton(onClick = { showPicker = true }) {
-                        Icon(
-                            Icons.Outlined.EditCalendar,
-                            contentDescription = s.gitsaweChangeDay,
-                            modifier = Modifier.size(IconSize.medium),
-                        )
-                    }
                 },
             )
         },
     ) { innerPadding ->
-        if (data == null) {
-            LoadingPanel(Modifier.padding(innerPadding))
-        } else {
-            Box(
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+        ) {
+            LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+                    .widthIn(max = 840.dp)
+                    // Sliding the page horizontally turns to the neighbouring
+                    // day, mirroring the arrows in the day navigator.
+                    .pointerInput(Unit) {
+                        var drag = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { drag = 0f },
+                            onDragEnd = {
+                                val threshold = 48.dp.toPx()
+                                if (drag <= -threshold) epochDay++
+                                else if (drag >= threshold) epochDay--
+                            },
+                        ) { _, amount -> drag += amount }
+                    },
+                contentPadding = PaddingValues(horizontal = Spacing.screen),
             ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 840.dp)
-                        // Sliding the page horizontally turns to the neighbouring
-                        // day, mirroring the arrows in the day navigator.
-                        .pointerInput(Unit) {
-                            var drag = 0f
-                            detectHorizontalDragGestures(
-                                onDragStart = { drag = 0f },
-                                onDragEnd = {
-                                    val threshold = 48.dp.toPx()
-                                    if (drag <= -threshold) epochDay++
-                                    else if (drag >= threshold) epochDay--
-                                },
-                            ) { _, amount -> drag += amount }
-                        },
-                    contentPadding = PaddingValues(horizontal = Spacing.screen),
-                ) {
-                item(key = "day") {
-                    DayNavigator(
-                        date = date,
-                        today = currentDay,
-                        onPrevious = { epochDay-- },
-                        onNext = { epochDay++ },
-                        onToday = { epochDay = currentDay.toEpochDay() },
+            item(key = "day") {
+                DayNavigator(
+                    date = date,
+                    today = currentDay,
+                    onPrevious = { epochDay-- },
+                    onNext = { epochDay++ },
+                    onToday = { epochDay = currentDay.toEpochDay() },
+                    onPick = { showPicker = true },
+                )
+            }
+            item(key = "sinksar") {
+                SynaxariumCard(
+                    date = date,
+                    today = currentDay,
+                    // The day's own name, which the page used to print
+                    // again in full a few dp below the hero.
+                    dayTitle = active?.subtitle,
+                    onClick = { onOpenSynaxarium(shownDay) },
+                )
+            }
+            if (active == null) {
+                // A load failure can still leave the day without content.
+                item(key = "empty") {
+                    StatePanel(
+                        icon = Icons.Outlined.EditCalendar,
+                        title = s.noGitsaweToday,
+                        actionLabel = s.gitsaweChangeDay,
+                        onAction = { showPicker = true },
                     )
                 }
-                item(key = "sinksar") {
-                    SynaxariumCard(
-                        date = date,
-                        today = currentDay,
-                        // The day's own name, which the page used to print
-                        // again in full a few dp below the hero.
-                        dayTitle = active?.subtitle,
-                        onClick = { onOpenSynaxarium(shownDay) },
-                    )
-                }
-                if (active == null) {
-                    // A load failure can still leave the day without content.
-                    item(key = "empty") {
-                        StatePanel(
-                            icon = Icons.Outlined.EditCalendar,
-                            title = s.noGitsaweToday,
-                            actionLabel = s.gitsaweChangeDay,
-                            onAction = { showPicker = true },
+            } else {
+                val offices = listOfNotNull(
+                    active.services.negh?.let { "ነግህ" to it },
+                    active.services.kidassie?.let { "ቅዳሴ" to it },
+                    active.services.serk?.let { "ሠርክ" to it },
+                ).filter { (_, service) -> ROLE_LABELS.any { (_, pick) -> pick(service).isNotEmpty() } }
+                // The ቅዳሴ is what the day is read for; a day without one
+                // opens on whichever service it does have.
+                val shown = offices.firstOrNull { it.first == office }
+                    ?: offices.firstOrNull { it.first == "ቅዳሴ" }
+                    ?: offices.firstOrNull()
+                if (offices.size > 1) {
+                    item(key = "offices") {
+                        com.sinq.app.ui.common.SwitchBar(
+                            options = offices.map { it.first to it.first },
+                            selected = shown?.first,
+                            onSelect = { choice -> choice?.let { office = it } },
+                            modifier = Modifier.padding(top = Spacing.md),
                         )
                     }
-                } else {
-                    if (sources.size > 1) {
-                        item(key = "switcher") { SourceSwitcher(sources, selected) { selected = it } }
-                    }
-                    // Where the day comes from, in one quiet line: which of the
-                    // book's cycles it was taken from, and the page it is
-                    // printed on. The day's own title is in the hero above.
-                    item(key = "sub") {
+                }
+                if (sources.size > 1) {
+                    item(key = "switcher") { SourceSwitcher(sources, selected) { selected = it } }
+                }
+                // Where the day comes from, in one quiet line: which of the
+                // book's cycles it was taken from, and the page it is
+                // printed on. The day's own title is in the hero above.
+                item(key = "sub") {
+                    Column(Modifier.padding(top = Spacing.md, bottom = Spacing.sm)) {
                         Text(
                             listOfNotNull(
                                 active.label,
@@ -274,77 +286,62 @@ fun GitsaweScreen(
                             ).joinToString("  ·  "),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = Spacing.xxs, bottom = Spacing.xxs),
                         )
                     }
-                    val setMisbakLanguage: (MisbakLanguage) -> Unit = { language ->
-                        scope.launch { SettingsRepository.setMisbakLanguage(context, language) }
-                    }
-                    // The anaphora names the ቅዳሴ, so it sits on the ቅዳሴ
-                    // header. It used to be a section of its own at the foot
-                    // of the page, four readings away from what it names.
-                    val chants = dayChants(active.services).joinToString("  ·  ")
-                    active.services.negh?.let { svc -> serviceSection("ነግህ", null, svc, s, misbakLanguage, setMisbakLanguage, onOpenReading) }
-                    active.services.kidassie?.let { svc ->
-                        serviceSection("ቅዳሴ", chants.takeIf { it.isNotEmpty() }, svc, s, misbakLanguage, setMisbakLanguage, onOpenReading)
-                    }
-                    active.services.serk?.let { svc -> serviceSection("ሠርክ", null, svc, s, misbakLanguage, setMisbakLanguage, onOpenReading) }
                 }
-                // The night's ዋዜማ and the morning's ነግሥ, on the days the book
-                // appoints one. Beside the Sunday መዝሙር card, in its shape.
-                if (data?.mahlets?.isNotEmpty() == true) {
-                    items(data.mahlets.size, key = { "mahlet_${data.mahlets[it].id}" }) { i ->
-                        val order = data.mahlets[i]
-                        com.sinq.app.ui.common.SinqCard(
-                            onClick = { onOpenMahlet(order.id) },
-                            accented = true,
-                            modifier = Modifier.padding(top = Spacing.md),
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        s.mahletKindLabel(order.kind),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                    )
-                                    Text(
-                                        order.feast,
-                                        style = MaterialTheme.typography.titleMedium.inReadingFont(),
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        modifier = Modifier.padding(top = Spacing.xxs),
-                                    )
-                                    Text(
-                                        s.mahletParts(order.parts.size),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (shown?.first == "ቅዳሴ") {
+                    // Which ቅዳሴ is said comes before what is read in it.
+                    item(key = "kidase") {
+                        KidaseDoors(
+                            com.sinq.app.data.Anaphora.ofDay(active.services),
+                            onOpenKidase,
+                            Modifier.padding(bottom = Spacing.md),
+                        )
+                    }
+                }
+                if (shown != null) {
+                    item(key = "readings_${shown.first}") {
+                        ServiceReadings(shown.second, onOpenReading)
+                    }
+                }
+            }
+            // What is sung that day: the Sunday መዝሙር, the night's ዋዜማ and
+            // the morning's ነግሥ, on the days the book appoints them.
+            val mahlets = data.mahlets
+            val sunday = data.sundayCycle
+            if (mahlets.isNotEmpty() || sunday.isNotEmpty()) {
+                item(key = "sung") {
+                    com.sinq.app.ui.common.SectionHeader(
+                        if (sunday.isNotEmpty()) s.sundayMezmurTitle else s.mahletKindLabel(mahlets.first().kind),
+                        Modifier.padding(top = Spacing.xl, bottom = Spacing.sm),
+                    )
+                    com.sinq.app.ui.common.RowGroup(
+                        buildList {
+                            sunday.firstOrNull()?.let { entry ->
+                                add {
+                                    com.sinq.app.ui.common.NavRow(
+                                        title = entry.mezmur ?: entry.title,
+                                        subtitle = entry.title.takeIf { entry.mezmur != null && it != entry.mezmur },
+                                        leadingIcon = Icons.Outlined.MusicNote,
+                                        onClick = { onOpenSundayCycle(epochDay) },
                                     )
                                 }
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
                             }
-                        }
-                    }
+                            mahlets.forEach { order ->
+                                add {
+                                    com.sinq.app.ui.common.NavRow(
+                                        title = order.feast,
+                                        subtitle = "${s.mahletKindLabel(order.kind)}  ·  ${s.mahletParts(order.parts.size)}",
+                                        leadingIcon = Icons.Outlined.MusicNote,
+                                        onClick = { onOpenMahlet(order.id) },
+                                    )
+                                }
+                            }
+                        },
+                    )
                 }
-
-                if (data?.sundayCycle?.isNotEmpty() == true) {
-                    item(key = "sunday_cycle") {
-                        SundayMezmurCard(
-                            entries = data.sundayCycle,
-                            onClick = { onOpenSundayCycle(epochDay) },
-                            modifier = Modifier.padding(top = Spacing.lg),
-                        )
-                    }
-                }
-                item { Spacer(Modifier.height(Spacing.xl)) }
             }
+            item { Spacer(Modifier.height(Spacing.xl)) }
         }
     }
     }
@@ -384,89 +381,48 @@ private val ROLE_LABELS = listOf(
     "ወንጌል" to { s: GitsaweService -> s.wengel },
 )
 
-private fun androidx.compose.foundation.lazy.LazyListScope.serviceSection(
-    label: String,
-    /** The anaphora sung at this service, when it names one. */
-    note: String?,
-    service: GitsaweService,
-    s: Strings,
-    misbakLanguage: MisbakLanguage,
-    onMisbakLanguage: (MisbakLanguage) -> Unit,
-    onOpenReading: (ReadingTarget, String, GitsaweReading) -> Unit,
-) {
-    item(key = "svc_$label") {
-        ServiceHeader(label, note)
-    }
-    for ((role, pick) in ROLE_LABELS) {
-        pick(service).forEachIndexed { i, reading ->
-            item(key = "${label}_${role}_$i") {
-                ReadingRow(role, reading, s, misbakLanguage, onMisbakLanguage, onOpenReading)
-            }
-        }
-    }
-    // The service's chant names are gathered into the Kidase section at the
-    // foot of the page, where they read as the day's ቅዳሴ rather than a
-    // stray line of labels under the readings.
-}
-
 /**
- * Names one movement of the day — ነግህ, ቅዳሴ, ሠርክ — at the same rank as every
- * other section header in the app: gold, bold, with the rule carrying the line
- * to the margin. [note] rides the far end of the rule, which is where the
- * day's anaphora belongs: it names the ቅዳሴ it sits on.
+ * One service's readings as one card, each named, cited, and with its opening
+ * lines — enough to know the reading without leaving the day.
  */
 @Composable
-private fun ServiceHeader(label: String, note: String? = null) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = Spacing.lg, bottom = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            ),
-            color = MaterialTheme.colorScheme.secondary,
-        )
-        Spacer(Modifier.width(Spacing.md))
-        androidx.compose.material3.HorizontalDivider(
-            Modifier.weight(1f),
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
-    }
-    // The day's anaphora, on its own line under the rule.
-    //
-    // It used to ride the end of the rule, clipped to one line — which on ቅዳሴ
-    // is where the day names several ቅዳሴዎች and the list ran off the edge with
-    // no way to read it. A name of a ቅዳሴ is not a hint; it has to be readable
-    // whole, so it wraps here instead of competing with the rule for width.
-    if (!note.isNullOrBlank()) {
-        Text(
-            note,
-            style = MaterialTheme.typography.labelMedium.inReadingFont(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = Spacing.xs),
-        )
-    }
+internal fun ServiceReadings(
+    service: GitsaweService,
+    onOpenReading: (ReadingTarget, String, GitsaweReading) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val language by SettingsRepository.misbakLanguage(context).collectAsState(initial = MisbakLanguage.GEEZ)
+    com.sinq.app.ui.common.RowGroup(
+        ROLE_LABELS.flatMap { (role, pick) ->
+            pick(service).map { reading ->
+                {
+                    ReadingRow(
+                        role = role,
+                        reading = reading,
+                        misbakLanguage = language,
+                        onMisbakLanguage = { scope.launch { SettingsRepository.setMisbakLanguage(context, it) } },
+                        onOpenReading = onOpenReading,
+                    )
+                }
+            }
+        },
+    )
 }
 
 @Composable
 private fun ReadingRow(
     role: String,
     reading: GitsaweReading,
-    s: Strings,
     misbakLanguage: MisbakLanguage,
     onMisbakLanguage: (MisbakLanguage) -> Unit,
     onOpenReading: (ReadingTarget, String, GitsaweReading) -> Unit,
 ) {
     val context = LocalContext.current
+    val s = LocalStrings.current
     val verse = reading.verse
     val target = verse?.let { GitsaweLinks.target(it) }
-    val clickable = target != null
-    val isMisbak = role == "ምስባክ" && target is ReadingTarget.Psalm
+    val isMisbak = role == "ምስባክ"
     val preview by produceState<String?>(null, target, misbakLanguage, reading) {
         val printed = reading.text
         value = when {
@@ -476,98 +432,86 @@ private fun ReadingRow(
             // verse: the Gloria on 147 of the 150, and at the six section ends
             // the prayers for the departed. 99 of the year's 1,123 daily ምስባክ
             // citations reach such a verse.
-            isMisbak && misbakLanguage == MisbakLanguage.GEEZ -> printed?.geez
-            isMisbak -> printed?.amharic
-                ?: psalmPreview(context, target as ReadingTarget.Psalm, geez = false)
-            else -> when (val t = target) {
-                is ReadingTarget.Psalm -> psalmPreview(context, t, geez = false)
+            isMisbak && misbakLanguage == MisbakLanguage.GEEZ && printed?.geez != null -> printed.geez
+            isMisbak && printed?.amharic != null -> printed.amharic
+            else -> when (target) {
+                is ReadingTarget.Psalm -> psalmPreview(context, target, geez = false)
                 is ReadingTarget.NtPassage -> ScriptureRepository.passage(
-                    context, t.bookKey, t.chapter, t.start, t.end,
-                )?.take(2)?.joinToString(" ") { it.text }
+                    context, target.bookKey, target.chapter, target.start, target.end,
+                )?.take(3)?.joinToString(" ") { it.text }
                 null -> printed?.geez ?: printed?.amharic
             }
         }
     }
-    Surface(
-        modifier = Modifier
+    Column(
+        Modifier
             .fillMaxWidth()
-            .then(if (clickable) Modifier.clickable { onOpenReading(target!!, role, reading) } else Modifier),
-        shape = MaterialTheme.shapes.small,
-        color = if (isMisbak) MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f)
-        else Color.Transparent,
-        border = if (isMisbak) BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.32f)) else null,
+            .then(if (target != null) Modifier.clickable { onOpenReading(target, role, reading) } else Modifier)
+            .padding(vertical = Spacing.md),
     ) {
-        // Reference and incipit, and nothing else: 60 dp a row rather than
-        // 92. Nine readings is a long page already — the reader came for the
-        // passage, and the row's work is to say which one and open it.
-        Column(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text(role, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                Spacer(Modifier.width(Spacing.sm))
                 Text(
                     if (verse != null) verseRef(verse) else reading.citation ?: "—",
                     style = MaterialTheme.typography.titleSmall.inReadingFont(),
-                    color = if (clickable) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                if (isMisbak) {
-                    IconButton(
-                        onClick = {
-                            val text = preview?.takeIf { it.isNotBlank() } ?: return@IconButton
-                            val shareText = buildString {
-                                role?.takeIf { it.isNotBlank() }?.let { append(it).append("\n") }
-                                verse?.let { append(verseRef(it)).append("\n\n") }
-                                append(text)
-                            }
-                            com.sinq.app.ui.common.Sharing.share(context, shareText, role, s)
-                        },
-                        enabled = !preview.isNullOrBlank(),
-                    ) {
-                        Icon(
-                            Icons.Outlined.Share,
-                            contentDescription = s.shareAction,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(IconSize.small),
-                        )
-                    }
-                    SelectPill(
-                        label = if (misbakLanguage == MisbakLanguage.GEEZ) s.wudaseLangGeez else s.wudaseLangAmharic,
-                        selected = true,
-                        onClick = {
-                            onMisbakLanguage(
-                                if (misbakLanguage == MisbakLanguage.GEEZ) MisbakLanguage.AMHARIC else MisbakLanguage.GEEZ,
-                            )
-                        },
+            }
+            if (target != null) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(IconSize.medium),
+                )
+            }
+        }
+        preview?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                // GENERAL: the ምስባክ is psalmody and the incipits are the
+                // opening words of scripture, so the Name reddens and the
+                // people they name do not. The day's readings themselves
+                // open in the reader, which sets them by the same rule.
+                com.sinq.app.ui.common.rubricated(it, com.sinq.app.ui.books.Rubrication.Scope.GENERAL),
+                style = MaterialTheme.typography.bodyMedium.inReadingFont(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                // The ምስባክ is the chant itself, three lines as the book prints
+                // them; of the others, a couple of lines.
+                maxLines = if (isMisbak) 6 else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        // The book prints some ምስባክ in ግእዝ alone; the Amharic then comes from
+        // the psalm itself.
+        val bothLanguages = reading.text?.geez != null &&
+            (reading.text?.amharic != null || target is ReadingTarget.Psalm)
+        if (isMisbak && bothLanguages) {
+            Spacer(Modifier.height(Spacing.sm))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                SelectPill(s.wudaseLangGeez, misbakLanguage == MisbakLanguage.GEEZ, { onMisbakLanguage(MisbakLanguage.GEEZ) })
+                SelectPill(s.wudaseLangAmharic, misbakLanguage == MisbakLanguage.AMHARIC, { onMisbakLanguage(MisbakLanguage.AMHARIC) })
+                Spacer(Modifier.weight(1f))
+                IconButton(
+                    onClick = {
+                        val text = preview?.takeIf { it.isNotBlank() } ?: return@IconButton
+                        val body = listOfNotNull(role, verse?.let(::verseRef), "", text).joinToString("\n")
+                        com.sinq.app.ui.common.Sharing.share(context, body, role, s)
+                    },
+                ) {
+                    Icon(
+                        Icons.Outlined.Share,
+                        contentDescription = s.shareAction,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(IconSize.small),
                     )
-                } else if (clickable) {
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            preview?.takeIf { it.isNotBlank() }?.let {
-                Spacer(Modifier.height(Spacing.xxs))
-                Text(
-                    // GENERAL: the ምስባክ is psalmody and the incipits are the
-                    // opening words of scripture, so the Name reddens and the
-                    // people they name do not. The day's readings themselves
-                    // open in the reader, which sets them by the same rule.
-                    com.sinq.app.ui.common.rubricated(
-                        it,
-                        com.sinq.app.ui.books.Rubrication.Scope.GENERAL,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium.inReadingFont(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    // The ምስባክ is the exception: it is the chant itself, three
-                    // lines as the book prints them, not an incipit.
-                    maxLines = if (isMisbak) 4 else 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (!clickable) {
-                Spacer(Modifier.height(Spacing.xs))
-                Text(s.gitsaweOpenNotAvailable, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        }
+        if (target == null) {
+            Spacer(Modifier.height(Spacing.xs))
+            Text(s.gitsaweOpenNotAvailable, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -591,25 +535,37 @@ private suspend fun psalmPreview(
     return verses.subList(lo - 1, hi).joinToString(" ")
 }
 
+/** ‹ the day › — the arrows turn it, the name opens the calendar. */
 @Composable
-private fun DayNavigator(date: LocalDate, today: LocalDate, onPrevious: () -> Unit, onNext: () -> Unit, onToday: () -> Unit) {
+private fun DayNavigator(
+    date: LocalDate,
+    today: LocalDate,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onToday: () -> Unit,
+    onPick: () -> Unit,
+) {
     val s = LocalStrings.current
-    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xxs), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onPrevious) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, s.previousDay) }
-            Text(
-                text = formatEthiopianWithGregorian(date, s),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // Always present: lit when the page is on today's ግጻዌ, and a
-            // one-tap way home from any other day.
-            SelectPill(label = s.todayLabel, selected = date == today, onClick = onToday)
-            IconButton(onClick = onNext) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, s.nextDay) }
+    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), horizontalAlignment = Alignment.CenterHorizontally) {
+        SinqCard(contentPadding = PaddingValues(horizontal = Spacing.xs)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onPrevious) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, s.previousDay) }
+                Text(
+                    text = formatEthiopianWithGregorian(date, s),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClickLabel = s.gitsaweChangeDay, onClick = onPick)
+                        .padding(vertical = Spacing.md),
+                    textAlign = TextAlign.Center,
+                )
+                IconButton(onClick = onNext) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, s.nextDay) }
+            }
+        }
+        // The way home, there only when the page has left it.
+        if (date != today) {
+            SelectPill(label = s.todayLabel, selected = false, onClick = onToday, modifier = Modifier.padding(top = Spacing.sm))
         }
     }
 }
@@ -676,56 +632,6 @@ private fun SynaxariumCard(
     }
 }
 
-/**
- * The Sunday's hymn, in front of the reader rather than behind a link: the
- * incipit of every row the book prints for the day, in the reading face. The
- * card opens the full Sunday Gitsawe with its readings.
- */
-@Composable
-private fun SundayMezmurCard(
-    entries: List<com.sinq.app.model.SundayCycleEntry>,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val s = LocalStrings.current
-    SinqCard(onClick = onClick, accented = true, modifier = modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(s.sundayMezmurTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                entries.forEach { entry ->
-                    Text(
-                        entry.mezmur ?: entry.title,
-                        style = MaterialTheme.typography.titleMedium.inReadingFont(),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(top = Spacing.xxs),
-                    )
-                    if (entry.mezmur != null && entry.title != entry.mezmur) {
-                        Text(
-                            entry.title,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Text(
-                    s.sundayCycleTitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Spacing.xs),
-                )
-            }
-            Icon(
-                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(IconSize.medium),
-            )
-        }
-    }
-}
-
 /** Which office the day's readings are being shown from (daily / seasonal / monthly). */
 @Composable
 private fun SourceSwitcher(sources: List<Source>, selected: Int, onSelect: (Int) -> Unit) {
@@ -759,26 +665,39 @@ private fun gitsaweShareBody(services: GitsaweServices): String = buildString {
     service("ነግህ", services.negh)
     service("ቅዳሴ", services.kidassie)
     service("ሠርክ", services.serk)
-    dayChants(services).takeIf { it.isNotEmpty() }?.let {
+    com.sinq.app.data.Anaphora.ofDay(services).takeIf { it.isNotEmpty() }?.let { chants ->
         if (isNotEmpty()) append("\n")
-        append(it.joinToString("\n"))
+        append(chants.joinToString("\n") { it.label })
     }
 }
 
-/** The day's appointed ቅዳሴ chants, across all available offices, deduplicated. */
 /**
- * The day's ቅዳሴ, named once each.
+ * The day's ቅዳሴ, each opening its own text in መጽሐፈ ቅዳሴ.
  *
- * The lectionary writes the anaphora as free text — 120 spellings across the
- * year for thirteen anaphoras — and the three services often repeat it. The
- * header printed every variant verbatim, so one liturgy appeared under four
- * names in a week. [com.sinq.app.data.Anaphora] resolves them.
+ * The lectionary writes the anaphora as free text, 120 spellings across the
+ * year, and the three services often repeat it. [com.sinq.app.data.Anaphora]
+ * resolves them, so each is named once and by one name.
  */
-private fun dayChants(services: GitsaweServices?): List<String> =
-    com.sinq.app.data.Anaphora.allOf(
-        ((services?.negh?.kidassie ?: emptyList()) +
-            (services?.kidassie?.kidassie ?: emptyList()) +
-            (services?.serk?.kidassie ?: emptyList()))
-            .map { it.trim() }
-            .filter { it.isNotEmpty() },
-    ).map { it.label }
+@Composable
+internal fun KidaseDoors(
+    chants: List<com.sinq.app.data.Anaphora.Named>,
+    onOpen: (textId: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val s = LocalStrings.current
+    val known = chants.filter { it.textId != null }
+    if (known.isEmpty()) return
+    com.sinq.app.ui.common.RowGroup(
+        known.map { chant ->
+            {
+                com.sinq.app.ui.common.NavRow(
+                    title = "ቅዳሴ ${chant.name}",
+                    subtitle = listOfNotNull(s.kidaseOfDay, chant.incipit).joinToString("  ·  "),
+                    leadingIcon = Icons.Outlined.Church,
+                    onClick = { chant.textId?.let(onOpen) },
+                )
+            }
+        },
+        modifier,
+    )
+}

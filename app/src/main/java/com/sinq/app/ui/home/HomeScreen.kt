@@ -147,8 +147,6 @@ fun HomeScreen(
     onOpenPrayerList: () -> Unit,
     onOpenPsalter: () -> Unit,
     onOpenZewotr: () -> Unit,
-    onOpenMahlets: () -> Unit = {},
-    onOpenScriptures: () -> Unit = {},
     onOpenGitsawe: (Long?) -> Unit = {},
     onOpenBatteryHelp: () -> Unit,
     onSelectTab: (Tab) -> Unit,
@@ -397,8 +395,6 @@ fun HomeScreen(
                 onOpenJourney = { onSelectTab(Tab.JOURNEY) },
                 onOpenPsalter = onOpenPsalter,
                 onOpenZewotr = onOpenZewotr,
-                onOpenMahlets = onOpenMahlets,
-                onOpenScriptures = onOpenScriptures,
                 dailyQuote = dailyQuote,
                 isDailyQuoteBookmarked = isDailyQuoteBookmarked,
                 onToggleDailyQuoteBookmark = {
@@ -653,8 +649,6 @@ private fun HomeDashboard(
     onOpenJourney: () -> Unit,
     onOpenPsalter: () -> Unit,
     onOpenZewotr: () -> Unit,
-    onOpenMahlets: () -> Unit,
-    onOpenScriptures: () -> Unit,
     dailyQuote: com.sinq.app.model.DailyQuote? = null,
     isDailyQuoteBookmarked: Boolean = false,
     onToggleDailyQuoteBookmark: () -> Unit = {},
@@ -713,14 +707,12 @@ private fun HomeDashboard(
             today = today,
             onOpenPsalter = onOpenPsalter,
             onOpenZewotr = onOpenZewotr,
-            onOpenMahlets = onOpenMahlets,
-            onOpenScriptures = onOpenScriptures,
         )
     }
 }
 
 /**
- * Adaptive 2×2 shortcut grid (Psalter, Wudase Maryam, Mahlet, Scripture),
+ * The two daily prayers, Psalter and Wudase Maryam, side by side,
  * stacked vertically when the page is narrow or at large font scales.
  */
 @Composable
@@ -729,8 +721,6 @@ private fun ShortcutsRow(
     today: LocalDate,
     onOpenPsalter: () -> Unit,
     onOpenZewotr: () -> Unit,
-    onOpenMahlets: () -> Unit,
-    onOpenScriptures: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (stacked) {
@@ -740,30 +730,16 @@ private fun ShortcutsRow(
         ) {
             DailyPsalmCard(today, onOpenPsalter, Modifier.fillMaxWidth())
             ZewotrCard(onOpenZewotr, Modifier.fillMaxWidth())
-            MahletShortcutCard(onOpenMahlets, Modifier.fillMaxWidth())
-            ScripturesShortcutCard(onOpenScriptures, Modifier.fillMaxWidth())
         }
     } else {
-        // IntrinsicSize.Min so each pair matches the taller of the two rather
+        // IntrinsicSize.Min so the pair matches the taller of the two rather
         // than a guessed height — they read as one balanced row either way.
-        Column(
-            modifier = modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        Row(
+            modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                DailyPsalmCard(today, onOpenPsalter, Modifier.weight(1f).fillMaxHeight())
-                ZewotrCard(onOpenZewotr, Modifier.weight(1f).fillMaxHeight())
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                MahletShortcutCard(onOpenMahlets, Modifier.weight(1f).fillMaxHeight())
-                ScripturesShortcutCard(onOpenScriptures, Modifier.weight(1f).fillMaxHeight())
-            }
+            DailyPsalmCard(today, onOpenPsalter, Modifier.weight(1f).fillMaxHeight())
+            ZewotrCard(onOpenZewotr, Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
@@ -1012,7 +988,7 @@ private fun HoursLine(next: Hour?, onOpenAll: () -> Unit, modifier: Modifier = M
 @Composable
 private fun EmptyHoursCard(onClick: () -> Unit) {
     val s = LocalStrings.current
-    SinqCard(onClick = onClick, bordered = false, contentPadding = PaddingValues(Spacing.lg)) {
+    SinqCard(onClick = onClick, contentPadding = PaddingValues(Spacing.lg)) {
         Text(s.hoursHeader, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         Text(s.manageHours, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
     }
@@ -1045,7 +1021,6 @@ private fun GitsaweCard(
 
     SinqCard(
         onClick = onClick,
-        bordered = false,
         fillMaxHeight = false,
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg),
@@ -1236,7 +1211,6 @@ private fun ShortcutCard(
     SinqCard(
         onClick = onClick,
         modifier = modifier,
-        bordered = false,
         contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm),
     ) {
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1285,28 +1259,6 @@ private fun ZewotrCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
     ShortcutCard(
         title = s.wudaseMariam,
         caption = s.zewotrTselot,
-        onClick = onClick,
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun MahletShortcutCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val s = LocalStrings.current
-    ShortcutCard(
-        title = s.mahletTitle,
-        caption = s.mahletSubtitle,
-        onClick = onClick,
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun ScripturesShortcutCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val s = LocalStrings.current
-    ShortcutCard(
-        title = s.bibleTitle,
-        caption = s.scripturesTitle,
         onClick = onClick,
         modifier = modifier,
     )

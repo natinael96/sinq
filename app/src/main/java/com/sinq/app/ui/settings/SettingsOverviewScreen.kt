@@ -154,7 +154,6 @@ fun SettingsScreen(
 
                 // Fast 1-tap toggles: Theme & Language in a unified card
                 SinqCard(
-                    bordered = false,
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -229,7 +228,6 @@ fun SettingsScreen(
                 // About & Support Section (Consolidated 2-row layout)
                 SectionHeader(s.aboutSinq)
                 SinqCard(
-                    bordered = false,
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -286,7 +284,6 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(Spacing.md))
                 SinqCard(
-                    bordered = false,
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -354,7 +351,6 @@ private fun SettingsHubCard(
     onClick: () -> Unit,
 ) {
     SinqCard(
-        bordered = false,
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
         modifier = Modifier.fillMaxWidth(),

@@ -142,7 +142,6 @@ def main():
             "month": m_idx,
             "name": m_name,
             "edition": "en",
-            "contentVersion": 2,
             "days": []
         }
 

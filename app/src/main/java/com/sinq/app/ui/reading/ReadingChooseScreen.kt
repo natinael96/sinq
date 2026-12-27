@@ -36,14 +36,13 @@ import java.time.LocalDate
 /**
  * Choosing a plan to keep, beside any already kept.
  *
- * A comparison rather than an alert: the three plans read the same books and
+ * A comparison rather than an alert: plans
  * differ only in what a day costs, so the cost is what the cards lead with —
  * measured in verses, which is the unit they are packed in, and the minutes
  * those verses imply.
  *
  * A plan that would duplicate one already kept is shown with the reason rather
- * than hidden. The year and the six months are the same 1,610 chapters at two
- * speeds; የዳዊት ንባብ beside a Bible plan is not a duplicate but a second
+ * than hidden. The year and the six months are the same chapters at two speeds; የዳዊት ንባብ beside a Bible plan is not a duplicate but a second
  * rhythm through the psalms, and each keeps its own count.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -56,6 +55,9 @@ fun ReadingChooseScreen(onBack: () -> Unit, onStarted: () -> Unit) {
     val action = com.sinq.app.ui.common.rememberUserAction()
     var pending by remember { mutableStateOf<com.sinq.app.model.ReadingPlan?>(null) }
     val contentLoad = com.sinq.app.ui.common.rememberContentLoad { ReadingPlanRepository.content(context) }
+    val bookNames by produceState(emptyMap<String, String>()) {
+        value = runCatching { com.sinq.app.data.ScriptureRepository.bookNames(context) }.getOrDefault(emptyMap())
+    }
     val content = contentLoad.value ?: ReadingPlanContent()
     if (com.sinq.app.ui.common.contentLoadScreen(contentLoad, s.readingChoose, onBack, content.plans.isEmpty())) return
     val stateLoad = com.sinq.app.ui.common.rememberFlowLoad { ReadingPlanRepository.state(context) }
@@ -63,7 +65,7 @@ fun ReadingChooseScreen(onBack: () -> Unit, onStarted: () -> Unit) {
     val state = stateLoad.value ?: return
 
     pending?.let { plan ->
-        StartDialog(plan, onDismiss = { pending = null }, onStart = {
+        StartSheet(plan, bookNames, onDismiss = { pending = null }, onStart = {
             pending = null
             action.run {
                 ReadingPlanRepository.start(context, plan.id, today)
@@ -89,20 +91,11 @@ fun ReadingChooseScreen(onBack: () -> Unit, onStarted: () -> Unit) {
                 )
                 Spacer(Modifier.height(Spacing.sm))
             }
-            items(content.plans.size) { i ->
-                val plan = content.plans[i]
-                val keeping = state.kept(plan.id) != null
-                val blocker = ReadingPlanRepository.conflict(content, state, plan.id)
-                    ?.let { id -> content.plans.firstOrNull { it.id == id }?.title }
-                PlanChoice(plan = plan, keeping = keeping, blockedBy = blocker) {
-                    if (!action.busy) pending = plan
-                }
-            }
+            planChoices(content, state, s) { if (!action.busy) pending = it }
             item {
-                Spacer(Modifier.height(Spacing.sm))
                 Text(
                     s.readingPsalterAlongside,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(Spacing.huge))

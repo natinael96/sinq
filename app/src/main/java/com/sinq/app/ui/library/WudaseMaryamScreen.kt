@@ -273,11 +273,8 @@ fun WudaseMaryamScreen(
                         WudaseControlBar(
                             pages = pages,
                             selected = selected,
+                            today = todayIndex,
                             onSelectPage = goToSection,
-                        )
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                            thickness = 0.5.dp,
                         )
                     }
                 }
@@ -372,40 +369,39 @@ fun WudaseMaryamScreen(
                                 }
                             }
 
-                            val todaySection = sections.getOrNull(todayIndex)
-                            val showToday = todaySection != null && page != todayIndex
-                            val showPrayerList = pageItem.section.id == "yiwedsewa_melaekt"
-                            if (showToday || showPrayerList) {
-                                item(key = "doors") {
-                                    Spacer(Modifier.height(Spacing.lg))
-                                    com.sinq.app.ui.common.SinqDivider()
-                                    Spacer(Modifier.height(Spacing.md))
-                                    Text(
-                                        s.continueReading,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                    )
-                                    Spacer(Modifier.height(Spacing.sm))
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                                    ) {
-                                        if (showToday) {
-                                            com.sinq.app.ui.common.DoorChip(
-                                                icon = Icons.Outlined.Today,
-                                                label = "${s.todayLabel}  ·  ${todaySection.label}",
-                                                onClick = { goToSection(todayIndex) },
-                                            )
+                            item(key = "next") {
+                                val toMary = sections.indexOfFirst { it.id == "yiwedsewa_melaekt" }
+                                // The daily prayer leads into the day's own
+                                // praise; every praise after it into ይወድስዋ
+                                // መላእክት; and that into the names to pray for.
+                                val next = when (pageItem.section.id) {
+                                    "daily" -> todayIndex
+                                    "yiwedsewa_melaekt" -> -1
+                                    else -> toMary
+                                }.takeIf { it >= 0 && it != page }
+                                Spacer(Modifier.height(Spacing.xl))
+                                com.sinq.app.ui.common.SectionHeader(s.prayNext)
+                                Spacer(Modifier.height(Spacing.sm))
+                                com.sinq.app.ui.common.RowGroup(
+                                    buildList {
+                                        next?.let { to ->
+                                            add {
+                                                com.sinq.app.ui.common.NavRow(
+                                                    title = pages[to].let { if (geez) it.titleGe else it.titleAm },
+                                                    onClick = { goToSection(to) },
+                                                    leadingIcon = Icons.AutoMirrored.Outlined.MenuBook,
+                                                )
+                                            }
                                         }
-                                        if (showPrayerList) {
-                                            com.sinq.app.ui.common.DoorChip(
-                                                icon = Icons.Outlined.VolunteerActivism,
-                                                label = s.prayerListTitle,
+                                        add {
+                                            com.sinq.app.ui.common.NavRow(
+                                                title = s.prayerListTitle,
                                                 onClick = onOpenPrayerList,
+                                                leadingIcon = Icons.Outlined.VolunteerActivism,
                                             )
                                         }
-                                    }
-                                }
+                                    },
+                                )
                             }
                         }
 
@@ -481,6 +477,8 @@ fun WudaseMaryamScreen(
 private fun WudaseControlBar(
     pages: List<WudasePage>,
     selected: Int,
+    /** Marked with a dot, so the day is found again after looking at another. */
+    today: Int,
     onSelectPage: (Int) -> Unit,
 ) {
     val trackState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -500,32 +498,25 @@ private fun WudaseControlBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.screen),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             itemsIndexed(pages, key = { _, it -> it.id }) { i, item ->
                 val isSel = i == selected
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .selectable(selected = isSel, role = Role.Tab, onClick = { onSelectPage(i) })
-                        .heightIn(min = 48.dp)
-                        // The pill sits inside its 48dp touch area.
-                        .padding(vertical = 8.dp)
-                        .then(
-                            if (isSel) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
-                            else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                        )
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                        ),
-                        color = if (isSel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    com.sinq.app.ui.common.SelectPill(
+                        label = item.label,
+                        selected = isSel,
+                        onClick = { onSelectPage(i) },
+                    )
+                    Box(
+                        Modifier
+                            .padding(vertical = Spacing.xs)
+                            .size(5.dp)
+                            .background(
+                                if (i == today) MaterialTheme.colorScheme.secondary else androidx.compose.ui.graphics.Color.Transparent,
+                                CircleShape,
+                            ),
                     )
                 }
             }

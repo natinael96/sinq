@@ -266,7 +266,7 @@ private fun EntryRow(
             Spacer(Modifier.height(Spacing.xxs))
             val s = com.sinq.app.ui.strings.LocalStrings.current
             Text(
-                text = daysSummary(entry.days, s.dayLabels, s.daysSummaryDaily, s.noDaySelected),
+                text = daysSummary(entry.days, s.weekdayNames, s.daysSummaryDaily, s.noDaySelected),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -278,7 +278,7 @@ private fun EntryRow(
 internal fun daysSummary(days: Set<Int>, labels: List<String>, daily: String, none: String): String = when {
     days.size == 7 -> daily
     days.isEmpty() -> none
-    else -> days.sorted().joinToString(" ") { labels[it - 1] }
+    else -> days.sorted().joinToString("፣ ") { labels[it - 1] }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

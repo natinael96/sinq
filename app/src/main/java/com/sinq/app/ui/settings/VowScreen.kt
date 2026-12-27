@@ -36,7 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.sinq.app.ui.common.SinqDestructiveButton
-import com.sinq.app.ui.common.SinqOutlinedButton
+import com.sinq.app.ui.common.SinqSoftButton
 import com.sinq.app.ui.common.SinqPrimaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -164,7 +164,7 @@ fun VowScreen(onBack: () -> Unit) {
             }
 
             item {
-                SinqOutlinedButton(onClick = { adding = true }, leadingIcon = Icons.Outlined.Add) {
+                SinqSoftButton(onClick = { adding = true }, leadingIcon = Icons.Outlined.Add) {
                     Text(s.addVow)
                 }
                 Spacer(Modifier.height(Spacing.huge))
@@ -276,7 +276,6 @@ private fun VowCard(
     }
 
     com.sinq.app.ui.common.SinqCard(
-        bordered = false,
         contentPadding = PaddingValues(Spacing.md),
     ) {
         Column {

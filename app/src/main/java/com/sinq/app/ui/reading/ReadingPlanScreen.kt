@@ -1,9 +1,6 @@
 package com.sinq.app.ui.reading
 
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.background
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
@@ -22,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.EventNote
@@ -51,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -70,6 +69,7 @@ import com.sinq.app.model.ReadingPlanContent
 import com.sinq.app.model.ReadingPlanState
 import com.sinq.app.ui.common.DoorChip
 import com.sinq.app.ui.common.ListRow
+import com.sinq.app.ui.common.MenuAction
 import com.sinq.app.ui.common.NavRow
 import com.sinq.app.ui.common.SectionHeader
 import com.sinq.app.ui.common.SinqCard
@@ -142,8 +142,9 @@ fun ReadingPlanScreen(
     var catching by remember { mutableStateOf<Pair<ActivePlan, ReadingPlan>?>(null) }
 
     pending?.let { choice ->
-        StartDialog(
+        StartSheet(
             plan = choice,
+            names = bookNames,
             onDismiss = { pending = null },
             onStart = {
                 pending = null
@@ -161,7 +162,31 @@ fun ReadingPlanScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { SinqTopBar(title = s.readingTitle, onBack = onBack) },
+        topBar = {
+            SinqTopBar(
+                title = s.readingTitle,
+                onBack = onBack,
+                actions = {
+                    if (kept.isNotEmpty()) {
+                        com.sinq.app.ui.common.OverflowMenu(
+                            buildList {
+                                fun named(label: String, plan: ReadingPlan) =
+                                    if (kept.size > 1) "$label · ${plan.title}" else label
+                                add(MenuAction(s.readingMapTitle, Icons.Outlined.AutoStories, onOpenMap))
+                                kept.forEach { (_, plan) ->
+                                    add(MenuAction(named(s.readingAllDays, plan), Icons.AutoMirrored.Outlined.EventNote) { onOpenAllDays(plan.id) })
+                                }
+                                add(MenuAction(s.readingAdd, Icons.Outlined.Add) { onOpenRoute(READING_CHOOSE_ROUTE) })
+                                // Last: stopping is a decision the page should not press.
+                                kept.forEach { (_, plan) ->
+                                    add(MenuAction(named(s.readingStop, plan), Icons.Outlined.Close) { stopping = plan })
+                                }
+                            },
+                        )
+                    }
+                },
+            )
+        },
     ) { inner ->
         LazyColumn(
             Modifier.fillMaxSize().padding(inner),
@@ -169,28 +194,19 @@ fun ReadingPlanScreen(
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             if (kept.isEmpty()) {
-                item { ChooserIntro(s.readingIntro) }
-                items(content.plans.size) { i ->
-                    val p = content.plans[i]
-                    PlanChoice(plan = p, keeping = false, blockedBy = null) { pending = p }
-                }
-            } else {
                 item {
-                    WeekRow(ReadingPlanRepository.daysReadInWeek(habits.records, today))
-                    Spacer(Modifier.height(Spacing.sm))
+                    Text(
+                        s.readingIntro,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                // ── the Church's reading, first ─────────────────────────────
-                if (kept.any { it.second.withGitsawe }) {
-                    item { SectionHeader(s.readingGitsaweHeader) }
-                    item {
-                        if (readingsLoad.result?.isFailure == true) {
-                            NavRow(s.contentUnavailable, readingsLoad.retry, subtitle = s.retryAction)
-                        } else GitsaweSummary(readings, onOpenGitsawe, readingsLoad.result == null)
-                        Spacer(Modifier.height(Spacing.md))
-                    }
-                }
-
-                // ── then each plan's own ────────────────────────────────────
+                planChoices(content, state, s) { pending = it }
+            } else {
+                // Only one plan leads the page; a second one is kept beside it.
+                val lead = kept.firstOrNull { (_, plan) ->
+                    !ReadingPlanRepository.isComplete(state, plan.id, ReadingPlanRepository.effectiveDays(plan, state))
+                }?.second?.id
                 kept.forEach { (active, plan) ->
                     val days = ReadingPlanRepository.effectiveDays(plan, state)
                     val calendarDay = ReadingPlanRepository.dayOn(active.startedOn, today, plan.days)
@@ -199,56 +215,54 @@ fun ReadingPlanScreen(
                     val (read, total) = ReadingPlanRepository.chapterProgress(state, plan.id, days)
                     val complete = ReadingPlanRepository.isComplete(state, plan.id, days)
                     val oldest = ReadingPlanRepository.oldestUnread(state, plan.id, days, calendarDay)
-                    val isBehind = !complete && oldest != null && oldest < calendarDay
-
-                    item(key = "head_${plan.id}") {
-                        PlanHeading(
-                            plan = plan,
-                            day = dueDay,
-                            read = read,
-                            total = total,
-                            only = kept.size == 1,
-                            calendarDay = calendarDay.takeIf { isBehind },
-                        )
-                    }
-
-                    // Offered, never insisted on: missed days can be caught up sequentially or rebased forward.
-                    if (isBehind) {
-                        val oldestDay = days.firstOrNull { it.d == oldest }
-                        item(key = "behind_${plan.id}") {
-                            CatchUpBanner(
-                                oldest = oldest,
-                                onReadOldest = {
-                                    oldestDay?.r?.firstOrNull()?.let { r ->
-                                        onOpenRoute(planReadingRoute(r.b, r.c, plan.id, oldest))
-                                    }
-                                },
-                                onCatchMeUp = {
-                                    action.run {
-                                        ReadingPlanRepository.rebaseTo(context, plan.id, oldest, today)
-                                    }
-                                },
-                                onMoreOptions = { catching = active to plan },
-                            )
-                            Spacer(Modifier.height(Spacing.xs))
-                        }
-                    }
+                    fun isRead(r: PlanReading) = ReadingPlanRepository.chaptersOf(PlanDay(d = 0, r = listOf(r)))
+                        .all { it in state.readFor(plan.id) }
 
                     if (complete) {
                         item(key = "done_${plan.id}") {
                             CompletePanel(
                                 plan = plan,
                                 days = plan.days,
-                                onRestart = {
-                                    action.run { ReadingPlanRepository.restart(context, plan.id, today) }
-                                },
+                                onRestart = { action.run { ReadingPlanRepository.restart(context, plan.id, today) } },
                                 onOpenMap = onOpenMap,
                             )
                         }
-                    } else if (todayDay == null) {
+                        return@forEach
+                    }
+                    val passages = todayDay?.r.orEmpty()
+                    val nextUp = passages.firstOrNull { !isRead(it) }
+                    item(key = "head_${plan.id}") {
+                        PlanLead(
+                            plan = plan,
+                            day = dueDay,
+                            passages = passages.joinToString("፣ ") {
+                                "${bookName(it.b, bookNames)} ${chapterLabel(it.c, it.to)}"
+                            },
+                            read = read,
+                            total = total,
+                            hero = plan.id == lead,
+                            done = passages.isNotEmpty() && nextUp == null,
+                            onRead = nextUp?.let { r -> { onOpenRoute(planReadingRoute(r.b, r.c, plan.id, dueDay)) } },
+                        )
+                    }
+                    if (oldest != null && oldest < calendarDay) {
+                        item(key = "behind_${plan.id}") {
+                            com.sinq.app.ui.common.RowGroup(
+                                listOf {
+                                    NavRow(
+                                        title = s.readingBehindTitle,
+                                        subtitle = s.readingBehindBody,
+                                        leadingIcon = Icons.Outlined.History,
+                                        onClick = { catching = active to plan },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    if (passages.isEmpty()) {
                         // A repacked plan can run out before its last day. That
                         // is not "you have no plan"; it is a day with nothing
-                        // set, and what is owed is still offered below.
+                        // set, and what is owed is still offered above.
                         item(key = "empty_${plan.id}") {
                             Text(
                                 s.readingNothingToday,
@@ -256,85 +270,78 @@ fun ReadingPlanScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    } else {
-                        items(todayDay.r.size, key = { "${plan.id}_r_$it" }) { i ->
-                            val r = todayDay.r[i]
-                            val catLabel = when {
-                                r.b == "psalms" -> s.psalterTitle
-                                booksMeta[r.b]?.testament == "new" -> s.newTestamentLabel
-                                booksMeta[r.b]?.testament in listOf("old", "deuterocanonical") -> s.oldTestamentLabel
-                                else -> null
-                            }
-                            PassageRow(
-                                reading = r,
-                                names = bookNames,
-                                category = catLabel,
-                                read = ReadingPlanRepository.chaptersOf(PlanDay(d = 0, r = listOf(r)))
-                                    .all { it in state.readFor(plan.id) },
-                                onToggle = {
-                                    action.run {
-                                        ReadingPlanRepository.toggleReading(
-                                            context,
-                                            plan.id,
-                                            ReadingPlanRepository.chaptersOf(PlanDay(d = 0, r = listOf(r))),
-                                            today,
-                                        )
-                                    }
-                                },
-                                onOpen = { onOpenRoute(planReadingRoute(r.b, r.c, plan.id, dueDay)) },
-                            )
-                        }
-
-                        // ── Bible study and reflection anchor ────────────────────────────
-                        item(key = "study_${plan.id}_$dueDay") {
-                            val firstR = todayDay.r.firstOrNull()
-                            if (firstR != null) {
-                                val catenaUrl = remember(firstR) {
-                                    com.sinq.app.data.CatenaLink.url(firstR.b, firstR.c, 1)
+                        return@forEach
+                    }
+                    item(key = "passages_${plan.id}") {
+                        com.sinq.app.ui.common.RowGroup(
+                            passages.map { r ->
+                                {
+                                    PassageRow(
+                                        reading = r,
+                                        names = bookNames,
+                                        category = when {
+                                            r.b == "psalms" -> null
+                                            booksMeta[r.b]?.testament == "new" -> s.newTestamentLabel
+                                            booksMeta[r.b]?.testament in listOf("old", "deuterocanonical") -> s.oldTestamentLabel
+                                            else -> null
+                                        },
+                                        read = isRead(r),
+                                        onToggle = {
+                                            action.run {
+                                                ReadingPlanRepository.toggleReading(
+                                                    context,
+                                                    plan.id,
+                                                    ReadingPlanRepository.chaptersOf(PlanDay(d = 0, r = listOf(r))),
+                                                    today,
+                                                )
+                                            }
+                                        },
+                                        onOpen = { onOpenRoute(planReadingRoute(r.b, r.c, plan.id, dueDay)) },
+                                    )
                                 }
-                                Spacer(Modifier.height(Spacing.xs))
-                                StudyCard(
-                                    bookName = bookName(firstR.b, bookNames),
-                                    reading = firstR,
-                                    hasCatena = catenaUrl != null,
-                                    onOpenCatena = {
-                                        catenaUrl?.let { url ->
-                                            val ref = "${bookName(firstR.b, bookNames)} ${chapterLabel(firstR.c, firstR.to)}"
-                                            onOpenRoute("catena?url=${android.net.Uri.encode(url)}&ref=${android.net.Uri.encode(ref)}")
-                                        }
-                                    },
-                                    onWriteNote = onWriteNote?.let { writer ->
-                                        {
-                                            writer(
-                                                planReadingRoute(firstR.b, firstR.c, plan.id, dueDay),
-                                                "${plan.title} · ${s.readingDayLabel(geezNumeral(dueDay))}",
-                                            )
-                                        }
-                                    },
-                                )
+                            },
+                        )
+                    }
+                    // What to do with a reading comes after the reading.
+                    if (nextUp == null) {
+                        val first = passages.first()
+                        val catenaUrl = com.sinq.app.data.CatenaLink.url(first.b, first.c, 1)
+                        val label = "${bookName(first.b, bookNames)} ${chapterLabel(first.c, first.to)}"
+                        item(key = "study_${plan.id}") {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                if (catenaUrl != null) {
+                                    DoorChip(Icons.Outlined.AutoStories, s.fathersCommentary, onClick = {
+                                        onOpenRoute("catena?url=${android.net.Uri.encode(catenaUrl)}&ref=${android.net.Uri.encode(label)}")
+                                    })
+                                }
+                                onWriteNote?.let { write ->
+                                    DoorChip(Icons.AutoMirrored.Outlined.EventNote, s.writeAboutThis, onClick = {
+                                        write(
+                                            planReadingRoute(first.b, first.c, plan.id, dueDay),
+                                            "${plan.title} · ${s.readingDayLabel(geezNumeral(dueDay))}",
+                                        )
+                                    })
+                                }
                             }
                         }
                     }
                 }
 
-                item {
-                    Spacer(Modifier.height(Spacing.md))
-                    MapStrip(state, onOpenMap)
+                item(key = "week") {
+                    WeekRow(ReadingPlanRepository.daysReadInWeek(habits.records, today))
                 }
-                item {
-                    Spacer(Modifier.height(Spacing.md))
-                    ContinueStrip(
-                        plans = kept,
-                        canAdd = content.plans.any { p ->
-                            kept.none { it.second.id == p.id } &&
-                                ReadingPlanRepository.conflict(content, state, p.id) == null
-                        },
-                        onOpenMap = onOpenMap,
-                        onOpenAllDays = onOpenAllDays,
-                        onAdd = { onOpenRoute(READING_CHOOSE_ROUTE) },
-                        onStop = { stopping = it },
-                    )
-                    Spacer(Modifier.height(Spacing.huge))
+                // ── the Church's reading, beside the plan's own ─────────────
+                if (kept.any { it.second.withGitsawe }) {
+                    item(key = "gitsawe") {
+                        com.sinq.app.ui.common.RowGroup(
+                            listOf {
+                                if (readingsLoad.result?.isFailure == true) {
+                                    NavRow(s.contentUnavailable, readingsLoad.retry, subtitle = s.retryAction)
+                                } else GitsaweSummary(readings, onOpenGitsawe, readingsLoad.result == null)
+                            },
+                        )
+                        Spacer(Modifier.height(Spacing.huge))
+                    }
                 }
             }
         }
@@ -359,123 +366,116 @@ fun ReadingPlanScreen(
         val days = ReadingPlanRepository.effectiveDays(plan, state)
         val day = ReadingPlanRepository.dayOn(active.startedOn, today, plan.days)
         val oldest = ReadingPlanRepository.oldestUnread(state, plan.id, days, day) ?: day
-        AlertDialog(
-            onDismissRequest = { catching = null },
-            title = { Text(s.readingBehindTitle) },
-            text = {
-                // Two answers, and they are the only two: hold the daily reading
-                // and let the finish date move, or hold the finish date and let
-                // the days grow. Each says which it is costing.
-                Column {
-                    Text(
-                        s.readingBehindBody,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(Spacing.sm))
-                    ListRow(
-                        title = s.readingCatchOldest,
-                        subtitle = s.readingCatchOldestDesc,
-                        onClick = {
-                            catching = null
-                            action.run { ReadingPlanRepository.rebaseTo(context, plan.id, oldest, today) }
-                        },
-                    )
-                    ListRow(
-                        title = s.readingRedistribute,
-                        subtitle = s.readingRedistributeDesc,
-                        onClick = {
-                            catching = null
-                            action.run {
-                                ReadingPlanRepository.redistributeFrom(context, plan.id, oldest, day)
-                            }
-                        },
-                    )
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { catching = null }) { Text(s.cancel) } },
-        )
+        // Three answers: read the missed day now, hold the daily reading and let
+        // the finish date move, or hold the finish date and let the days grow.
+        // Each says which it is costing.
+        com.sinq.app.ui.common.SinqSheet(s.readingBehindBody, onDismiss = { catching = null }) {
+            com.sinq.app.ui.common.RowGroup(
+                listOf(
+                    {
+                        ListRow(
+                            title = s.readingCatchReadFrom(geezNumeral(oldest)),
+                            onClick = {
+                                catching = null
+                                days.firstOrNull { it.d == oldest }?.r?.firstOrNull()?.let { r ->
+                                    onOpenRoute(planReadingRoute(r.b, r.c, plan.id, oldest))
+                                }
+                            },
+                        )
+                    },
+                    {
+                        ListRow(
+                            title = s.readingCatchOldest,
+                            subtitle = s.readingCatchOldestDesc,
+                            onClick = {
+                                catching = null
+                                action.run { ReadingPlanRepository.rebaseTo(context, plan.id, oldest, today) }
+                            },
+                        )
+                    },
+                    {
+                        ListRow(
+                            title = s.readingRedistribute,
+                            subtitle = s.readingRedistributeDesc,
+                            onClick = {
+                                catching = null
+                                action.run { ReadingPlanRepository.redistributeFrom(context, plan.id, oldest, day) }
+                            },
+                        )
+                    },
+                ),
+            )
+        }
     }
 }
 
 /** Where the chooser lives, so the ቀጥል strip can send someone to it. */
 internal const val READING_CHOOSE_ROUTE = "reading/choose"
 
+/** The plan's day: what is set, how far along it is, and the one button. */
 @Composable
-private fun ChooserIntro(intro: String) {
-    Text(
-        intro,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Spacer(Modifier.height(Spacing.md))
-}
-
-/**
- * The plan's own heading: its name, the day it is on, and how much of it has
- * been read — which the screen never used to say at all.
- */
-@Composable
-private fun PlanHeading(
+private fun PlanLead(
     plan: ReadingPlan,
     day: Int,
+    passages: String,
     read: Int,
     total: Int,
-    only: Boolean,
-    calendarDay: Int? = null,
+    hero: Boolean,
+    done: Boolean,
+    onRead: (() -> Unit)?,
 ) {
     val s = LocalStrings.current
-    Column(Modifier.fillMaxWidth().padding(top = if (only) 0.dp else Spacing.md)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            val label = if (calendarDay != null && calendarDay > day) {
-                "${s.readingDayLabel(geezNumeral(day))} (${s.calendarDay(calendarDay)})"
-            } else {
-                s.readingDayLabel(geezNumeral(day))
-            }
+    val body: @Composable (Color, Color, Color) -> Unit = { ink, muted, gold ->
+        Column(Modifier.fillMaxWidth()) {
             Text(
-                label,
-                style = if (only) MaterialTheme.typography.headlineSmall
-                else MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                plan.title,
+                "${plan.title}  ·  ${s.readingDayLabel(geezNumeral(day))}",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.secondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                color = gold,
             )
+            Text(
+                if (done) "${s.readingTodayHeader} · ${s.readingDone}" else passages,
+                style = MaterialTheme.typography.titleLarge,
+                color = ink,
+            )
+            Spacer(Modifier.height(Spacing.md))
+            Rail(if (total > 0) read.toFloat() / total else 0f, gold, ink.copy(alpha = 0.16f))
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                s.readingChaptersOf(geezCount(read), geezNumeral(total)),
+                style = MaterialTheme.typography.labelMedium,
+                color = muted,
+            )
+            if (onRead != null) {
+                Spacer(Modifier.height(Spacing.md))
+                if (hero) com.sinq.app.ui.common.HeroButton(s.readingBegin, onClick = onRead)
+                else com.sinq.app.ui.common.SinqSoftButton(onRead, Modifier.fillMaxWidth()) { Text(s.readingBegin) }
+            }
         }
-        Spacer(Modifier.height(Spacing.xs))
-        Rail(if (total > 0) read.toFloat() / total else 0f)
-        Spacer(Modifier.height(Spacing.xxs))
-        Text(
-            s.readingChaptersOf(geezNumeral(read), geezNumeral(total)),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(Spacing.sm))
+    }
+    val scheme = MaterialTheme.colorScheme
+    if (hero) {
+        com.sinq.app.ui.common.HeroCard { body(sinqColors.onHero, sinqColors.onHeroMuted, sinqColors.onHeroGold) }
+    } else {
+        SinqCard { body(scheme.onSurface, scheme.onSurfaceVariant, scheme.secondary) }
     }
 }
 
 /** A hairline of progress. Gold on the page's own ground, never a percentage. */
 @Composable
-private fun Rail(fraction: Float) {
+private fun Rail(fraction: Float, color: Color, track: Color) {
     Box(
         Modifier
             .fillMaxWidth()
             .height(5.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(track),
     ) {
         Box(
             Modifier
                 .fillMaxWidth(fraction.coerceIn(0f, 1f))
                 .height(5.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.secondary),
+                .background(color),
         )
     }
 }
@@ -505,30 +505,30 @@ private fun PassageRow(
         Box(
             Modifier
                 .size(48.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(if (read) gold else Color.Transparent)
-                .border(
-                    width = 1.5.dp,
-                    color = if (read) gold else MaterialTheme.colorScheme.outlineVariant,
-                    shape = MaterialTheme.shapes.small,
-                )
+                .clip(CircleShape)
                 .toggleable(value = read, role = Role.Checkbox, onValueChange = { onToggle() })
-                .semantics {
-                    role = Role.Checkbox
-                    contentDescription = if (read) s.readingDone else s.readingMarkDone
-                },
+                .semantics { contentDescription = if (read) s.readingDone else s.readingMarkDone },
             contentAlignment = Alignment.Center,
         ) {
-            if (read) {
-                Icon(
-                    Icons.Outlined.Check,
-                    contentDescription = null,
-                    tint = sinqColors.hero,
-                    modifier = Modifier.size(IconSize.small),
-                )
+            Box(
+                Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(if (read) gold else Color.Transparent)
+                    .border(1.5.dp, if (read) gold else MaterialTheme.colorScheme.outline, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (read) {
+                    Icon(
+                        Icons.Outlined.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondary,
+                        modifier = Modifier.size(IconSize.small),
+                    )
+                }
             }
         }
-        Spacer(Modifier.width(Spacing.md))
+        Spacer(Modifier.width(Spacing.sm))
         Column(
             Modifier
                 .weight(1f)
@@ -559,258 +559,30 @@ private fun PassageRow(
     }
 }
 
-/**
- * Catch-up banner for missed days:
- * Combines sequence-first (Ascension-style "pick up where left off")
- * with calendar rebase (YouVersion-style "catch me up").
- */
-@Composable
-private fun CatchUpBanner(
-    oldest: Int,
-    onReadOldest: () -> Unit,
-    onCatchMeUp: () -> Unit,
-    onMoreOptions: () -> Unit,
-) {
-    val s = LocalStrings.current
-    val gold = MaterialTheme.colorScheme.secondary
-    val sinq = sinqColors
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(gold.copy(alpha = 0.08f))
-            .border(1.dp, gold.copy(alpha = 0.35f), MaterialTheme.shapes.medium)
-            .padding(Spacing.md),
-    ) {
-        Column {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "${s.readingBehindTitle} · ${s.readingDayLabel(geezNumeral(oldest))}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = s.moreActions,
-                    modifier = Modifier
-                        .clip(MaterialTheme.shapes.extraSmall)
-                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onMoreOptions)
-                        .heightIn(min = 48.dp)
-                        .wrapContentHeight()
-                        .padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = s.readingCatchOldestDesc,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(MaterialTheme.shapes.small)
-                        .background(gold)
-                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onReadOldest)
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = Spacing.md, vertical = Spacing.xs),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = s.readingCatchReadFrom(geezNumeral(oldest)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = sinq.hero,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(MaterialTheme.shapes.small)
-                        .border(1.dp, gold, MaterialTheme.shapes.small)
-                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onCatchMeUp)
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = Spacing.md, vertical = Spacing.xs),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = s.readingCatchMeUp,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * Bible study and reflection anchor for today's reading.
- */
-@Composable
-private fun StudyCard(
-    bookName: String,
-    reading: PlanReading,
-    hasCatena: Boolean,
-    onOpenCatena: () -> Unit,
-    onWriteNote: (() -> Unit)?,
-) {
-    val s = LocalStrings.current
-    val gold = MaterialTheme.colorScheme.secondary
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(gold.copy(alpha = 0.05f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
-            .padding(Spacing.md),
-    ) {
-        Column {
-            Text(
-                text = s.readingStudyReflection,
-                style = MaterialTheme.typography.labelMedium,
-                color = gold,
-            )
-            Spacer(Modifier.height(Spacing.xxs))
-            Text(
-                text = "$bookName ${s.chapterUnit} ${chapterLabel(reading.c, reading.to)}",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            ) {
-                if (hasCatena) {
-                    DoorChip(
-                        icon = Icons.Outlined.AutoStories,
-                        label = s.fathersCommentary,
-                        onClick = onOpenCatena,
-                    )
-                }
-                if (onWriteNote != null) {
-                    DoorChip(
-                        icon = Icons.AutoMirrored.Outlined.EventNote,
-                        label = s.writeAboutThis,
-                        onClick = onWriteNote,
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** The last seven days, as ጉዞ draws them: a record, never a streak to lose. */
 @Composable
 private fun WeekRow(days: Int) {
     val s = LocalStrings.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val said = s.readingWeekDays(geezCount(days))
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = Spacing.sm)
+            .clearAndSetSemantics { contentDescription = said },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
         repeat(7) { i ->
             Box(
                 Modifier
-                    .size(15.dp)
-                    .clip(MaterialTheme.shapes.extraSmall)
+                    .size(10.dp)
+                    .clip(CircleShape)
                     .background(
                         if (i < days) MaterialTheme.colorScheme.secondary
                         else MaterialTheme.colorScheme.surfaceVariant,
                     ),
             )
-            if (i < 6) Spacer(Modifier.width(Spacing.xs))
-        }
-        Spacer(Modifier.width(Spacing.sm))
-        Text(
-            s.readingWeekDays(geezNumeral(days)),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** The whole canon in one line, as a door to the map. */
-@Composable
-private fun MapStrip(state: ReadingPlanState, onOpenMap: () -> Unit) {
-    val s = LocalStrings.current
-    val context = LocalContext.current
-    val booksLoad = com.sinq.app.ui.common.rememberContentLoad(state.readChapters) {
-        readingMapBooks(context, state.readChapters)
-    }
-    val books = booksLoad.value.orEmpty()
-    if (books.isEmpty()) {
-        NavRow(s.readingMapTitle, onOpenMap)
-        return
-    }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onOpenMap)
-            .semantics { role = Role.Button }
-            .padding(vertical = Spacing.xs),
-    ) {
-        Text(
-            s.readingMapTitle,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.secondary,
-        )
-        Spacer(Modifier.height(Spacing.xs))
-        BookStrip(books)
-        Spacer(Modifier.height(Spacing.xs))
-        Text(
-            s.readingBooksDone(geezNumeral(books.count { it.read >= it.chapters })),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** Where to go on from here — the same chips the ግጻዌ passage sends you on with. */
-@Composable
-private fun ContinueStrip(
-    plans: List<Pair<ActivePlan, ReadingPlan>>,
-    canAdd: Boolean,
-    onOpenMap: () -> Unit,
-    onOpenAllDays: (String) -> Unit,
-    onAdd: () -> Unit,
-    onStop: (ReadingPlan) -> Unit,
-) {
-    val s = LocalStrings.current
-    Column(Modifier.fillMaxWidth()) {
-        Text(
-            s.continueReading,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.secondary,
-        )
-        Spacer(Modifier.height(Spacing.sm))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            DoorChip(Icons.Outlined.AutoStories, s.readingMap, onClick = onOpenMap)
-            plans.forEach { (_, plan) ->
-                DoorChip(
-                    icon = Icons.AutoMirrored.Outlined.EventNote,
-                    label = if (plans.size > 1) "${s.readingAllDays} · ${plan.title}" else s.readingAllDays,
-                    onClick = { onOpenAllDays(plan.id) },
-                )
-            }
-            if (canAdd) DoorChip(Icons.Outlined.Add, s.readingAdd, onClick = onAdd)
-            // Quiet, and last: stopping is a decision the page should not press.
-            plans.forEach { (_, plan) ->
-                DoorChip(
-                    icon = Icons.Outlined.Close,
-                    label = if (plans.size > 1) "${s.readingStop} · ${plan.title}" else s.readingStop,
-                    onClick = { onStop(plan) },
-                    quiet = true,
-                )
-            }
+            if (i < 6) Spacer(Modifier.width(Spacing.sm))
         }
     }
 }
@@ -852,105 +624,121 @@ private fun CompletePanel(
 
 /** Starting a plan: what it asks of a day, before it is asked for. */
 @Composable
-internal fun StartDialog(plan: ReadingPlan, onDismiss: () -> Unit, onStart: () -> Unit) {
-    val s = LocalStrings.current
-    val today by com.sinq.app.ui.common.rememberCurrentDate()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(plan.title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (plan.subtitle.isNotBlank()) {
-                    Text(plan.subtitle, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(Spacing.sm))
-                }
-                Text(
-                    s.readingPerDay(geezNumeral(planMinutes(plan))),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-                Text(
-                    s.readingCost(geezNumeral(planVersesADay(plan)), geezNumeral(plan.days)),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                Text(
-                    "${com.sinq.app.ui.common.formatEthiopian(today, s)} – ${com.sinq.app.ui.common.formatEthiopian(today.plusDays((plan.days - 1).coerceAtLeast(0).toLong()), s)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                Text(
-                    "${s.readingStartBody}\n\n${s.settingsReadingReminderDesc}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        confirmButton = { SinqPrimaryButton(onClick = onStart) { Text(s.readingStart) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
-    )
-}
-
-/**
- * One plan, offered.
- *
- * The cost is given in the unit that is true. The plans are packed by verses,
- * not chapters, so "five chapters a day" was an average of a figure that runs
- * from one to sixteen — five chapters of Psalms is not five of Isaiah.
- */
-@Composable
-internal fun PlanChoice(
+internal fun StartSheet(
     plan: ReadingPlan,
-    keeping: Boolean,
-    blockedBy: String?,
+    names: Map<String, String>,
+    onDismiss: () -> Unit,
     onStart: () -> Unit,
 ) {
     val s = LocalStrings.current
-    SinqCard(onClick = onStart.takeIf { !keeping && blockedBy == null }, enabled = blockedBy == null) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                plan.title,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            if (keeping) {
-                Text(
-                    s.readingKeeping,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-        }
+    val today by com.sinq.app.ui.common.rememberCurrentDate()
+    val first = plan.readings.firstOrNull()?.r?.firstOrNull()
+    val last = today.plusDays((plan.days - 1).coerceAtLeast(0).toLong())
+    com.sinq.app.ui.common.SinqSheet(plan.title, onDismiss) {
         if (plan.subtitle.isNotBlank()) {
-            Text(
-                plan.subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(plan.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(Spacing.md))
         }
-        Spacer(Modifier.height(Spacing.xs))
-        Text(
-            s.readingPerDay(geezNumeral(planMinutes(plan))),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.secondary,
+        com.sinq.app.ui.common.RowGroup(
+            buildList {
+                add { ListRow(s.readingPerDay(geezNumeral(planMinutes(plan))), subtitle = s.readingCost(geezNumeral(planVersesADay(plan)), geezNumeral(plan.days))) }
+                first?.let { r ->
+                    add { ListRow("${bookName(r.b, names)} ${chapterLabel(r.c, r.to)}", subtitle = s.readingFirst) }
+                }
+                add { ListRow(com.sinq.app.ui.common.formatEthiopian(last, s), subtitle = s.readingEnds) }
+            },
         )
+        Spacer(Modifier.height(Spacing.md))
         Text(
-            s.readingCost(geezNumeral(planVersesADay(plan)), geezNumeral(plan.days)),
-            style = MaterialTheme.typography.labelMedium,
+            "${s.readingStartBody} ${s.settingsReadingReminderDesc}",
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        blockedBy?.let {
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                s.readingConflict(it),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Spacer(Modifier.height(Spacing.lg))
+        SinqPrimaryButton(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text(s.readingStart) }
+    }
+}
+
+/** The part of Scripture a plan reads, for the headings of the chooser. */
+private val PLAN_GROUPS: List<Pair<(Strings) -> String, List<String>>> = listOf(
+    Pair({ it.readingWholeBible }, listOf("annual", "half", "two-year")),
+    Pair({ it.newTestamentLabel }, listOf("gospels", "new-testament", "acts", "epistles")),
+    Pair({ it.oldTestamentLabel }, listOf("torah", "wisdom", "prophets", "tobit-ezra", "kufale-enoch")),
+    Pair({ it.psalterTitle }, listOf("psalter", "psalter-month")),
+)
+
+/**
+ * Every plan on offer: one to start with, then the rest by what they read, and
+ * last those that repeat a plan already kept, with the reason.
+ */
+internal fun LazyListScope.planChoices(
+    content: ReadingPlanContent,
+    state: ReadingPlanState,
+    s: Strings,
+    onChoose: (ReadingPlan) -> Unit,
+) {
+    val blocked = content.plans.mapNotNull { plan ->
+        ReadingPlanRepository.conflict(content, state, plan.id)?.let { by ->
+            plan.id to content.plans.firstOrNull { it.id == by }?.title.orEmpty()
+        }
+    }.toMap()
+    val suggested = content.plans.firstOrNull { it.id == "gospels" }
+        ?.takeIf { it.id !in blocked && state.plansKept.isEmpty() }
+    if (suggested != null) {
+        item(key = "suggested") {
+            com.sinq.app.ui.common.HeroCard {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(s.readingSuggested, style = MaterialTheme.typography.labelMedium, color = sinqColors.onHeroGold)
+                    Text(suggested.title, style = MaterialTheme.typography.titleLarge, color = sinqColors.onHero)
+                    Text(planLine(suggested, s), style = MaterialTheme.typography.bodyMedium, color = sinqColors.onHeroMuted)
+                    Spacer(Modifier.height(Spacing.md))
+                    com.sinq.app.ui.common.HeroButton(s.readingStart) { onChoose(suggested) }
+                }
+            }
+        }
+    }
+    val placed = PLAN_GROUPS.flatMap { it.second }.toSet()
+    val groups = PLAN_GROUPS.map { (title, ids) -> title(s) to ids.mapNotNull { id -> content.plans.firstOrNull { it.id == id } } } +
+        (s.readingOtherPlans to content.plans.filter { it.id !in placed })
+    groups.forEach { (title, all) ->
+        val plans = all.filter { it.id !in blocked && it.id != suggested?.id }
+        if (plans.isEmpty()) return@forEach
+        item(key = "group_$title") {
+            SectionHeader(title, Modifier.padding(top = Spacing.md, bottom = Spacing.sm))
+            com.sinq.app.ui.common.RowGroup(
+                plans.map { plan ->
+                    {
+                        val keeping = state.plansKept.any { it.planId == plan.id }
+                        ListRow(
+                            title = plan.title,
+                            subtitle = "${planLine(plan, s)}\n${plan.subtitle}",
+                            onClick = if (keeping) null else ({ onChoose(plan) }),
+                        ) {
+                            if (keeping) {
+                                Text(s.readingKeeping, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                    }
+                },
             )
         }
     }
+    if (blocked.isNotEmpty()) {
+        item(key = "blocked") {
+            Spacer(Modifier.height(Spacing.md))
+            com.sinq.app.ui.common.RowGroup(
+                content.plans.filter { it.id in blocked }.map { plan ->
+                    { ListRow(title = plan.title, subtitle = s.readingConflict(blocked.getValue(plan.id)), enabled = false) }
+                },
+            )
+        }
+    }
+    item(key = "plans_foot") { Spacer(Modifier.height(Spacing.huge)) }
 }
+
+/** "በቀን ፲፩ ደቂቃ · ፴ ቀን" — what people decide by, in one line. */
+private fun planLine(plan: ReadingPlan, s: Strings): String =
+    s.readingPlanLine(geezNumeral(planMinutes(plan)), geezNumeral(plan.days))
 
 /**
  * The day's appointed readings, in one line each rather than all nine rows —
@@ -969,12 +757,10 @@ private fun GitsaweSummary(readings: DayReadings?, onOpen: () -> Unit, loading: 
             if (k.firstDeacon.isNotEmpty() || k.secondDeacon.isNotEmpty()) add("ሐዋርያት")
         }
     }
-    // The header above already says የዕለቱ ግጻዌ; a row that falls back to the same
-    // words says it twice, which is what it did while the lectionary loaded.
     NavRow(
-        title = entry?.title?.takeIf { it.isNotBlank() } ?: if (loading) s.loadingLabel else s.readingGitsaweHeader,
+        title = s.readingGitsaweHeader,
         onClick = onOpen,
-        subtitle = parts.takeIf { it.isNotEmpty() }?.joinToString(" · "),
+        subtitle = parts.takeIf { it.isNotEmpty() }?.joinToString(" · ") ?: s.loadingLabel.takeIf { loading },
     )
 }
 

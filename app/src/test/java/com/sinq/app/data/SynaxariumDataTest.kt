@@ -44,9 +44,9 @@ class SynaxariumDataTest {
         // The whole fixed-calendar book: twelve months of thirty days plus all
         // six of ጳጉሜን — the synaxarium keeps the leap day whatever the year does.
         assertEquals(366, days)
-        assertEquals(1242, entries)
+        assertEquals(1084, entries)
 
-        // The Ge'ez edition covers the same year and is aligned with the Amharic edition.
+        // The Ge'ez edition covers the same year, built from its own scan.
         var geezDays = 0
         var geezEntries = 0
         for (m in 1..13) {
@@ -55,7 +55,7 @@ class SynaxariumDataTest {
             geezEntries += month.days.sumOf { it.entries.size }
         }
         assertEquals(366, geezDays)
-        assertEquals(1242, geezEntries)
+        assertEquals(1084, geezEntries)
 
         // The English edition covers all 366 days
         var enDays = 0
@@ -157,5 +157,54 @@ class SynaxariumDataTest {
         assertTrue("Contains semicolon ፤", formatted.contains("፤"))
         assertTrue("Contains period ።", formatted.contains("።"))
         assertTrue("Colon ፡ removed", !formatted.contains("፡"))
+    }
+
+    private fun days(edition: String) = (1..13).flatMap { m ->
+        json.decodeFromString<SynaxariumMonth>(File(dir!!, "$edition-$m.json").readText())
+            .days.map { "$edition $m-${it.day}" to it }
+    }
+
+    /** The two books were once merged line by line and each printed pieces of the other. */
+    @Test
+    fun `each edition is in its own language`() {
+        org.junit.Assume.assumeTrue(dir != null && File(dir, "manifest.json").exists())
+        val foreign = mapOf(
+            "am" to setOf("ውእቱ", "ወእምዝ", "ወሶበ", "ወይቤሎ", "ምስሌነ", "ኀቤሁ"),
+            "ge" to setOf("ነው", "ነበር", "ናቸው", "ስለዚህ", "እንዲህ", "ከዚህም"),
+        )
+        for ((edition, words) in foreign) for ((where, day) in days(edition)) {
+            day.entries.flatMap { it.paragraphs }.forEach { p ->
+                val found = p.text.split('፡', '።', '፤', '፣', ' ').firstOrNull { it in words }
+                org.junit.Assert.assertNull("$where paragraph ${p.n} has $found", found)
+            }
+        }
+    }
+
+    @Test
+    fun `no hymn is printed twice in a day`() {
+        org.junit.Assume.assumeTrue(dir != null && File(dir, "manifest.json").exists())
+        for (edition in listOf("am", "ge")) for ((where, day) in days(edition)) {
+            val stanzas = day.entries.flatMap { it.arke?.split("\n").orEmpty() }
+            assertEquals(where, stanzas.distinct(), stanzas)
+        }
+    }
+
+    @Test
+    fun `the Amharic day carries its feasts and closing reading`() {
+        org.junit.Assume.assumeTrue(dir != null && File(dir, "manifest.json").exists())
+        val all = days("am").map { it.second }
+        assertTrue(all.count { it.feasts.isNotEmpty() } >= 360)
+        assertTrue(all.count { it.monthly.isNotEmpty() } >= 350)
+        assertTrue(all.count { it.readings.isNotEmpty() } >= 340)
+    }
+
+    /** An id an entry used to have must not also be another entry's id that day. */
+    @Test
+    fun `earlier ids lead to one entry`() {
+        org.junit.Assume.assumeTrue(dir != null && File(dir, "manifest.json").exists())
+        for (edition in listOf("am", "ge")) for ((where, day) in days(edition)) {
+            val ids = day.entries.flatMap { listOf(it.id) + it.was }
+            assertEquals(where, ids.distinct(), ids)
+        }
     }
 }

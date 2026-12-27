@@ -29,7 +29,6 @@ class AmharicSearchBenchmarkTest {
                 title = "ክፍል $i $w1",
                 route = "book/$i",
                 haystack = text,
-                folded = AmharicSearch.fold(text),
             )
         }
 
@@ -39,7 +38,6 @@ class AmharicSearchBenchmarkTest {
             val results = AmharicSearch.searchDocs(
                 docs = docs,
                 needle = AmharicSearch.fold(query),
-                matchLen = query.length,
                 labels = labels,
                 rawQuery = query,
             )
@@ -55,7 +53,6 @@ class AmharicSearchBenchmarkTest {
                 AmharicSearch.searchDocs(
                     docs = docs,
                     needle = AmharicSearch.fold(q),
-                    matchLen = q.length,
                     labels = labels,
                     rawQuery = q,
                 )

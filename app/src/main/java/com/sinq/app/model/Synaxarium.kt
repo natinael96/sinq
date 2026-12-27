@@ -28,15 +28,19 @@ data class SynaxariumEntry(
      * index-within-the-day id did, renaming every entry after any change.
      */
     val id: String = "",
+    /** Ids an older edition of the app gave this text, for bookmarks made then. */
+    val was: List<String> = emptyList(),
+    /** The saint or feast, where the book names it over the account. */
+    val title: String? = null,
     val paragraphs: List<SynaxariumParagraph> = emptyList(),
     /** The አርኬ, its stanzas separated by newlines. Null where the day has none. */
     val arke: String? = null,
 ) {
     val text: String get() = paragraphs.joinToString("\n") { it.text }
 
-    /** The first line of the first paragraph — what a bookmark is titled by. */
+    /** The book's own title, or the first line — what a bookmark is titled by. */
     val heading: String
-        get() = paragraphs.firstOrNull()?.text?.substringBefore('።')?.trim().orEmpty()
+        get() = title ?: paragraphs.firstOrNull()?.text?.substringBefore('።')?.trim().orEmpty()
 }
 
 /**
@@ -62,7 +66,8 @@ data class SynaxariumDay(
     val feasts: List<String> = emptyList(),
     /** ወርኀዊ በዓላት — the ones kept on this day of every month. */
     val monthly: List<String> = emptyList(),
-    val reading: SynaxariumReading? = null,
+    /** The scripture the day closes on. Most days have one passage, some have two or three. */
+    val readings: List<SynaxariumReading> = emptyList(),
 )
 
 @Serializable
@@ -70,7 +75,6 @@ data class SynaxariumMonth(
     val month: Int = 0,
     val name: String = "",
     val edition: String = SynaxariumEdition.AMHARIC,
-    val contentVersion: Int = 1,
     val days: List<SynaxariumDay> = emptyList(),
 )
 
@@ -101,7 +105,6 @@ data class SynaxariumEditionMeta(
 
 @Serializable
 data class SynaxariumManifest(
-    val contentVersion: Int = 1,
     val editions: List<SynaxariumEditionMeta> = emptyList(),
     val months: List<SynaxariumMonthMeta> = emptyList(),
 )

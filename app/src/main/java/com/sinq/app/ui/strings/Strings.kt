@@ -77,6 +77,19 @@ interface Strings {
     fun readingPerDay(minutes: String): String
     fun readingCost(verses: String, days: String): String
     val readingKeeping: String
+    val readingBegin: String
+    val readingWholeBible: String
+    val readingSuggested: String
+    val readingOtherPlans: String
+    val readingEnds: String
+    val readingFirst: String
+    val sundayOther: String
+    val prayNext: String
+    val catenaNotice: String
+    val searchPlaces: String
+    val searchReferenceHint: String
+    val noResultsBody: String
+    fun readingPlanLine(minutes: String, days: String): String
     val readingMapTitle: String
     fun readingChaptersOf(read: String, total: String): String
     fun readingBooksDone(n: String): String
@@ -229,7 +242,6 @@ interface Strings {
     val textLarger: String
     fun sectionsCount(count: Int): String
     val gospelTag: String
-    val deviceManufacturer: String
     val journalNoneOfKind: String
     val showAll: String
     fun openHour(name: String): String
@@ -314,15 +326,13 @@ interface Strings {
     fun mahletThisYearOn(date: String): String
     /** An edition that is the order's Amharic: "ትርጉም", or "ትርጉም ፪" when there are several. */
     fun mahletTranslation(n: Int, of: Int): String
-    /** Heading of the list of Telegram posts an order's texts came from. */
-    val mahletReferences: String
+    /** The row at the foot of an order naming where its text came from. */
+    val mahletSource: String
     /** A post folded into the text named before it, being the same text again. */
     val mahletRepeats: String
     fun mahletParts(n: Int): String
     val mahletNone: String
     val mahletSearchHint: String
-    /** Said above the edition pills, which 95 orders carry. */
-    fun mahletEditionsNote(n: Int): String
     val mahletBookTextPlain: String
     fun mahletOrders(n: Int): String
     val mahletToday: String
@@ -334,6 +344,19 @@ interface Strings {
     val mahletTsigeOtherYears: String
     val mahletTsigeOtherYearsBody: String
 
+    // መጽሐፈ ቅዳሴ
+    val kidaseTitle: String
+    val kidaseSubtitle: String
+    val kidaseToday: String
+    val kidaseOfDay: String
+    val kidaseRead: String
+    val kidaseGeezOnly: String
+    val kidasePriest: String
+    val kidaseDeacon: String
+    val kidasePeople: String
+    /** ንፍቅ — the one assisting, before the office. */
+    fun kidaseAssisting(office: String): String
+    fun kidaseTimes(times: Int): String
     val booksTitle: String
     val booksSubtitle: String
     fun booksCount(n: Int): String
@@ -717,6 +740,18 @@ interface Strings {
     val batteryStepAutostartBody: String
     val openSettings: String
     val remindersNotFiringTitle: String
+
+    /** What the checklist of ማስታወሻ አይሰራም? says of this phone. */
+    val alarmChecksTitle: String
+    val alarmCheckHours: String
+    val alarmCheckHoursOn: String
+    val alarmCheckAllowed: String
+    val alarmTestTitle: String
+    val alarmTestBody: String
+    val alarmTestAction: String
+    val alarmTestArmed: String
+    val alarmTestRinging: String
+    val otherPhones: String
     val oemTecnoTitle: String
     val oemTecnoSteps: String
     val oemInfinixTitle: String

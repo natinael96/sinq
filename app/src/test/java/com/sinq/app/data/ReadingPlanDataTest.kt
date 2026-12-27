@@ -45,7 +45,7 @@ class ReadingPlanDataTest {
     }
 
     @Test
-    fun `all three tracks are present`() {
+    fun `the first three tracks are present`() {
         val ids = content.plans.map { it.id }.toSet()
         assertTrue("annual missing", "annual" in ids)
         assertTrue("half missing", "half" in ids)
@@ -79,9 +79,7 @@ class ReadingPlanDataTest {
             for (day in plan.readings) for (r in day.r) for (c in r.chapters) seen += r.b to c
             val dupes = seen.groupingBy { it }.eachCount().filterValues { it > 1 }
             assertTrue("${plan.id} repeats ${dupes.keys.take(3)}", dupes.isEmpty())
-            // The ዳዊት track reads the Psalter; the others read the whole canon.
-            val expected = if (plan.id == "psalter") 150 else 1188
-            assertEquals("${plan.id} chapter total", expected, seen.size)
+            assertEquals("${plan.id} chapter total", CHAPTERS[plan.id], seen.size)
         }
     }
 
@@ -92,7 +90,7 @@ class ReadingPlanDataTest {
         // it a supplement: someone who finished it had still never read Matthew
         // straight through. It reads everything now, and overlapping the day's
         // ግጻዌ is the accepted cost.
-        for (plan in content.plans.filter { it.id != "psalter" }) {
+        for (plan in content.plans.filter { it.id in WHOLE }) {
             val books = plan.readings.flatMap { day -> day.r.map { it.b } }.toSet()
             assertTrue("${plan.id}: the Psalter is missing", "psalms" in books)
             assertTrue("${plan.id}: Matthew is missing", "matthew" in books)
@@ -126,25 +124,59 @@ class ReadingPlanDataTest {
     fun `no day is punishingly long`() {
         // A day that runs far past its budget is where people quit.
         //
-        // Measured against the plan's own average rather than a fixed chapter
-        // count: the packer budgets verses, so a long day is a run of short
-        // chapters and a fixed cap would fail the moment the corpus changed —
-        // which is exactly what it did when the plan grew to the whole canon.
+        // Measured in verses, which is what the plans are packed by and what a
+        // reader feels: ten of the shortest psalms are a lighter day than two
+        // chapters of ኦሪት. A chapter is never split, so one long chapter alone
+        // is as short as its day can be.
         for (plan in content.plans) {
-            val total = plan.readings.sumOf { day -> day.r.sumOf { it.chapterCount } }
-            val average = total.toDouble() / plan.days
-            for (day in plan.readings) {
-                val n = day.r.sumOf { it.chapterCount }
+            val perDay = plan.readings.map { day -> day.r.sumOf { r -> r.chapters.sumOf { verses.getValue(r.b to it) } } }
+            val average = perDay.average()
+            plan.readings.zip(perDay).forEach { (day, n) ->
                 assertTrue(
-                    "${plan.id} day ${day.d} has $n chapters, over 4x the ${"%.1f".format(average)} average",
-                    n <= average * 4,
+                    "${plan.id} day ${day.d} has $n verses, over 3x the ${"%.0f".format(average)} average",
+                    n <= average * 3 || day.r.sumOf { it.chapterCount } == 1,
                 )
             }
         }
     }
 
     @Test
+    fun `the plans already in readers' hands have not moved`() {
+        // Someone is on day 214 of these. If this fails, the plan was repacked:
+        // give the new packing a new id instead.
+        val shipped = content.plans.filter { it.id in setOf("annual", "half", "psalter") }
+        val said = shipped.joinToString("\n") { plan ->
+            plan.id + plan.readings.joinToString("|") { day -> day.r.joinToString(",") { "${it.b}:${it.c}-${it.to}" } }
+        }
+        assertEquals(FINGERPRINT, said.hashCode())
+    }
+
+    @Test
     fun `the plan declares that it carries the day's gitsawe`() {
         assertTrue(content.plans.all { it.withGitsawe })
+    }
+
+    /** (book, chapter) → how many verses it has. */
+    private val verses: Map<Pair<String, Int>, Int> by lazy {
+        val dir = listOf("src/main", "app/src/main").map { File("$it/assets/content/bible/am-1980/books") }.first { it.isDirectory }
+        dir.listFiles()!!.flatMap { file ->
+            val slug = file.nameWithoutExtension.substringAfter('-').let { if (it.startsWith("psalms")) "psalms" else it }
+            val book = Json.parseToJsonElement(file.readText()) as kotlinx.serialization.json.JsonObject
+            (book["chapters"] as kotlinx.serialization.json.JsonArray).mapIndexed { i, c ->
+                (slug to i + 1) to ((c as kotlinx.serialization.json.JsonObject)["verses"] as kotlinx.serialization.json.JsonArray).size
+            }
+        }.toMap()
+    }
+
+    private companion object {
+        val WHOLE = setOf("annual", "half", "two-year")
+
+        /** The year and the six months predate the books only two-year has. */
+        val CHAPTERS = mapOf(
+            "annual" to 1188, "half" to 1188, "two-year" to 1610, "psalter" to 150, "psalter-month" to 150,
+            "gospels" to 89, "acts" to 28, "epistles" to 121, "new-testament" to 260,
+            "torah" to 187, "prophets" to 250, "wisdom" to 121, "kufale-enoch" to 74, "tobit-ezra" to 213,
+        )
+        const val FINGERPRINT = 1073404909
     }
 }

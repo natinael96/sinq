@@ -74,7 +74,10 @@ fun NavGraphBuilder.settingsGraph(
         )
     }
     composable("battery") {
-        BatteryHelpScreen(onBack = { navController.popBackStack() })
+        BatteryHelpScreen(
+            onBack = { navController.popBackStack() },
+            onOpenModes = { navController.navigate("modes") { launchSingleTop = true } },
+        )
     }
     composable("mode/{modeId}") { backStackEntry ->
         val modeId = backStackEntry.arguments?.getString("modeId") ?: return@composable

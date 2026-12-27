@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Button
@@ -52,7 +54,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -71,6 +72,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -197,13 +199,11 @@ fun CollapsibleHeader(
 // ── Surfaces ─────────────────────────────────────────────────────────────────
 
 /**
- * The one card in the app: same radius, same hairline, same padding, whether or
- * not it is tappable.
+ * The one card in the app: same radius, same padding, whether or not it is
+ * tappable, set on the page by its colour alone.
  *
- * It stays flat — no elevation. On the ivory ground a shadow only muddies the
- * warm paper tone, and on the dark green one it is invisible anyway; the surface
- * step and the outline already carry the separation, and neither costs a
- * shadow-rendering pass on a low-end device.
+ * No line around it and no shadow under it. A line is only ever a hairline
+ * between two rows of the same card.
  */
 /**
  * The app's name, small, at the top of a root page.
@@ -309,8 +309,6 @@ fun SinqCard(
     enabled: Boolean = true,
     /** Draw attention to this card without changing its shape or size. */
     accented: Boolean = false,
-    /** ቤት, መጻሕፍት and ቅንብሮች set their cards on the page by colour alone, with no line around them. */
-    bordered: Boolean = true,
     contentPadding: androidx.compose.foundation.layout.PaddingValues =
         androidx.compose.foundation.layout.PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg),
     fillMaxHeight: Boolean = false,
@@ -319,16 +317,15 @@ fun SinqCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val motion = LocalMotion.current
-    val border by animateColorAsState(
-        targetValue = if (accented) MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
-        else MaterialTheme.colorScheme.outlineVariant,
-        animationSpec = motion.spec(Motion.standard),
-        label = "cardBorder",
-    )
     // On ትጋት's pure black the usual card is all but black itself, and with no
     // line around it there would be nothing left to see.
     val scheme = MaterialTheme.colorScheme
-    val fill = if (!bordered && scheme.background == Color.Black) scheme.surfaceContainerHighest else scheme.surface
+    val plain = if (scheme.background == Color.Black) scheme.surfaceContainerHighest else scheme.surface
+    val fill by animateColorAsState(
+        targetValue = if (accented) scheme.secondary.copy(alpha = 0.10f).compositeOver(plain) else plain,
+        animationSpec = motion.spec(Motion.standard),
+        label = "cardFill",
+    )
     val body: @Composable () -> Unit = {
         Column(
             modifier = Modifier
@@ -346,7 +343,6 @@ fun SinqCard(
             modifier = modifier.fillMaxWidth(),
             shape = shape,
             color = fill,
-            border = if (bordered) BorderStroke(1.dp, border) else null,
             content = body,
         )
     } else {
@@ -354,7 +350,6 @@ fun SinqCard(
             modifier = modifier.fillMaxWidth(),
             shape = shape,
             color = fill,
-            border = if (bordered) BorderStroke(1.dp, border) else null,
             content = body,
         )
     }
@@ -437,6 +432,20 @@ fun HeroCard(
             content = body,
         )
     }
+}
+
+/** The one thing to do from a [HeroCard]: gold on the green, the width of the card. */
+@Composable
+fun HeroButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = sinqColors.onHeroGold,
+            contentColor = sinqColors.hero,
+        ),
+    ) { Text(label, textAlign = TextAlign.Center) }
 }
 
 /** The app's divider: one weight, one colour, everywhere. */
@@ -592,18 +601,18 @@ fun SinqPrimaryButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp),
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm),
+        shape = CircleShape,
+        contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.sm),
         content = content,
     )
 }
 
 /**
- * Outlined button for secondary, independent actions (e.g. "+ Add Habit", "+ Add Vow").
- * Enforces a 48dp minimum touch target with gold-tinted border and optional leading vector icon.
+ * Soft pill for secondary, independent actions (e.g. "+ Add Habit", "+ Add Vow"):
+ * a gold tint behind the words, a 48dp target, an optional leading icon.
  */
 @Composable
-fun SinqOutlinedButton(
+fun SinqSoftButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -611,14 +620,15 @@ fun SinqOutlinedButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val gold = MaterialTheme.colorScheme.secondary
-    OutlinedButton(
+    Button(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp),
         enabled = enabled,
         shape = CircleShape,
-        border = BorderStroke(1.dp, gold.copy(alpha = 0.62f)),
-        colors = ButtonDefaults.outlinedButtonColors(
+        colors = ButtonDefaults.buttonColors(
+            containerColor = gold.copy(alpha = 0.14f),
             contentColor = MaterialTheme.colorScheme.onBackground,
+            disabledContainerColor = gold.copy(alpha = 0.06f),
         ),
         contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm),
     ) {
@@ -677,7 +687,6 @@ fun SinqTimePickerDialog(
                 .fillMaxWidth(0.92f),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             tonalElevation = 6.dp,
         ) {
             Column(
@@ -859,9 +868,8 @@ fun <T> EditionMenu(
  * short passage longer than the passage, and chips wrap so a third one costs a
  * line only when it needs one.
  *
- * One that stays inside the app is filled in the page's gold; one that leaves is
- * left unfilled, ringed in the page's own outline, and carries the mark that
- * says so. That is the distinction plain rows did not draw.
+ * One that stays inside the app is tinted in the page's gold; one that leaves is
+ * tinted grey and carries the mark that says so.
  */
 @Composable
 fun DoorChip(
@@ -870,7 +878,7 @@ fun DoorChip(
     onClick: () -> Unit,
     external: Boolean = false,
     /**
-     * Outlined and muted, for a chip that undoes rather than opens — አቁም
+     * Grey and muted, for a chip that undoes rather than opens — አቁም
      * beside ካርታው. It is not painted in the error colour: stopping a plan is
      * a decision, not a mistake, and what was read is kept either way.
      */
@@ -882,11 +890,8 @@ fun DoorChip(
     Row(
         modifier = Modifier
             .clip(CircleShape)
-            .background(if (plain) Color.Transparent else gold.copy(alpha = 0.10f))
-            .border(
-                width = 1.dp,
-                color = if (plain) MaterialTheme.colorScheme.outlineVariant else gold.copy(alpha = 0.42f),
-                shape = CircleShape,
+            .background(
+                if (plain) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f) else gold.copy(alpha = 0.14f),
             )
             .clickable(onClick = onClick)
             .semantics { role = Role.Button }
@@ -935,14 +940,9 @@ fun SelectPill(
 ) {
     val motion = LocalMotion.current
     val background by animateColorAsState(
-        targetValue = if (selected) sinqColors.hero else Color.Transparent,
+        targetValue = if (selected) sinqColors.hero else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
         animationSpec = motion.spec(Motion.fast),
         label = "pillBackground",
-    )
-    val border by animateColorAsState(
-        targetValue = if (selected) sinqColors.hero else MaterialTheme.colorScheme.outlineVariant,
-        animationSpec = motion.spec(Motion.fast),
-        label = "pillBorder",
     )
     val content by animateColorAsState(
         targetValue = if (selected) sinqColors.onHero else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -954,7 +954,6 @@ fun SelectPill(
             .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(background)
-            .border(1.dp, border, CircleShape)
             // `selectable` (not `clickable`) so the selected state reaches
             // TalkBack — it must never be carried by the fill colour alone.
             .selectable(selected = selected, onClick = onClick)
@@ -962,6 +961,151 @@ fun SelectPill(
         contentAlignment = Alignment.Center,
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+    }
+}
+
+/**
+ * One choice out of two to four, all of them in view: a track with the chosen
+ * one raised on it. For switching what a page shows — a service, a testament, a
+ * language — where [SelectPill] is for filtering a list.
+ */
+@Composable
+fun <T> SwitchBar(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val motion = LocalMotion.current
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .background(scheme.onSurface.copy(alpha = 0.07f))
+            .padding(Spacing.xs)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        options.forEach { (value, label) ->
+            val on = value == selected
+            val fill by animateColorAsState(
+                targetValue = if (on) sinqColors.hero else Color.Transparent,
+                animationSpec = motion.spec(Motion.fast),
+                label = "switchFill",
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(CircleShape)
+                    .background(fill)
+                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(value) })
+                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (on) sinqColors.onHero else scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Related rows in one card, a hairline between each and the next. Each entry of
+ * [rows] draws one; leave out a row that does not apply rather than passing an
+ * empty one, or its hairline stays behind.
+ */
+@Composable
+fun RowGroup(
+    rows: List<@Composable () -> Unit>,
+    modifier: Modifier = Modifier,
+) {
+    if (rows.isEmpty()) return
+    SinqCard(modifier, contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
+        rows.forEachIndexed { i, row ->
+            if (i > 0) SinqDivider()
+            row()
+        }
+    }
+}
+
+/** One line of the ⋮ menu. */
+data class MenuAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+
+/** ⋮ — what a page can do beyond the thing it is for. */
+@Composable
+fun OverflowMenu(actions: List<MenuAction>) {
+    if (actions.isEmpty()) return
+    val s = LocalStrings.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Outlined.MoreVert, contentDescription = s.moreActions, modifier = Modifier.size(IconSize.medium))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            actions.forEach { action ->
+                DropdownMenuItem(
+                    text = { Text(action.label) },
+                    leadingIcon = { Icon(action.icon, contentDescription = null, modifier = Modifier.size(IconSize.medium)) },
+                    onClick = { open = false; action.onClick() },
+                )
+            }
+        }
+    }
+}
+
+/** A sheet from the bottom: a title, what it is about, and room for the keyboard. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SinqSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(horizontal = Spacing.screen)
+                .padding(bottom = Spacing.xxl),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(Spacing.md))
+            content()
+        }
+    }
+}
+
+/**
+ * One row of a card too long to compose at once: a lazy list draws each row
+ * with this, and together they make the one card [RowGroup] would.
+ */
+@Composable
+fun GroupedRow(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val top = if (first) 20.dp else 0.dp
+    val bottom = if (last) 20.dp else 0.dp
+    Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(top, top, bottom, bottom),
+        color = if (scheme.background == Color.Black) scheme.surfaceContainerHighest else scheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = Spacing.lg)) {
+            if (!first) SinqDivider()
+            content()
+        }
     }
 }
 
@@ -1202,7 +1346,7 @@ fun PeriodStepper(
  * It was two bare text buttons in the muted ink, pushed to the far corners of
  * a full-width row — the least emphatic thing on a page whose whole business is
  * moving through chapters, and the two readers carried a copy each. One pair of
- * doors now, in the same gold-ringed shape as every other door in the app, each
+ * doors now, in the same gold-tinted shape as every other door in the app, each
  * naming the chapter it opens rather than saying "next".
  *
  * The pair holds its sides: at the first chapter the ‹ side is empty rather
@@ -1257,8 +1401,7 @@ private fun StepperHalf(
     Row(
         modifier = modifier
             .clip(CircleShape)
-            .background(gold.copy(alpha = 0.10f))
-            .border(1.dp, gold.copy(alpha = 0.42f), CircleShape)
+            .background(gold.copy(alpha = 0.14f))
             .clickable(onClick = onClick)
             .semantics { role = Role.Button }
             .heightIn(min = 48.dp)

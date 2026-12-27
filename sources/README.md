@@ -8,6 +8,9 @@ Preserve raw transcriptions and their provenance. Put scan corrections in explic
 |---|---|---|
 | `books/` | 37 source JSON files used with curated/merged intermediates to build the church-book shelf | `build_books.py` |
 | `sinksar/am/`, `sinksar/ge/` | Thirteen source months per Synaxarium edition | `build_sinksar.py` |
+| `text-corrections.json` | Misprints put right in the Synaxarium, per edition: whole words and phrases. The scans themselves stay as they were | `build_sinksar.py` |
+| `kidase/am/`, `kidase/ge/` | መጽሐፈ ቅዳሴ as scanned, in Amharic and Ge'ez | `build_kidase.py` |
+| `kidase/corrections.json` | Misprints put right in the ቅዳሴ | `build_kidase.py` |
 | `gitsawe/` | Preserved lectionary master, structure, month/part splits and supporting material | `split_gitsawe_*.py`, four `import_gitsawe_*.py` scripts |
 | `hours/` | Built-in Agpeya psalm/gospel mapping | `extract_content.py` |
 | `generated/` | Merged book intermediates | `merge_seatat.py`, `merge_tsige.py`, `merge_tselot_nebiyat.py` |

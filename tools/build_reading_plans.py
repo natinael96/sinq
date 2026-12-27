@@ -37,6 +37,7 @@ def load():
             continue
         books.append({
             "id": c["id"], "slug": c["slug"], "testament": c["testament"],
+            "section": c.get("section"),
             "order": c["order"], "chapters": b["chapters"], "verses": b["verses"],
         })
     return books, json.load(open(os.path.join(BIBLE, "am-1980/meta.json"), encoding="utf-8"))
@@ -169,6 +170,34 @@ def build(u, days, plan_id, title, subtitle):
     }
 
 
+# Shorter ways in. A year is a long promise to make on the first day, so these
+# read one part of Scripture each, in canonical order, and finish.
+#
+# (id, title, subtitle, days, which books). Ids are what a reader's progress is
+# kept under: never rename one, and never repack one that has shipped.
+NEW_TESTAMENT = {"Gospel", "Acts", "PaulineEpistle", "GeneralEpistle", "Revelation"}
+PARTS = [
+    ("two-year", "የሁለት ዓመት ንባብ", "መጽሐፍ ቅዱስ በሙሉ፣ በሁለት ዓመት", 720, lambda b: True),
+    ("new-testament", "የአዲስ ኪዳን ንባብ", "ከማቴዎስ ወንጌል እስከ ዮሐንስ ራዕይ", 90,
+     lambda b: b["section"] in NEW_TESTAMENT),
+    ("gospels", "የአራቱ ወንጌላት ንባብ", "ማቴዎስ፣ ማርቆስ፣ ሉቃስ፣ ዮሐንስ", 30, lambda b: b["section"] == "Gospel"),
+    ("acts", "የሐዋርያት ሥራ ንባብ", "በየቀኑ አንድ ምዕራፍ", 28, lambda b: b["section"] == "Acts"),
+    ("epistles", "የመልእክታት ንባብ", "ከሮሜ እስከ ይሁዳ መልእክት", 45,
+     lambda b: b["section"] in {"PaulineEpistle", "GeneralEpistle"}),
+    ("torah", "የኦሪት ንባብ", "አምስቱ የኦሪት መጻሕፍት", 60, lambda b: b["section"] == "Pentateuch"),
+    ("prophets", "የነቢያት ንባብ", "ከኢሳይያስ እስከ ሚልክያስ", 90,
+     lambda b: b["section"] in {"MajorProphet", "MinorProphet"}),
+    ("wisdom", "የጥበብ መጻሕፍት ንባብ", "ምሳሌ፣ መክብብ፣ መኃልይ፣ ጥበብ፣ ሲራክ", 60,
+     lambda b: b["slug"] in {"proverbs", "ecclesiastes", "song-of-solomon", "wisdom-of-solomon", "sirach"}),
+    ("kufale-enoch", "የኩፋሌና የሄኖክ ንባብ", "መጽሐፈ ኩፋሌ እና መጽሐፈ ሄኖክ", 40,
+     lambda b: b["slug"] in {"kufale", "enoch"}),
+    # The year and the six months were packed before these books were bundled.
+    ("tobit-ezra", "የጦቢት፣ የሲራክና የመቃብያን ንባብ", "ከመጽሐፈ ጦቢት እስከ ዕዝራ ካልዕ", 90,
+     lambda b: b["section"] == "Deuterocanonical"),
+    ("psalter-month", "ዳዊት በአንድ ወር", "መቶ ሃምሳው መዝሙር በ፴ ቀን", 30, lambda b: b["id"] == "PSA"),
+]
+
+
 def main():
     books, _ = load()
     core = corpus(books)
@@ -181,16 +210,30 @@ def main():
         build(u, 180, "half", "የስድስት ወር ንባብ", "መጽሐፍ ቅዱስ በሙሉ፣ በስድስት ወር"),
         build_psalter(psalter_units(books)),
     ]
-    # The psalter track reads its own corpus, so each plan is checked against
-    # the one it was built from rather than against the shared total.
-    psalter_ch = len(psalter_units(books))
-    psalter_v = sum(v for _, _, v in psalter_units(books))
+    corpora = {"psalter": psalter_units(books)}
+    for plan_id, title, subtitle, days, wanted in PARTS:
+        corpora[plan_id] = units([b for b in core if wanted(b)])
+        plans.append(build(corpora[plan_id], days, plan_id, title, subtitle))
+    # A plan that has shipped stays as it shipped, whatever this script would
+    # pack today: readers are partway through it, and their days are numbered.
+    # (The year and the six months predate 27 of the books now bundled.)
+    shipped = {}
+    if os.path.exists(OUT):
+        shipped = {p["id"]: p for p in json.load(open(OUT, encoding="utf-8"))["plans"]}
+    plans = [shipped.get(p["id"], p) for p in plans]
+
+    # Most tracks read a part, so each plan is checked against the corpus it was
+    # built from rather than against the shared total.
     for p in plans:
-        want_ch, want_v = (psalter_ch, psalter_v) if p["id"] == "psalter" else (total_ch, total_v)
+        if p["id"] in shipped:
+            print(f"  {p['id']:14s} {p['days']:3d} days  kept as shipped")
+            continue
+        read = corpora.get(p["id"], u)
+        want_ch, want_v = len(read), sum(v for _, _, v in read)
         ch = sum(len(range(r["c"], r["to"] + 1)) for d in p["readings"] for r in d["r"])
         assert ch == want_ch, f"{p['id']}: {ch} chapters packed, expected {want_ch}"
         longest = max(len([1 for r in d["r"] for _ in range(r["c"], r["to"] + 1)]) for d in p["readings"])
-        print(f"  {p['id']:8s} {p['days']:3d} days  {ch} ch  ~{ch / p['days']:.2f} ch/day  "
+        print(f"  {p['id']:14s} {p['days']:3d} days  {ch} ch  ~{ch / p['days']:.2f} ch/day  "
               f"~{want_v / p['days']:.0f} v/day  longest day {longest} ch")
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

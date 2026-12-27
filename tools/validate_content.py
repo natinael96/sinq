@@ -125,6 +125,10 @@ def collect_section_ids() -> dict[str, list[str]]:
     return ids
 
 
+AMHARIC_ONLY = re.compile(r"(?:^|[፡\s])(?:ነው|ነበር|ናቸው|ስለዚህ|እንዲህ|ከዚህም)(?=[፡።፤፣\s]|$)")
+GEEZ_ONLY = re.compile(r"(?:^|[፡\s])(?:ውእቱ|ወእምዝ|ወሶበ|ወይቤሎ|ምስሌነ|ኀቤሁ)(?=[፡።፤፣\s]|$)")
+
+
 def check_synaxarium() -> None:
     """Both editions of the ስንክሳር, and the structure the reader draws by.
 
@@ -139,7 +143,6 @@ def check_synaxarium() -> None:
         return
     manifest = load("sinksar", "manifest.json")
     if manifest:
-        check_version("sinksar/manifest.json", manifest)
         codes = [e.get("code") for e in manifest.get("editions", [])]
         if codes != ["am", "ge", "en"]:
             fail(f"sinksar/manifest.json: editions are {codes}, expected ['am', 'ge', 'en']")
@@ -173,6 +176,7 @@ def check_synaxarium() -> None:
                 if not d.get("entries"):
                     fail(f"{where}: no entries")
 
+                stanzas = set()
                 ids = [e.get("id") for e in d.get("entries", [])]
                 if len(ids) != len(set(ids)):
                     # A bookmark points at one of these; a repeat would make a
@@ -184,23 +188,34 @@ def check_synaxarium() -> None:
                 for e in d.get("entries", []):
                     entries += 1
                     paras = e.get("paragraphs", [])
-                    if not paras:
-                        fail(f"{where} entry {e.get('id')}: no paragraphs")
+                    if not paras and not e.get("arke"):
+                        fail(f"{where} entry {e.get('id')}: neither account nor hymn")
                     for para in paras:
                         if edition != "en":
                             check_text(f"{where} entry {e.get('id')}", para.get("text", ""))
+                        # The two books were once mixed. A Ge'ez day never says
+                        # ነው or ነበር, nor an Amharic account ውእቱ or ወእምዝ.
+                        if edition == "ge" and AMHARIC_ONLY.search(para.get("text", "")):
+                            fail(f"{where} paragraph {para.get('n')}: Amharic in the Ge'ez book")
+                        if edition == "am" and GEEZ_ONLY.search(para.get("text", "")):
+                            fail(f"{where} paragraph {para.get('n')}: Ge'ez in the Amharic book")
                     hymn = e.get("arke")
                     if hymn is not None:
                         arke += 1
                         if not hymn.strip():
                             fail(f"{where} entry {e.get('id')}: empty አርኬ")
-                        elif edition != "en" and not hymn.lstrip().startswith("ሰላ"):
-                            # The hymn is the salutation. Anything else here
-                            # means the block typing slipped.
-                            fail(f"{where} entry {e.get('id')}: አርኬ does not open with ሰላም")
+                        elif edition != "en":
+                            # Hymns are Ge'ez verse in both books. Prose here,
+                            # or the same stanza twice in a day, means the
+                            # block typing slipped.
+                            for stanza in hymn.split("\n"):
+                                if stanza in stanzas:
+                                    fail(f"{where} entry {e.get('id')}: አርኬ printed twice in the day")
+                                stanzas.add(stanza)
+                                if AMHARIC_ONLY.search(stanza):
+                                    fail(f"{where} entry {e.get('id')}: Amharic prose set as አርኬ")
 
-                reading = d.get("reading")
-                if reading is not None:
+                for reading in d.get("readings", []):
                     readings += 1
                     if not reading.get("text", "").strip():
                         fail(f"{where}: reading with no text")
@@ -501,6 +516,48 @@ def check_mahlet() -> None:
           f"{from_gitsawe} from the ግጻዌ), {parts} parts, {editions} editions")
 
 
+def check_kidase() -> None:
+    """The missal: every text the index lists exists, numbers only rise, the red
+    lies inside the words, and every "see" lands on a text that edition has."""
+    index = load("kidase", "index.json")
+    if index is None:
+        return
+    listed = {(c, m["id"]) for g in index["groups"] for m in g["texts"] for c in m["title"]}
+    texts = {key: load("kidase", key[0], f"{key[1]}.json") for key in sorted(listed)}
+    on_disk = {(c, f[:-5]) for c in ("am", "ge") for f in os.listdir(os.path.join(CONTENT, "kidase", c))}
+    if on_disk != listed:
+        fail(f"kidase: files and index disagree on {sorted(on_disk ^ listed)}")
+    lines = 0
+    for (code, tid), data in texts.items():
+        where = f"kidase/{code}/{tid}"
+        if data is None:
+            continue
+        ids = [s["id"] for s in data["sections"]]
+        if len(ids) != len(set(ids)):
+            fail(f"{where}: duplicate section ids")
+        for s in data["sections"]:
+            if not s["title"] or not s["lines"]:
+                fail(f"{where} {s['id']}: no title or no lines")
+            last = 0
+            for x in s["lines"]:
+                lines += 1
+                here = f"{where} {s['id']} line {x.get('n', '-')}"
+                check_text(here, x["text"])
+                if x.get("n", last + 1) <= last:
+                    fail(f"{here}: numbered after {last}")
+                last = x.get("n", last)
+                end = 0
+                for a, b in x.get("red", []):
+                    if not end <= a < b <= len(x["text"]):
+                        fail(f"{here}: red {a}-{b} outside the words")
+                    end = b
+                if "see" in x and (code, x["see"]["text"]) not in listed:
+                    fail(f"{here}: sends the reader to {x['see']['text']}, which is not there")
+                if code == "ge" and AMHARIC_ONLY.search(x["text"]):
+                    fail(f"{here}: Amharic in the Ge'ez book")
+    print(f"kidase: {len(texts)} texts, {lines} lines")
+
+
 def check_corpus_db():
     import sqlite3
     db_path = os.path.join(ROOT, "app", "src", "main", "assets", "database", "sinq_corpus.db")
@@ -540,6 +597,7 @@ def main() -> int:
     check_wudase()
     check_books()
     check_mahlet()
+    check_kidase()
     check_corpus_db()
     check_id_stability(ids, args.update_snapshot)
 

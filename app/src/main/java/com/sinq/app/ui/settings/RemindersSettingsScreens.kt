@@ -463,7 +463,6 @@ fun ReminderSplitCard(
     onClickConfig: (() -> Unit)? = null,
 ) {
     SinqCard(
-        bordered = false,
         modifier = modifier.fillMaxWidth(),
         accented = checked,
         contentPadding = PaddingValues(0.dp),
@@ -688,7 +687,7 @@ fun RemindersSettingsScreen(
                 // while the hours those modes point at lived in another branch
                 // of Settings entirely.
                 SectionHeader(s.settingsGroupPrayer)
-                SinqCard(bordered = false, contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
+                SinqCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
                     NavRow(
                         s.manageHours,
                         onOpenHours,
@@ -713,7 +712,7 @@ fun RemindersSettingsScreen(
                     com.sinq.app.data.AlarmSound.RINGTONE -> s.soundRingtone
                     com.sinq.app.data.AlarmSound.NOTIFICATION -> s.soundNotification
                 }
-                SinqCard(bordered = false, contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
+                SinqCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
                     NavRow(
                         title = s.alarmSection,
                         subtitle = listOfNotNull(
@@ -866,7 +865,7 @@ fun RemindersSettingsScreen(
 
                 Spacer(Modifier.height(Spacing.lg))
                 SectionHeader(s.remindersGroupGiving)
-                SinqCard(bordered = false, contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
+                SinqCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
                     NavRow(
                         s.settingsAlmsReminder,
                         { onOpenSpecialHabit(com.sinq.app.reminders.SpecialHabit.ALMS) },

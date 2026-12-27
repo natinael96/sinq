@@ -24,7 +24,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import com.sinq.app.ui.common.SinqDestructiveButton
-import com.sinq.app.ui.common.SinqOutlinedButton
+import com.sinq.app.ui.common.SinqSoftButton
 import com.sinq.app.ui.common.SinqPrimaryButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -231,7 +231,7 @@ fun ManageHoursScreen(
             }
             item {
                 Spacer(Modifier.height(Spacing.md))
-                SinqOutlinedButton(onClick = { creating = true }, leadingIcon = Icons.Outlined.Add) {
+                SinqSoftButton(onClick = { creating = true }, leadingIcon = Icons.Outlined.Add) {
                     Text(s.newHour)
                 }
                 Spacer(Modifier.height(Spacing.huge))
@@ -367,7 +367,7 @@ private fun HourRow(
                     hidden -> s.hiddenHourNote
                     entries.size > 1 -> entries.joinToString(" · ") { "%02d:%02d".format(it.hour, it.minute) }
                     entry == null -> s.daysSummaryDaily
-                    else -> daysSummary(entry.days, s.dayLabels, s.daysSummaryDaily, s.noDaySelected)
+                    else -> daysSummary(entry.days, s.weekdayNames, s.daysSummaryDaily, s.noDaySelected)
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = dim,
