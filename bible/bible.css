@@ -1,0 +1,897 @@
+/* =========================================================
+   Sinq · Holy Bible & Patristic Commentary
+   Design: manuscript reader — text is the hero.
+   Palette inherits from the site's liturgical design system.
+   ========================================================= */
+
+/* ---- Verse font scale (adjusted by A- / A+ controls) --- */
+:root {
+  --verse-font-size: 1.18rem;
+  --verse-line-height: 1.92;
+  --en-verse-font-size: 1.03rem;
+  --reader-max: 680px;
+  --panel-w: 480px;
+  --bar-h: 56px;
+
+  /* Liturgical reds */
+  --rubric: #9B2020;
+  --rubric-dark: #E07070;
+
+  /* Transitions */
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ---- Page shell ----------------------------------------- */
+.bible-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ---- Top bar -------------------------------------------- */
+.bible-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--bar-h);
+  background: var(--hero);
+  border-bottom: 1px solid rgba(228, 188, 90, 0.20);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .bible-header {
+    background: rgba(11, 22, 18, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}
+:root[data-theme="dark"] .bible-header {
+  background: rgba(11, 22, 18, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.bible-header-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  height: 100%;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Brand mark */
+.bible-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  flex-shrink: 0;
+  opacity: 0.9;
+  transition: opacity 0.15s;
+}
+.bible-brand:hover { opacity: 1; }
+
+.bible-brand-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+
+.bible-brand-title {
+  font-family: "Sinq Ethiopic", Georgia, serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--gold-lit);
+  white-space: nowrap;
+}
+
+/* Divider between brand and controls */
+.bible-header-sep {
+  width: 1px;
+  height: 20px;
+  background: rgba(228, 188, 90, 0.2);
+  flex-shrink: 0;
+}
+
+/* Controls row */
+.bible-controls {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* --- Selects --- */
+.bible-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: rgba(255, 255, 255, 0.07);
+  color: #D4E8DF;
+  border: 1px solid rgba(228, 188, 90, 0.22);
+  padding: 5px 26px 5px 10px;
+  border-radius: 6px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23E4BC5A' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  transition: border-color 0.15s, background 0.15s;
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bible-select:hover {
+  border-color: var(--gold-lit);
+  background-color: rgba(255, 255, 255, 0.11);
+}
+.bible-select:focus {
+  outline: 2px solid rgba(228, 188, 90, 0.5);
+  outline-offset: 1px;
+  border-color: var(--gold-lit);
+}
+.bible-select option, .bible-select optgroup {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* --- Translation pills --- */
+.bible-pills {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(228, 188, 90, 0.22);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 1px;
+  flex-shrink: 0;
+}
+.bible-pill {
+  border: none;
+  background: transparent;
+  color: rgba(212, 232, 223, 0.7);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+.bible-pill:hover { color: #D4E8DF; }
+.bible-pill.active {
+  background: var(--gold-lit);
+  color: #0E3B31;
+}
+
+/* --- Font size group --- */
+.font-size-group {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(228, 188, 90, 0.22);
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.font-size-btn {
+  background: transparent;
+  border: none;
+  color: rgba(212, 232, 223, 0.8);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 5px 9px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+  line-height: 1;
+}
+.font-size-btn:hover {
+  background: rgba(228, 188, 90, 0.18);
+  color: var(--gold-lit);
+}
+.font-size-btn:first-child { border-right: 1px solid rgba(228, 188, 90, 0.2); }
+
+/* --- Icon buttons (theme, guide) --- */
+.bible-nav-btn,
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  background: transparent;
+  border: 1px solid rgba(228, 188, 90, 0.2);
+  color: rgba(212, 232, 223, 0.7);
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+.bible-nav-btn:hover,
+.theme-toggle-btn:hover {
+  border-color: rgba(228, 188, 90, 0.5);
+  color: var(--gold-lit);
+}
+.bible-nav-btn span,
+.theme-toggle-btn span { display: none; }
+
+/* Push theme button to far right */
+.bible-controls-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ---- Main layout ---------------------------------------- */
+.bible-container {
+  flex: 1;
+  width: 100%;
+}
+
+.bible-reader {
+  max-width: var(--reader-max);
+  margin: 0 auto;
+  padding: 48px 24px 96px;
+}
+
+/* ---- Chapter heading ------------------------------------ */
+.chapter-header {
+  margin-bottom: 48px;
+  text-align: center;
+}
+
+.chapter-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.chapter-title {
+  font-family: "Sinq Ethiopic", Georgia, serif;
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--brand);
+  margin: 0 0 8px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .chapter-title { color: var(--gold-lit); }
+}
+:root[data-theme="dark"] .chapter-title { color: var(--gold-lit); }
+
+.chapter-subtitle {
+  font-size: 0.88rem;
+  color: var(--muted);
+  margin: 0;
+  font-style: italic;
+  letter-spacing: 0.01em;
+}
+
+/* Chapter nav row */
+.chapter-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.chapter-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.chapter-nav-btn:hover:not(:disabled) {
+  color: var(--brand);
+  border-color: var(--gold);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .chapter-nav-btn:hover:not(:disabled) { color: var(--gold-lit); }
+}
+:root[data-theme="dark"] .chapter-nav-btn:hover:not(:disabled) { color: var(--gold-lit); }
+.chapter-nav-btn:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+}
+
+/* Commentary affordance hint */
+.commentary-tip-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.73rem;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+.commentary-tip-badge svg { color: var(--gold); flex-shrink: 0; }
+
+/* ---- Verses: manuscript style --------------------------- */
+/*
+  No box per verse. The passage reads as a continuous text block.
+  Verse number is a liturgical red superscript, inline with the text.
+  Tapping/clicking anywhere in a verse-paragraph opens commentary.
+*/
+.verses-list {
+  display: block;
+}
+
+/* The wrapper div rendered by JS for each verse */
+.verse-item {
+  display: inline;
+  cursor: pointer;
+}
+
+/* Verse number: rubricated superscript */
+.verse-num {
+  display: inline;
+  font-family: "Sinq Ethiopic", serif;
+  font-size: 0.78em;
+  font-weight: 700;
+  color: var(--rubric);
+  vertical-align: super;
+  line-height: 0;
+  margin-right: 0.18em;
+  user-select: none;
+  transition: color 0.15s;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .verse-num { color: var(--rubric-dark); }
+}
+:root[data-theme="dark"] .verse-num { color: var(--rubric-dark); }
+
+/* Verse body: inline */
+.verse-body { display: inline; }
+
+.verse-text-amharic {
+  display: inline;
+  font-family: "Sinq Ethiopic", "Noto Sans Ethiopic", serif;
+  font-size: var(--verse-font-size);
+  line-height: var(--verse-line-height);
+  color: var(--ink);
+}
+
+.verse-text-english {
+  display: inline;
+  font-family: Georgia, Cambria, "Times New Roman", serif;
+  font-size: var(--en-verse-font-size);
+  line-height: 1.72;
+  color: var(--muted);
+}
+.mode-english .verse-text-english {
+  color: var(--ink);
+  font-size: var(--verse-font-size);
+}
+
+/* Space between verses */
+.verse-item::after {
+  content: " ";
+  white-space: pre;
+}
+
+/* Verse highlight on hover: subtle background wash via ::before on the parent */
+/* We use a wrapper approach: each verse-item wraps a <span class="verse-wrap"> */
+.verse-wrap {
+  border-radius: 3px;
+  transition: background 0.15s;
+  padding: 1px 2px;
+  margin: -1px -2px;
+}
+.verse-wrap:hover {
+  background: rgba(232, 196, 107, 0.12);
+}
+.verse-wrap.selected {
+  background: rgba(232, 196, 107, 0.18);
+}
+
+/* In parallel mode, show verses in their own paragraph blocks */
+.mode-parallel .verse-item {
+  display: block;
+  margin-bottom: 1.5em;
+}
+.mode-parallel .verse-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mode-parallel .verse-text-amharic,
+.mode-parallel .verse-text-english {
+  display: block;
+}
+.mode-parallel .verse-item::after { content: ""; }
+.mode-parallel .verse-wrap { padding: 8px 10px; border-radius: 6px; }
+
+/* The book-icon commentary hint per verse — hidden, shown on hover */
+.verse-action-hint { display: none; }
+
+/* ---- Bottom navigation ---------------------------------- */
+.chapter-bottom-nav {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 56px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---- Main layout & Dual-Pane Workspace ----------------- */
+.bible-workspace {
+  flex: 1;
+  display: flex;
+  width: 100%;
+  min-height: calc(100vh - var(--bar-h));
+  position: relative;
+  background: var(--bg);
+}
+
+/* Left Pane: Scripture Reader */
+.pane-scripture {
+  flex: 1 1 50%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 44px 36px 96px;
+  overflow-y: auto;
+}
+
+.bible-reader {
+  max-width: 660px;
+  margin: 0 auto;
+}
+
+/* When commentary is closed in desktop, scripture expands gently */
+.bible-workspace.commentary-closed .pane-scripture {
+  flex: 1 1 100%;
+  max-width: 100%;
+}
+.bible-workspace.commentary-closed .bible-reader {
+  max-width: 760px;
+}
+
+/* Right Pane: Patristic Commentary (Equal Partner / Half of the page) */
+.pane-commentary {
+  flex: 1 1 50%;
+  min-width: 380px;
+  max-width: 50%;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: var(--bar-h);
+  height: calc(100vh - var(--bar-h));
+  overflow: hidden;
+  box-shadow: -4px 0 24px rgba(20, 35, 29, 0.04);
+}
+
+/* When commentary pane is collapsed by the user */
+.bible-workspace.commentary-closed .pane-commentary {
+  display: none;
+}
+
+/* Mobile-only drag handle */
+.commentary-drag-handle { display: none; }
+
+/* Mobile backdrop */
+.commentary-backdrop { display: none; }
+
+/* Commentary: Top bar */
+.commentary-topbar {
+  flex-shrink: 0;
+  padding: 14px 20px;
+  background: var(--hero);
+  border-bottom: 1px solid rgba(228, 188, 90, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.commentary-header-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.commentary-header-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.cross-icon { color: var(--gold-lit); flex-shrink: 0; }
+
+.commentary-header-titles h2 {
+  font-family: "Sinq Ethiopic", Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--gold-lit);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.commentary-header-titles .sub {
+  font-size: 0.78rem;
+  color: rgba(212, 232, 223, 0.75);
+  letter-spacing: 0.02em;
+}
+
+.commentary-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.commentary-collapse-btn {
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(228, 188, 90, 0.25);
+  color: #D4E8DF;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.commentary-collapse-btn:hover {
+  background: rgba(228, 188, 90, 0.2);
+  color: var(--gold-lit);
+  border-color: var(--gold-lit);
+}
+
+/* Commentary: Active verse header card */
+.commentary-verse-box {
+  flex-shrink: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--sunken);
+}
+
+.commentary-verse-ref-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.commentary-verse-ref {
+  font-family: "Sinq Ethiopic", Georgia, serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--rubric);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .commentary-verse-ref { color: var(--rubric-dark); }
+}
+:root[data-theme="dark"] .commentary-verse-ref { color: var(--rubric-dark); }
+
+.catena-live-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+.commentary-verse-preview {
+  font-family: "Sinq Ethiopic", serif;
+  font-size: 0.98rem;
+  line-height: 1.68;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.commentary-verse-en {
+  font-size: 0.88rem;
+  color: var(--muted);
+  font-style: italic;
+  line-height: 1.5;
+}
+
+/* Commentary: scrollable body */
+.commentary-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scroll-behavior: smooth;
+}
+.commentary-content::-webkit-scrollbar { width: 6px; }
+.commentary-content::-webkit-scrollbar-track { background: transparent; }
+.commentary-content::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 3px;
+}
+
+/* Father card: clean, understated */
+.father-card {
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 3px rgba(20, 35, 29, 0.03);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.father-card:hover {
+  border-color: rgba(228, 188, 90, 0.5);
+  box-shadow: 0 4px 14px rgba(20, 35, 29, 0.06);
+}
+
+.father-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.father-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--hero);
+  color: var(--gold-lit);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(228, 188, 90, 0.45);
+  box-shadow: 0 2px 6px rgba(11, 49, 41, 0.18);
+}
+
+.father-meta { flex: 1; min-width: 0; }
+
+.father-name {
+  font-family: Georgia, Cambria, "Times New Roman", serif;
+  font-weight: 700;
+  font-size: 1.02rem;
+  color: var(--ink);
+  margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.father-dates {
+  font-size: 0.73rem;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+
+.father-source {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+
+.father-commentary-text {
+  font-size: 0.92rem;
+  line-height: 1.72;
+  color: var(--ink);
+}
+
+/* ---- Loading & empty states ----------------------------- */
+.commentary-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 20px;
+  color: var(--muted);
+  gap: 14px;
+  text-align: center;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--line);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.commentary-empty {
+  text-align: center;
+  padding: 56px 20px;
+  color: var(--muted);
+}
+.commentary-empty h3 {
+  font-family: "Sinq Ethiopic", Georgia, serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 10px 0 6px;
+}
+.commentary-empty p {
+  font-size: 0.86rem;
+  line-height: 1.65;
+  max-width: 320px;
+  margin: 0 auto;
+}
+
+.commentary-loading-source { color: var(--gold); font-weight: 600; }
+.commentary-retry { margin-top: 12px; }
+
+/* ---- Footer --------------------------------------------- */
+.bible-footer {
+  border-top: 1px solid var(--line);
+  padding: 28px 20px;
+  background: var(--hero);
+  color: rgba(212, 232, 223, 0.55);
+  font-size: 0.78rem;
+  text-align: center;
+}
+.foot-inner { max-width: 640px; margin: 0 auto; }
+.foot-inner p { margin: 0 0 4px; line-height: 1.6; }
+.foot-inner .fine { opacity: 0.7; }
+.foot-links-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 14px;
+}
+.foot-links-row a {
+  color: var(--gold-lit);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.75rem;
+  opacity: 0.8;
+  transition: opacity 0.15s;
+}
+.foot-links-row a:hover { opacity: 1; text-decoration: underline; }
+
+/* ---- Browser surfaces ----------------------------------- */
+::selection { background: rgba(232, 188, 90, 0.28); color: var(--ink); }
+.commentary-content::-webkit-scrollbar-thumb:hover { background: rgba(228, 188, 90, 0.4); }
+
+/* Focus rings */
+.bible-select:focus-visible,
+.bible-pill:focus-visible,
+.chapter-nav-btn:focus-visible,
+.commentary-close-btn:focus-visible,
+.font-size-btn:focus-visible,
+.bible-nav-btn:focus-visible,
+.theme-toggle-btn:focus-visible {
+  outline: 2px solid rgba(228, 188, 90, 0.65);
+  outline-offset: 2px;
+}
+
+/* ---- Responsive ----------------------------------------- */
+@media (max-width: 900px) {
+  /* Let the controls wrap instead of pushing the page wider than the screen */
+  .bible-header { height: auto; }
+  .bible-header-inner { padding: 8px 12px; gap: 8px; }
+  .bible-controls { flex-wrap: wrap; }
+
+  .bible-workspace {
+    flex-direction: column;
+  }
+
+  .pane-scripture {
+    flex: 1 1 100%;
+    padding: 36px 20px 88px;
+  }
+
+  .commentary-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 50;
+    opacity: 0;
+    transition: opacity 0.22s ease;
+  }
+  .commentary-backdrop.open {
+    display: block;
+    opacity: 1;
+  }
+
+  /* Commentary: bottom sheet on smaller screens */
+  .pane-commentary {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: 85vh;
+    border-radius: 20px 20px 0 0;
+    border-left: none;
+    border-top: 1px solid rgba(228, 188, 90, 0.35);
+    box-shadow: 0 -12px 48px rgba(0, 0, 0, 0.25);
+    transform: translateY(105%);
+    transition: transform 0.32s var(--ease-spring);
+    z-index: 60;
+  }
+  .pane-commentary.open {
+    transform: translateY(0);
+    display: flex !important;
+  }
+
+  .commentary-drag-handle {
+    display: block;
+    width: 44px;
+    height: 4px;
+    background: var(--line);
+    border-radius: 2px;
+    margin: 10px auto 6px;
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .bible-header-inner {
+    align-items: flex-start;
+  }
+  .bible-brand-title,
+  .bible-header-sep { display: none; }
+  .bible-select { flex: 1 1 40%; min-width: 0; max-width: none; }
+  .bible-nav-btn { display: none; }
+
+  .pane-scripture {
+    padding: 28px 16px 80px;
+  }
+
+  .chapter-title { font-size: 1.65rem; }
+
+  /* Parallel on mobile: keep stacked */
+  .mode-parallel .verse-body { gap: 2px; }
+}
+
+@media (min-width: 641px) {
+  .bible-nav-btn span { display: inline; }
+}
+
+@media (min-width: 901px) {
+  .pane-scripture {
+    padding: 44px 32px 100px;
+  }
+  .chapter-title { font-size: 2.15rem; }
+}
