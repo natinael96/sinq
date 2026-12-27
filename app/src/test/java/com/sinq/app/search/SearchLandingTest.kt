@@ -40,9 +40,8 @@ class SearchLandingTest {
             title = "$book $number",
             route = "scripture/$book/$number",
             haystack = hay,
-            folded = AmharicSearch.fold(hay),
-            verseStarts = starts,
-            verseNumbers = numbers,
+            verseStarts = { starts },
+            verseNumbers = { numbers },
         )
     }
 
@@ -56,7 +55,7 @@ class SearchLandingTest {
     )
 
     private fun search(docs: List<AmharicSearch.Doc>, query: String) =
-        AmharicSearch.searchDocs(docs, AmharicSearch.fold(query), query.length, labels)
+        AmharicSearch.searchDocs(docs, AmharicSearch.fold(query), labels)
 
     @Test
     fun `a match opens the verse it is in, not the top of the chapter`() {
@@ -84,7 +83,6 @@ class SearchLandingTest {
             title = "ውዳሴ ማርያም ዘሰኞ",
             route = "wudase?sec=monday",
             haystack = "ሰላም ለኪ",
-            folded = AmharicSearch.fold("ሰላም ለኪ"),
         )
         assertEquals("wudase?sec=monday", search(listOf(plain), "ሰላም").single().route)
     }

@@ -5,6 +5,35 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.10.0] — 2026-12-27
+
+_versionCode 135 · ቅዳሴ, a corrected ስንክሳር, faster search_
+
+### Added
+- **መጽሐፈ ቅዳሴ** in Amharic and Ge'ez: the order of the service and the anaphoras, with the priest, deacon and people marked. The day's ግጻዌ opens the anaphora for that day.
+- **A test alarm** on the ማስታወሻ አይሰራም? page, with the phone's own settings checked in one place.
+- **Eleven more reading plans:** two years, the New Testament, the four Gospels, Acts, the Epistles, the Torah, the Prophets, the wisdom books, Kufale and Enoch, Tobit to Ezra, and the Psalter in a month. The three earlier plans are unchanged.
+- **Search goes straight to a verse:** "ማቴ 5 3" or "2 ነገ 5".
+
+### Changed
+- **Search is faster** and answers as you type. It returns every match, highlights the exact word, and treats ዠ and ጀ as the same.
+- **ግጻዌ:** one switch for ነግህ, ቅዳሴ and ሠርክ, and one card of readings with a couple of lines of each. The Sunday page opens on the hymn and its readings.
+- **Reading plan:** one button opens the next unread passage; missed days are one quiet row; the rest moved to the ⋮ menu.
+- **ውዳሴ ማርያም** marks today and leads on to ይዌድስዋ መላእክት and the prayer list.
+- **The Fathers' commentary** says it comes from the internet, loads in the app's colours, and keeps you signed in.
+- **ማኅሌት:** one page for each feast, with the vigil and the morning order side by side and a choice wherever the book says "or".
+- **Home** is shorter: ሥርዓተ ማኅሌት and መጽሐፍ ቅዱስ are opened from Books.
+- **No borders on cards and buttons** across the app.
+- Text is left-aligned by default. A choice already made is kept.
+
+### Fixed
+- **ስንክሳር:** each language now shows its own text. Repeated አርኬ were removed, and split words, run-together words and hundreds of misprints were corrected.
+- Search results for the Bible, ስንክሳር and the prayer hours now open; Bible results open at the verse.
+- Zero no longer disappears on the reading plan and the map of the books.
+- The map of the books shows two columns, and finished books are readable.
+- Weekdays on reminders are written out rather than shown as one letter.
+- Sunday's ዳዊት no longer flashes "nothing set" while it loads.
+
 ## [1.9.2] — 2026-12-26
 
 _versionCode 134 · Softer Books and Settings_

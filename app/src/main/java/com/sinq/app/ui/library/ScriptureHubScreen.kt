@@ -107,7 +107,7 @@ fun ScriptureHubScreen(
                 val name = if (place.sectionId == "psalms") s.psalterTitle
                 else books.firstOrNull { it.key == place.sectionId }?.let { if (s.isAmharic) it.nameAm else it.nameEn }
                 if (name != null) item(key = "continue") {
-                    SinqCard(bordered = false, accented = true, contentPadding = PaddingValues(horizontal = Spacing.lg)) {
+                    SinqCard(accented = true, contentPadding = PaddingValues(horizontal = Spacing.lg)) {
                         com.sinq.app.ui.common.NavRow(
                             title = s.continueReading,
                             subtitle = "$name ${s.numeral(place.index)}",
@@ -191,7 +191,6 @@ private fun ScriptureCodexCard(
     onClick: () -> Unit,
 ) {
     SinqCard(
-        bordered = false,
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
     ) {

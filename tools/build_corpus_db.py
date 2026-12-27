@@ -228,10 +228,11 @@ def build_corpus_database():
                     paragraphs = entry.get("paragraphs", [])
                     para_texts = [p.get("text", "") for p in paragraphs if p.get("text")]
                     first_para = para_texts[0] if para_texts else ""
-                    heading = first_para.split("።")[0].strip() if "።" in first_para else first_para[:100].strip()
+                    saint = entry.get("title") or ""
+                    heading = saint or (first_para.split("።")[0].strip() if "።" in first_para else first_para[:100].strip())
                     body = " ".join(para_texts)
                     arke = entry.get("arke") or ""
-                    hay = f"{body} {arke}".strip()
+                    hay = f"{saint} {body} {arke}".strip()
                     target_id = f"{m}-{day_num}-{entry_idx}"
                     route = f"synaxarium/{m}/{day_num}?entry={entry_idx}"
                     docs.append((

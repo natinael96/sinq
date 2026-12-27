@@ -26,7 +26,7 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.NotificationsActive
-import com.sinq.app.ui.common.SinqOutlinedButton
+import com.sinq.app.ui.common.SinqSoftButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -345,7 +345,7 @@ private fun JournalScreenContent(
             if (entries.any { it.isDraft }) {
                 item {
                     Spacer(Modifier.height(Spacing.md))
-                    SinqOutlinedButton(
+                    SinqSoftButton(
                         onClick = { confessing = true },
                         leadingIcon = Icons.Outlined.CheckCircle,
                     ) {

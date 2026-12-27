@@ -31,7 +31,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.sinq.app.ui.common.SinqDestructiveButton
-import com.sinq.app.ui.common.SinqOutlinedButton
+import com.sinq.app.ui.common.SinqSoftButton
 import com.sinq.app.ui.common.SinqPrimaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -179,7 +179,7 @@ fun TitheScreen(onBack: () -> Unit, onOpenReminders: () -> Unit) {
 
                 // SinqCard already pads its content, so the column only sets
                 // the rhythm between the two rows of figures.
-                SinqCard(Modifier.fillMaxWidth(), bordered = false) {
+                SinqCard(Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         FigureRow(
                             leftLabel = s.titheIncome,
@@ -211,12 +211,12 @@ fun TitheScreen(onBack: () -> Unit, onOpenReminders: () -> Unit) {
                 Spacer(Modifier.height(Spacing.md))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    SinqOutlinedButton(
+                    SinqSoftButton(
                         onClick = { adding = TitheEntryKind.INCOME },
                         modifier = Modifier.weight(1f),
                         leadingIcon = Icons.Outlined.Add,
                     ) { Text(s.addIncome, maxLines = 1) }
-                    SinqOutlinedButton(
+                    SinqSoftButton(
                         onClick = { adding = TitheEntryKind.GIVEN },
                         modifier = Modifier.weight(1f),
                         leadingIcon = Icons.Outlined.Add,
@@ -361,7 +361,6 @@ private fun LedgerRow(
     onEdit: () -> Unit,
 ) {
     SinqCard(
-        bordered = false,
         onClick = onEdit,
         modifier = Modifier.padding(vertical = Spacing.xs),
         contentPadding = PaddingValues(start = Spacing.md, top = Spacing.xs, bottom = Spacing.xs),

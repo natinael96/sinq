@@ -36,6 +36,12 @@ class AlarmActionReceiver : BroadcastReceiver() {
         // under its own notification id — but it must not take down the
         // notification, which now belongs to the ring that replaced it.
         val onScreen = end == AlarmEndSessions.End.CURRENT
+        if (hourId == ReminderScheduler.TEST_ID) {
+            // There is no prayer behind it to ask about.
+            AlarmRinger.cancelTimeout(context, session)
+            if (onScreen) AlarmRinger.stop(context)
+            return
+        }
         when (action) {
             AlarmRinger.ACTION_SNOOZE -> {
                 val hourName = intent.getStringExtra(ReminderScheduler.EXTRA_HOUR_NAME) ?: hourId

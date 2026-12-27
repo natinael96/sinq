@@ -43,7 +43,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.sinq.app.ui.common.SinqDestructiveButton
-import com.sinq.app.ui.common.SinqOutlinedButton
+import com.sinq.app.ui.common.SinqSoftButton
 import com.sinq.app.ui.common.SinqPrimaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -174,7 +174,7 @@ private fun PenanceScreenContent(onBack: () -> Unit) {
                 }
             }
             item {
-                SinqOutlinedButton(enabled = !action.busy, onClick = {
+                SinqSoftButton(enabled = !action.busy, onClick = {
                     editing = Penance(UUID.randomUUID().toString(), enabled = false,
                         schedule = HabitSchedule(kind = HabitSchedule.Kind.WEEKLY, days = (1..7).toSet()),
                         assignedDate = today.toString())

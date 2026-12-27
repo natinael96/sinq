@@ -627,8 +627,6 @@ private fun AgpeyaNavHost(
                                                 onOpenPrayerList = { navController.navigate("prayerlist") { launchSingleTop = true } },
                                                 onOpenPsalter = { navController.navigate("psalter") { launchSingleTop = true } },
                                                 onOpenZewotr = { navController.navigate("wudase?sec=daily") { launchSingleTop = true } },
-                                                onOpenMahlets = { navController.navigate("mahlets") { launchSingleTop = true } },
-                                                onOpenScriptures = { navController.navigate("scriptures") { launchSingleTop = true } },
                                                 onOpenGitsawe = { epochDay ->
                                                     val route = epochDay?.let { "gitsawe?epochDay=$it" } ?: "gitsawe"
                                                     navController.navigate(route) { launchSingleTop = true }
@@ -661,6 +659,7 @@ private fun AgpeyaNavHost(
                                                 onOpenScriptures = { navController.navigate("scriptures") { launchSingleTop = true } },
                                                 onOpenWudase = { navController.navigate("wudase") { launchSingleTop = true } },
                                                 onOpenBahreHasab = { navController.navigate("bahreHasabReference") { launchSingleTop = true } },
+                                                onOpenKidase = { navController.navigate("kidase") { launchSingleTop = true } },
                                                 onOpenBooks = { navController.navigate("books") { launchSingleTop = true } },
                                                 onOpenSynaxarium = {
                                                     navController.navigate("synaxarium/${java.time.LocalDate.now().toEpochDay()}") { launchSingleTop = true }

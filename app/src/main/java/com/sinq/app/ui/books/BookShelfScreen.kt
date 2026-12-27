@@ -50,6 +50,7 @@ fun BookShelfScreen(
     onBack: () -> Unit,
     onOpenShelf: (String) -> Unit,
     onOpenMahlets: () -> Unit = {},
+    onOpenKidase: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
@@ -59,6 +60,11 @@ fun BookShelfScreen(
     val total = index.shelves.sumOf { it.books.size }
     val mahletOrders by produceState(0) {
         value = runCatching { com.sinq.app.data.MahletRepository.months(context).sumOf { it.orders.size } }
+            .getOrDefault(0)
+    }
+
+    val kidaseTexts by produceState(0) {
+        value = runCatching { com.sinq.app.data.KidaseRepository.index(context).groups.sumOf { it.texts.size } }
             .getOrDefault(0)
     }
 
@@ -84,6 +90,9 @@ fun BookShelfScreen(
                     count = mahletOrders,
                     onOpen = onOpenMahlets,
                 )
+            }
+            item(key = "kidase") {
+                ShelfRow(name = s.kidaseTitle, subtitle = s.kidaseSubtitle, count = kidaseTexts, onOpen = onOpenKidase)
             }
             items(index.shelves.size, key = { index.shelves[it].key }) { i ->
                 val shelf = index.shelves[i]

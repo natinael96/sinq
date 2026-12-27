@@ -141,7 +141,6 @@ fun PrayerSettingsScreen(onBack: () -> Unit, onOpenManageHours: () -> Unit, onOp
             item {
                 // Sacred intro card
                 SinqCard(
-                    bordered = false,
                     modifier = Modifier.padding(bottom = Spacing.lg),
                     accented = true,
                 ) {
@@ -175,7 +174,6 @@ fun PrayerSettingsScreen(onBack: () -> Unit, onOpenManageHours: () -> Unit, onOp
 
                 // Grouped navigation card
                 SinqCard(
-                    bordered = false,
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs),
                 ) {
                     NavRow(
@@ -223,7 +221,6 @@ fun PrayerSettingsScreen(onBack: () -> Unit, onOpenManageHours: () -> Unit, onOp
                 Spacer(Modifier.height(Spacing.lg))
                 SectionHeader(s.homeGraphHeader)
                 SinqCard(
-                    bordered = false,
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs),
                 ) {
                     NavRow(
@@ -248,7 +245,6 @@ fun PrayerSettingsScreen(onBack: () -> Unit, onOpenManageHours: () -> Unit, onOp
                 Spacer(Modifier.height(Spacing.lg))
                 SectionHeader(s.journeyViewTitle)
                 SinqCard(
-                    bordered = false,
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs),
                 ) {
                     NavRow(

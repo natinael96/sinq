@@ -1,7 +1,6 @@
 package com.sinq.app.data
 
 import android.content.Context
-import com.sinq.app.search.AmharicSearch
 import com.sinq.app.ui.reading.geezNumeral
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
@@ -17,8 +16,8 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * Builds the offline search corpus from bundled assets on first launch.
  *
- * Populates [CorpusDatabase]'s `corpus_docs` and `corpus_fts` tables in a single
- * atomic transaction, eliminating the need to bundle a pre-built SQLite file (~4.5MB).
+ * Populates [CorpusDatabase]'s `corpus_docs` table in a single atomic
+ * transaction, eliminating the need to bundle a pre-built SQLite file (~4.5MB).
  */
 object CorpusIndexer {
 
@@ -44,8 +43,8 @@ object CorpusIndexer {
                 """
                 INSERT INTO corpus_docs (
                     source, target_id, source_label, target_index, title, route,
-                    haystack, folded, verse_starts, verse_numbers
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    haystack, verse_starts, verse_numbers
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
             )
 
@@ -57,15 +56,12 @@ object CorpusIndexer {
                 stmt.bindString(5, doc.title)
                 stmt.bindString(6, doc.route)
                 stmt.bindString(7, doc.haystack)
-                stmt.bindString(8, doc.folded)
-                if (doc.verse_starts != null) stmt.bindString(9, doc.verse_starts) else stmt.bindNull(9)
-                if (doc.verse_numbers != null) stmt.bindString(10, doc.verse_numbers) else stmt.bindNull(10)
+                if (doc.verse_starts != null) stmt.bindString(8, doc.verse_starts) else stmt.bindNull(8)
+                if (doc.verse_numbers != null) stmt.bindString(9, doc.verse_numbers) else stmt.bindNull(9)
                 stmt.executeInsert()
                 stmt.clearBindings()
             }
 
-            db.execSQL("INSERT INTO corpus_fts(corpus_fts) VALUES('rebuild');")
-            db.execSQL("INSERT INTO corpus_fts(corpus_fts) VALUES('optimize');")
 
             db.setTransactionSuccessful()
         } finally {
@@ -88,7 +84,10 @@ object CorpusIndexer {
                 val bObj = bEl.jsonObject
                 val fileRel = bObj["file"]?.jsonPrimitive?.content ?: continue
                 val nameAm = bObj["name"]?.jsonPrimitive?.content ?: ""
-                val key = (bObj["usfm_id"]?.jsonPrimitive?.content ?: bObj["id"]?.jsonPrimitive?.content ?: "").lowercase()
+                // The name the reader opens a book by: "books/01-genesis.json" is genesis.
+                val key = fileRel.substringAfter('/').substringAfter('-').removeSuffix(".json")
+                // The Psalter has its own reader and is indexed from it below.
+                if (key.startsWith("psalms")) continue
                 val bookText = runCatching {
                     loader.open("content/bible/am-1980/$fileRel").bufferedReader().use { it.readText() }
                 }.getOrNull() ?: continue
@@ -128,7 +127,6 @@ object CorpusIndexer {
                             title = title,
                             route = route,
                             haystack = hay,
-                            folded = AmharicSearch.fold(hay).ifBlank { hay },
                             verse_starts = starts.toString(),
                             verse_numbers = numbers.toString(),
                         ),
@@ -155,13 +153,18 @@ object CorpusIndexer {
                         pEl.jsonObject["text"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
                     }
                     val firstPara = paraTexts.firstOrNull().orEmpty()
-                    val heading = if ("።" in firstPara) firstPara.substringBefore("።").trim() else firstPara.take(100).trim()
+                    val saint = entryObj["title"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val heading = when {
+                        saint.isNotEmpty() -> saint
+                        "።" in firstPara -> firstPara.substringBefore("።").trim()
+                        else -> firstPara.take(100).trim()
+                    }
                     val body = paraTexts.joinToString(" ")
                     val arke = entryObj["arke"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                    val hay = "$body $arke".trim()
+                    val hay = "$saint $body $arke".trim()
                     val targetId = "$m-$dayNum-$entryIdx"
-                    val route = "synaxarium/$m/$dayNum?entry=$entryIdx"
-                    val f = AmharicSearch.fold(hay).ifBlank { hay }
+                    // The page opens by date; the search turns this day into this year's.
+                    val route = "synaxarium"
                     docs.add(
                         CorpusDocEntity(
                             source = "SYNAXARIUM",
@@ -171,7 +174,6 @@ object CorpusIndexer {
                             title = heading,
                             route = route,
                             haystack = hay,
-                            folded = f,
                             verse_starts = "[]",
                             verse_numbers = "[]",
                         ),
@@ -219,12 +221,38 @@ object CorpusIndexer {
                                 title = title,
                                 route = route,
                                 haystack = hay,
-                                folded = AmharicSearch.fold(hay).ifBlank { hay },
                                 verse_starts = "[]",
                                 verse_numbers = "[]",
                             ),
                         )
                     }
+                }
+            }
+        }
+
+        // መጽሐፈ ቅዳሴ, a section at a time, in both editions
+        val kidaseIndex = runCatching {
+            loader.open("content/kidase/index.json").bufferedReader().use { it.readText() }
+        }.getOrNull()?.let { json.decodeFromString<com.sinq.app.model.KidaseIndex>(it) }
+        kidaseIndex?.groups.orEmpty().flatMap { it.texts }.forEach { meta ->
+            meta.title.keys.forEach { edition ->
+                val text = json.decodeFromString<com.sinq.app.model.KidaseText>(
+                    loader.open("content/kidase/$edition/${meta.id}.json").bufferedReader().use { it.readText() },
+                )
+                text.sections.forEachIndexed { i, section ->
+                    docs.add(
+                        CorpusDocEntity(
+                            source = "BOOK",
+                            target_id = "kidase-$edition-${meta.id}",
+                            source_label = "መጽሐፈ ቅዳሴ",
+                            target_index = i + 1,
+                            title = if (section.title == text.title) text.title else "${text.title} · ${section.title}",
+                            route = "kidase/${meta.id}?section=${section.id}&edition=$edition",
+                            haystack = section.lines.joinToString(" ") { it.text },
+                            verse_starts = "[]",
+                            verse_numbers = "[]",
+                        ),
+                    )
                 }
             }
         }
@@ -254,7 +282,6 @@ object CorpusIndexer {
                         title = title,
                         route = route,
                         haystack = hay,
-                        folded = AmharicSearch.fold(hay).ifBlank { hay },
                         verse_starts = "[]",
                         verse_numbers = "[]",
                     ),
@@ -281,7 +308,8 @@ object CorpusIndexer {
                 val secSub = secObj["subtitle"]?.jsonPrimitive?.contentOrNull.orEmpty()
                 val verses = secObj["verses"]?.jsonArray.orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }
                 val hay = "$secTitle $secSub ${verses.joinToString(" ")}".trim()
-                val route = "prayer/$hId?sec=$idx"
+                val secId = secObj["id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val route = "reading/$hId?section=$idx&sectionId=$secId"
                 docs.add(
                     CorpusDocEntity(
                         source = "HOUR",
@@ -291,7 +319,6 @@ object CorpusIndexer {
                         title = secTitle,
                         route = route,
                         haystack = hay,
-                        folded = AmharicSearch.fold(hay).ifBlank { hay },
                         verse_starts = "[]",
                         verse_numbers = "[]",
                     ),
@@ -318,9 +345,11 @@ object CorpusIndexer {
                     it.jsonObject["t"]?.jsonPrimitive?.contentOrNull
                         ?: it.jsonObject["text"]?.jsonPrimitive?.contentOrNull
                 }
-                val hay = verses.joinToString(" ").trim()
+                val hay = verses.joinToString(" ")
+                // The Psalter page counts verses by place, not by printed number.
+                val starts = verses.runningFold(0) { at, verse -> at + verse.length + 1 }.dropLast(1)
                 val title = "$label ${geezNumeral(chNum)}"
-                val route = "psalter?section=$idx" + (if (geez) "&geez=true" else "")
+                val route = "psalter?section=$idx&lang=${if (geez) "geez" else "am"}"
                 docs.add(
                     CorpusDocEntity(
                         source = "PSALTER",
@@ -330,9 +359,8 @@ object CorpusIndexer {
                         title = title,
                         route = route,
                         haystack = hay,
-                        folded = AmharicSearch.fold(hay).ifBlank { hay },
-                        verse_starts = "[]",
-                        verse_numbers = "[]",
+                        verse_starts = starts.toString(),
+                        verse_numbers = verses.indices.map { it + 1 }.toString(),
                     ),
                 )
             }

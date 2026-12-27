@@ -9,7 +9,7 @@ import java.io.File
  * One liturgy, one name.
  *
  * The lectionary writes the anaphora as free text and does it 120 different
- * ways across the bundled year, for thirteen anaphoras. The ግጻዌ header printed
+ * ways across the bundled year, for fourteen anaphoras. The ግጻዌ header printed
  * every variant verbatim, so the same ቅዳሴ appeared under four names in a week.
  */
 class AnaphoraTest {
@@ -50,12 +50,20 @@ class AnaphoraTest {
     }
 
     @Test
+    fun `the brother of ባስልዮስ is not ባስልዮስ`() {
+        assertEquals("gregory", Anaphora.of("ዘጎርጎርዮስ እኅወ ባስልዮስ")?.textId)
+        assertEquals("gregory", Anaphora.of("ዘጎርጎርዮስ እንዘ ባስልዮስ ።")?.textId)
+        assertEquals("gregory-second", Anaphora.of("ዘጎርጎርዮስ (ካልዕ) ።")?.textId)
+        assertEquals("basil", Anaphora.of("ዘባስልዮስ ።")?.textId)
+    }
+
+    @Test
     fun `what names no anaphora is passed through rather than guessed at`() {
         assertEquals("ቅዳሴ", Anaphora.of("ቅዳሴ ።")?.name)
     }
 
     @Test
-    fun `the whole bundled year resolves to thirteen anaphoras at most`() {
+    fun `the whole bundled year resolves to fourteen anaphoras at most`() {
         val dir = listOf("src/main/assets/content/gitsawe", "app/src/main/assets/content/gitsawe")
             .map(::File).first { it.isDirectory }
         val raw = File(dir, "daily-gitsawe.json").readText()
@@ -65,7 +73,7 @@ class AnaphoraTest {
             .toList()
         assertTrue("no anaphora strings found", values.isNotEmpty())
         val names = values.flatMap { Anaphora.allOf(listOf(it)) }.map { it.name }.toSet()
-        // Thirteen anaphoras, plus whatever the source names by incipit alone.
+        // Fourteen anaphoras, plus whatever the source names by incipit alone.
         assertTrue("resolved to ${names.size}: $names", names.size <= 16)
     }
 }

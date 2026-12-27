@@ -48,6 +48,7 @@ fun LibraryScreen(
     onOpenScriptures: () -> Unit,
     onOpenWudase: () -> Unit,
     onOpenBahreHasab: () -> Unit,
+    onOpenKidase: () -> Unit,
     onOpenBooks: () -> Unit,
     onOpenSynaxarium: () -> Unit,
     onOpenReading: () -> Unit,
@@ -130,6 +131,14 @@ fun LibraryScreen(
             }
             item {
                 LibraryCard(
+                    icon = Icons.Outlined.Church,
+                    title = s.kidaseTitle,
+                    subtitle = s.kidaseSubtitle,
+                    onClick = onOpenKidase,
+                )
+            }
+            item {
+                LibraryCard(
                     icon = Icons.AutoMirrored.Outlined.LibraryBooks,
                     title = s.booksTitle,
                     subtitle = s.booksSubtitle,
@@ -193,7 +202,6 @@ private fun LibraryCard(
     onClick: () -> Unit,
 ) {
     SinqCard(
-        bordered = false,
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,

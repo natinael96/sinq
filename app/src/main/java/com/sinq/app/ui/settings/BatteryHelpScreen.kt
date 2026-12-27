@@ -5,205 +5,248 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.sinq.app.data.ModesRepository
 import com.sinq.app.reminders.ReminderScheduler
+import com.sinq.app.ui.common.CollapsibleHeader
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.common.SectionHeader
+import com.sinq.app.ui.common.SinqCard
+import com.sinq.app.ui.common.SinqSoftButton
 import com.sinq.app.ui.common.SinqTopBar
+import com.sinq.app.ui.common.openBatteryOptimizationSettings
+import com.sinq.app.ui.common.openNotificationSettings
+import com.sinq.app.ui.reading.ReadingColumn
 import com.sinq.app.ui.strings.LocalStrings
+import com.sinq.app.ui.strings.Strings
+import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
 
-private enum class OemBrand {
-    TECNO,
-    INFINIX,
-    XIAOMI,
-    SAMSUNG,
+private enum class OemBrand(vararg val makers: String) {
+    TECNO("tecno"),
+    INFINIX("infinix"),
+    XIAOMI("xiaomi", "redmi", "poco"),
+    SAMSUNG("samsung"),
     GENERIC,
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/** The brand whose settings this phone has, from the name its maker gave it. */
+private fun brandOf(manufacturer: String): OemBrand =
+    OemBrand.entries.firstOrNull { brand -> brand.makers.any { it in manufacturer.lowercase() } } ?: OemBrand.GENERIC
+
+/** One thing a reminder needs from the phone, and the way to it while it is missing. */
+private class Check(val title: String, val done: Boolean, val doneText: String, val body: String, val action: String, val fix: () -> Unit)
+
+/**
+ * ማስታወሻ አይሰራም? — what this phone allows, ticked or offered; then the maker's own
+ * settings, which no app can read; then an alarm to hear for oneself.
+ */
 @Composable
-fun BatteryHelpScreen(onBack: () -> Unit) {
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+fun BatteryHelpScreen(onBack: () -> Unit, onOpenModes: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
-    var selectedBrand by remember {
-        val manufacturer = Build.MANUFACTURER.lowercase()
-        val defaultBrand = when {
-            manufacturer.contains("tecno") -> OemBrand.TECNO
-            manufacturer.contains("infinix") -> OemBrand.INFINIX
-            manufacturer.contains("xiaomi") || manufacturer.contains("redmi") || manufacturer.contains("poco") -> OemBrand.XIAOMI
-            manufacturer.contains("samsung") -> OemBrand.SAMSUNG
-            else -> OemBrand.GENERIC
-        }
-        mutableStateOf(defaultBrand)
+    // The fixes are all in the phone's settings, so everything is asked again
+    // each time the reader comes back from there.
+    var visits by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        visits++
+        onPauseOrDispose {}
     }
-
-    val canExactAlarm = remember { ReminderScheduler.canScheduleExact(context) }
+    val modes by ModesRepository.state(context).collectAsState(initial = null)
+    val checks = remember(visits, modes, s) {
+        listOfNotNull(
+            Check(
+                s.reminderSetupNotifications, NotificationManagerCompat.from(context).areNotificationsEnabled(),
+                s.alarmCheckAllowed, s.reminderSetupNotificationsBody, s.enableAction,
+            ) { openNotificationSettings(context) },
+            Check(
+                s.exactAlarmWarningTitle, ReminderScheduler.canScheduleExact(context),
+                s.alarmCheckAllowed, s.exactAlarmWarningBody, s.enableAction,
+            ) { openExactAlarmSettings(context) },
+            Check(
+                s.reminderSetupBattery,
+                context.getSystemService(PowerManager::class.java)
+                    ?.isIgnoringBatteryOptimizations(context.packageName) ?: true,
+                s.alarmCheckAllowed, s.reminderSetupBatteryBody, s.enableAction,
+            ) { openBatteryOptimizationSettings(context) },
+            modes?.let { state ->
+                Check(
+                    s.alarmCheckHours, state.activeMode?.entries.orEmpty().any { it.enabled },
+                    s.alarmCheckHoursOn, s.noHourWillRingBody, s.noHourWillRingAction, onOpenModes,
+                )
+            },
+        )
+    }
+    val own = remember { brandOf(Build.MANUFACTURER) }
+    var others by rememberSaveable { mutableStateOf(false) }
+    var armed by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            SinqTopBar(title = s.remindersNotFiringTitle, onBack = onBack)
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
-        ) {
-            Spacer(Modifier.height(Spacing.sm))
-            Text(
-                text = s.batteryHelpIntro,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-
-            if (!canExactAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                Spacer(Modifier.height(Spacing.md))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = s.exactAlarmWarningTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        Text(
-                            text = s.exactAlarmWarningBody,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        Button(
-                            onClick = { openExactAlarmSettings(context) },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(s.grantExactAlarmPermission)
-                        }
-                    }
-                }
+        topBar = { SinqTopBar(title = s.remindersNotFiringTitle, onBack = onBack) },
+    ) { inner ->
+        ReadingColumn(innerPadding = inner) {
+            item(key = "checks") {
+                SectionHeader(s.alarmChecksTitle, Modifier.padding(top = Spacing.sm, bottom = Spacing.sm))
+                RowGroup(checks.map { check -> { CheckRow(check) } })
             }
-
-            Spacer(Modifier.height(Spacing.lg))
-            Text(
-                text = s.deviceManufacturer,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.secondary,
-            )
-            Spacer(Modifier.height(Spacing.xs))
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OemBrand.values().forEach { brand ->
-                    val label = when (brand) {
-                        OemBrand.TECNO -> s.oemTecnoTitle
-                        OemBrand.INFINIX -> s.oemInfinixTitle
-                        OemBrand.XIAOMI -> s.oemXiaomiTitle
-                        OemBrand.SAMSUNG -> s.oemSamsungTitle
-                        OemBrand.GENERIC -> s.oemGenericTitle
-                    }
-                    FilterChip(
-                        selected = selectedBrand == brand,
-                        onClick = { selectedBrand = brand },
-                        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                    )
-                }
+            item(key = "own") {
+                SectionHeader(
+                    // A maker with no steps of its own still has a name.
+                    if (own == OemBrand.GENERIC) Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
+                    else brandTitle(own, s),
+                    Modifier.padding(top = Spacing.xl, bottom = Spacing.sm),
+                )
+                BrandSteps(own)
             }
-
-            Spacer(Modifier.height(Spacing.md))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    val (brandTitle, brandSteps) = when (selectedBrand) {
-                        OemBrand.TECNO -> s.oemTecnoTitle to s.oemTecnoSteps
-                        OemBrand.INFINIX -> s.oemInfinixTitle to s.oemInfinixSteps
-                        OemBrand.XIAOMI -> s.oemXiaomiTitle to s.oemXiaomiSteps
-                        OemBrand.SAMSUNG -> s.oemSamsungTitle to s.oemSamsungSteps
-                        OemBrand.GENERIC -> s.oemGenericTitle to s.oemGenericSteps
-                    }
-
+            item(key = "test") {
+                SectionHeader(s.alarmTestTitle, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm))
+                SinqCard {
                     Text(
-                        text = brandTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(Spacing.sm))
-                    Text(
-                        text = brandSteps,
+                        if (armed) s.alarmTestArmed else s.alarmTestBody,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(Spacing.md))
-                    Row(
+                    SinqSoftButton(
+                        onClick = {
+                            ReminderScheduler.test(context)
+                            armed = true
+                        },
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(
-                            onClick = { openOemSettings(context, selectedBrand) },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(s.openSettings)
-                        }
-                    }
+                    ) { Text(s.alarmTestAction) }
                 }
             }
-
-            Spacer(Modifier.height(Spacing.lg))
-            OutlinedButton(
-                onClick = { openAppSettings(context) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(s.openSettings + " (App Info)")
+            item(key = "others") {
+                CollapsibleHeader(
+                    s.otherPhones,
+                    expanded = others,
+                    onToggle = { others = !others },
+                    modifier = Modifier.padding(top = Spacing.xl),
+                )
             }
-            Spacer(Modifier.height(Spacing.xxl))
+            if (others) {
+                items(OemBrand.entries.filter { it != own }) { brand ->
+                    SectionHeader(brandTitle(brand, s), Modifier.padding(top = Spacing.md, bottom = Spacing.sm))
+                    BrandSteps(brand)
+                }
+            }
+            item(key = "note") {
+                Text(
+                    s.batteryHelpIntro,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Spacing.xl, bottom = Spacing.huge),
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun CheckRow(check: Check) {
+    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.md)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (check.done) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
+                contentDescription = null,
+                tint = if (check.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(IconSize.medium),
+            )
+            Spacer(Modifier.width(Spacing.md))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    check.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    if (check.done) check.doneText else check.body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (!check.done) {
+            Spacer(Modifier.height(Spacing.sm))
+            SinqSoftButton(onClick = check.fix, modifier = Modifier.fillMaxWidth()) { Text(check.action) }
+        }
+    }
+}
+
+private fun brandTitle(brand: OemBrand, s: Strings): String = when (brand) {
+    OemBrand.TECNO -> s.oemTecnoTitle
+    OemBrand.INFINIX -> s.oemInfinixTitle
+    OemBrand.XIAOMI -> s.oemXiaomiTitle
+    OemBrand.SAMSUNG -> s.oemSamsungTitle
+    OemBrand.GENERIC -> s.oemGenericTitle
+}
+
+/** A maker's steps, one numbered line each, and the door to where they begin. */
+@Composable
+private fun BrandSteps(brand: OemBrand) {
+    val s = LocalStrings.current
+    val context = LocalContext.current
+    val steps = when (brand) {
+        OemBrand.TECNO -> s.oemTecnoSteps
+        OemBrand.INFINIX -> s.oemInfinixSteps
+        OemBrand.XIAOMI -> s.oemXiaomiSteps
+        OemBrand.SAMSUNG -> s.oemSamsungSteps
+        OemBrand.GENERIC -> s.oemGenericSteps
+    }.lines()
+    SinqCard {
+        steps.forEach { step ->
+            Row(Modifier.padding(bottom = Spacing.md)) {
+                Text(
+                    step.substringBefore(' '),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.widthIn(min = 28.dp),
+                )
+                Text(
+                    step.substringAfter(' '),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        SinqSoftButton(
+            onClick = { openOemSettings(context, brand) },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(s.openSettings) }
     }
 }
 

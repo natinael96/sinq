@@ -40,6 +40,7 @@ fun NavGraphBuilder.gitsaweGraph(
             },
             onOpenSynaxarium = { day -> navController.navigate("synaxarium/$day") { launchSingleTop = true } },
             onOpenMahlet = { id -> navController.navigate("mahlet/$id") { launchSingleTop = true } },
+            onOpenKidase = { id -> navController.navigate("kidase/$id") { launchSingleTop = true } },
             onOpenSundayCycle = { day -> navController.navigate("sundayGitsawe/$day") { launchSingleTop = true } },
         )
     }
@@ -55,6 +56,7 @@ fun NavGraphBuilder.gitsaweGraph(
                     ),
                 ) { launchSingleTop = true }
             },
+            onOpenKidase = { id -> navController.navigate("kidase/$id") { launchSingleTop = true } },
             onOpenBook = { id, chapter ->
                 navController.navigate("book/$id?ch=$chapter") { launchSingleTop = true }
             },

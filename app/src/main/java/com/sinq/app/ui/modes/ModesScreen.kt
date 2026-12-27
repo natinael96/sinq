@@ -18,7 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import com.sinq.app.ui.common.SinqDestructiveButton
-import com.sinq.app.ui.common.SinqOutlinedButton
+import com.sinq.app.ui.common.SinqSoftButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -121,7 +121,7 @@ fun ModesScreen(onBack: () -> Unit, onEditMode: (String) -> Unit, onOpenBatteryH
             item {
                 Spacer(Modifier.height(Spacing.xl))
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SinqOutlinedButton(onClick = {
+                    SinqSoftButton(onClick = {
                         action.run {
                             val source = state.modes.find { it.isBuiltIn }
                             val mode = ModesRepository.addMode(
@@ -132,7 +132,7 @@ fun ModesScreen(onBack: () -> Unit, onEditMode: (String) -> Unit, onOpenBatteryH
                             onEditMode(mode.id)
                         }
                     }, leadingIcon = Icons.Outlined.Add) { Text(s.startFromAgpeya) }
-                    SinqOutlinedButton(onClick = {
+                    SinqSoftButton(onClick = {
                         action.run {
                             val mode = ModesRepository.addMode(context, name = s.newModeName)
                             onEditMode(mode.id)

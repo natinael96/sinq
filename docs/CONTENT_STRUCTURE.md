@@ -39,7 +39,8 @@ Examples of actual IDs include `morning_ps1`, `terce_ps50`, `midnight_watch1_ps3
 |---|---|
 | `bible/` | Catalog/canon plus edition book data; `ScriptureRepository`. Full `am-1980`, Psalms-only `gez-1980`. Source metadata, headings and noninteger verse identifiers are preserved. |
 | `gitsawe/` | Fixed daily offices, movable weekdays, seasonal/monthly records, Sunday cycle and reference data; `GitsaweRepository`. Calendar selectors and provenance are distinct from reading text. |
-| `sinksar/` | Amharic and Ge'ez editions, 366 dates each; `SynaxariumRepository`. Day entries retain hymns and any source readings. |
+| `sinksar/` | Amharic and Ge'ez editions, 366 dates each; `SynaxariumRepository`. Day entries retain hymns and any source readings. Entry ids are hashed from the raw scan, so corrections go in `sources/text-corrections.json` and never in `tidy()`. |
+| `kidase/` | መጽሐፈ ቅዳሴ in Amharic and Ge'ez: the order of the service and the anaphoras, each line with its speaker. Linked from the day's ግጻዌ. |
 | `wudase/` | Daily opening, weekday portions and appended prayers in Amharic/Ge'ez; `WudaseRepository`. |
 | `books/` | Curated shelf index and books with chapters/blocks; `BookRepository`. |
 | `mahlet/` | Index plus `m0.json` through `m13.json`; orders, parts and alternative editions; `MahletRepository`. Month 0 is undated material. |

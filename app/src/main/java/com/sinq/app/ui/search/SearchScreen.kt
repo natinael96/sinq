@@ -23,7 +23,6 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -45,13 +44,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.UserDataRepository
 import com.sinq.app.search.AmharicSearch
 import com.sinq.app.ui.common.ListRow
+import com.sinq.app.ui.common.SelectPill
+import com.sinq.app.ui.reading.geezNumeral
+import com.sinq.app.ui.theme.sinqColors
 import com.sinq.app.ui.common.SectionHeader
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.common.LoadingPanel
@@ -85,7 +86,7 @@ fun SearchScreen(
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-    LaunchedEffect(Unit) { runCatching { AmharicSearch.warm(context) } }
+    LaunchedEffect(Unit) { runCatching { AmharicSearch.open(context) } }
     // Groups the reader has asked to see in full; a new query starts them closed.
     var expanded by remember(query) { mutableStateOf(emptySet<AmharicSearch.Source>()) }
 
@@ -100,29 +101,17 @@ fun SearchScreen(
         }
         searching = true
         try {
-            delay(180) // debounce
-            val newRef = AmharicSearch.referenceMatch(
-                context,
-                query,
-                AmharicSearch.Labels(
-                    psalter = s.psalterTitle,
-                    psalterGeez = "${s.psalterTitle} · ${s.wudaseLangGeez}",
-                    scripture = s.scripturesTitle,
-                    synaxarium = s.synaxariumTitle,
-                    wudase = s.wudaseMariam,
-                ),
+            // Long enough to swallow a fast run of letters, too short to notice.
+            delay(40)
+            val labels = AmharicSearch.Labels(
+                psalter = s.psalterTitle,
+                psalterGeez = "${s.psalterTitle} · ${s.wudaseLangGeez}",
+                scripture = s.scripturesTitle,
+                synaxarium = s.synaxariumTitle,
+                wudase = s.wudaseMariam,
             )
-            val newResults = AmharicSearch.search(
-                context,
-                query,
-                AmharicSearch.Labels(
-                    psalter = s.psalterTitle,
-                    psalterGeez = "${s.psalterTitle} · ${s.wudaseLangGeez}",
-                    scripture = s.scripturesTitle,
-                    synaxarium = s.synaxariumTitle,
-                    wudase = s.wudaseMariam,
-                ),
-            )
+            val newRef = AmharicSearch.referenceMatch(context, query, labels)
+            val newResults = AmharicSearch.search(context, query, labels)
             reference = newRef
             results = newResults
             searching = false
@@ -201,37 +190,54 @@ fun SearchScreen(
             Spacer(Modifier.height(Spacing.sm))
 
             when {
-                // Idle: offer recent searches to tap.
-                query.trim().length < 2 && recent.isNotEmpty() -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            s.recentSearches,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = { scope.launch { UserDataRepository.clearRecentSearches(context) } }) {
-                            Text(s.clearAction, style = MaterialTheme.typography.labelMedium)
+                // Idle: what was looked for lately, and where to look.
+                query.trim().length < 2 -> LazyColumn(contentPadding = PaddingValues(vertical = Spacing.sm)) {
+                    item {
+                        SectionHeader(s.searchPlaces, Modifier.padding(bottom = Spacing.sm))
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        ) {
+                            SelectPill(s.filterAll, filter == null, { filter = null })
+                            SOURCE_ORDER.forEach { source ->
+                                SelectPill(sourceTitle(source, s), filter == source, { filter = source })
+                            }
                         }
+                        Text(
+                            s.searchReferenceHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = Spacing.md),
+                        )
                     }
-                    LazyColumn(contentPadding = PaddingValues(vertical = 4.dp)) {
-                        items(recent) { term ->
-                            ListRow(
-                                title = term,
-                                leadingIcon = Icons.Outlined.History,
-                                leadingTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                onClick = { query = term },
+                    if (recent.isNotEmpty()) {
+                        item {
+                            SectionHeader(
+                                s.recentSearches,
+                                trailing = {
+                                    TextButton(onClick = { scope.launch { UserDataRepository.clearRecentSearches(context) } }) {
+                                        Text(s.clearAction, style = MaterialTheme.typography.labelMedium)
+                                    }
+                                },
+                            )
+                            com.sinq.app.ui.common.RowGroup(
+                                recent.map { term ->
+                                    {
+                                        ListRow(
+                                            title = term,
+                                            leadingIcon = Icons.Outlined.History,
+                                            leadingTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            onClick = { query = term },
+                                        )
+                                    }
+                                },
                             )
                         }
                     }
                 }
                 // Only while there is nothing to show: typing on into a query
                 // that already has results keeps them rather than flashing.
-                query.trim().length >= 2 && searching -> {
+                searching && results.isEmpty() && reference == null -> {
                     LoadingPanel()
                 }
                 failed -> {
@@ -242,8 +248,8 @@ fun SearchScreen(
                         onAction = { attempt++ },
                     )
                 }
-                query.trim().length >= 2 && results.isEmpty() && reference == null -> {
-                    StatePanel(icon = Icons.Outlined.Search, title = s.noResults)
+                results.isEmpty() && reference == null -> {
+                    StatePanel(icon = Icons.Outlined.Search, title = s.noResults, body = s.noResultsBody)
                 }
                 else -> {
                     // Counts drive the filter row; grouping keeps a big corpus
@@ -273,7 +279,7 @@ fun SearchScreen(
                             // Every match is found; a long group is drawn a page
                             // at a time so one corpus cannot bury the others —
                             // and the rest stay one tap away rather than lost.
-                            val whole = source in expanded || rows.size <= FIRST_PER_SOURCE
+                            val whole = source in expanded || source == activeFilter || rows.size <= FIRST_PER_SOURCE
                             val visible = if (whole) rows else rows.take(FIRST_PER_SOURCE)
                             item(key = "h_$source") {
                                 Spacer(Modifier.height(Spacing.sm))
@@ -281,26 +287,21 @@ fun SearchScreen(
                                     text = sourceTitle(source, s),
                                     modifier = Modifier.padding(top = Spacing.sm, bottom = Spacing.xs),
                                     trailing = {
-                                        Surface(
-                                            shape = MaterialTheme.shapes.extraSmall,
-                                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                                        ) {
-                                            Text(
-                                                text = "${rows.size}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                            )
-                                        }
+                                        Text(
+                                            geezNumeral(rows.size),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     },
                                 )
                             }
                             items(
-                                visible,
-                                key = { "${it.source}:${it.targetId}:${it.targetIndex}" },
-                            ) { r ->
-                                ResultRow(r) { open(r) }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                visible.size,
+                                key = { visible[it].let { r -> "${r.source}:${r.targetId}:${r.targetIndex}" } },
+                            ) { i ->
+                                com.sinq.app.ui.common.GroupedRow(first = i == 0, last = i == visible.lastIndex) {
+                                    ResultRow(visible[i]) { open(visible[i]) }
+                                }
                             }
                             if (!whole) {
                                 item(key = "more_$source") {
@@ -328,8 +329,6 @@ private fun ResultRow(result: AmharicSearch.Result, onClick: () -> Unit) {
             .padding(vertical = Spacing.md),
     ) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            SourceTag(result.sourceLabel)
-            Spacer(Modifier.width(Spacing.sm))
             Text(
                 text = result.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -347,23 +346,6 @@ private fun ResultRow(result: AmharicSearch.Result, onClick: () -> Unit) {
     }
 }
 
-/** Small pill naming where the result came from (an hour, or the Psalter). */
-@Composable
-private fun SourceTag(label: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-        shape = MaterialTheme.shapes.extraSmall,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.secondary,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xxs),
-        )
-    }
-}
-
 /** Snippet with the matched span bolded and accented. */
 @Composable
 private fun highlighted(result: AmharicSearch.Result) = buildAnnotatedString {
@@ -372,7 +354,12 @@ private fun highlighted(result: AmharicSearch.Result) = buildAnnotatedString {
     val end = start + result.snippetMatchLen
     if (start in 0..text.length && end in start..text.length) {
         append(text.substring(0, start))
-        pushStyle(SpanStyle(color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold))
+        pushStyle(
+            SpanStyle(
+                color = MaterialTheme.colorScheme.onSurface,
+                background = MaterialTheme.colorScheme.secondary.copy(alpha = 0.24f),
+            ),
+        )
         append(text.substring(start, end))
         pop()
         append(text.substring(end))
@@ -382,7 +369,7 @@ private fun highlighted(result: AmharicSearch.Result) = buildAnnotatedString {
 }
 
 /** How much of a group is drawn before the reader asks for the rest. */
-private const val FIRST_PER_SOURCE = 20
+private const val FIRST_PER_SOURCE = 3
 
 /** Fixed display order, so results don't reshuffle between queries. */
 private val SOURCE_ORDER = listOf(
@@ -432,20 +419,17 @@ private fun SourceFilters(
 
 @Composable
 private fun FilterChipRow(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
-    androidx.compose.material3.FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text("$label  $count", style = MaterialTheme.typography.labelMedium) },
-    )
+    SelectPill("$label  ${geezNumeral(count)}", selected, onClick)
 }
 
 /** A typed reference resolved to a page — shown above the text matches. */
 @Composable
 private fun ReferenceRow(result: AmharicSearch.Result, onClick: () -> Unit) {
-    ListRow(
-        title = result.title,
-        subtitle = result.sourceLabel,
-        leadingIcon = Icons.AutoMirrored.Outlined.MenuBook,
-        onClick = onClick,
-    )
+    com.sinq.app.ui.common.HeroCard(onClick = onClick) {
+        Column(Modifier.weight(1f)) {
+            Text(result.sourceLabel, style = MaterialTheme.typography.labelMedium, color = sinqColors.onHeroGold)
+            Text(result.title, style = MaterialTheme.typography.titleLarge, color = sinqColors.onHero)
+        }
+        Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null, tint = sinqColors.onHeroMuted)
+    }
 }

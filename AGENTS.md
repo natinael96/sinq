@@ -63,6 +63,7 @@ python3 tools/validate_content.py
 
 # Rebuild specific content corpora (outputs to app/src/main/assets/content/)
 python3 tools/build_sinksar.py
+python3 tools/build_kidase.py
 python3 tools/build_mahlet.py
 python3 tools/build_books.py
 python3 tools/build_wudase.py

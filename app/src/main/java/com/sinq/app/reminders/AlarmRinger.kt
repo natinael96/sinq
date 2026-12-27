@@ -89,6 +89,7 @@ object AlarmRinger {
         val app = context.applicationContext
         val session = java.util.UUID.randomUUID().toString()
         AlarmEndSessions.begin(session)
+        val testing = hourId == ReminderScheduler.TEST_ID
         val alert = SettingsRepository.alarmAlertBlocking(app)
         val sound = SettingsRepository.alarmSoundBlocking(app)
         val language = runCatching {
@@ -105,7 +106,8 @@ object AlarmRinger {
             Intent(app, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 data = "agpeya://alarm/open/$hourId".toUri()
-                putExtra(ReminderScheduler.EXTRA_HOUR_ID, hourId)
+                // A test has no prayer to open; it only brings the app back.
+                if (!testing) putExtra(ReminderScheduler.EXTRA_HOUR_ID, hourId)
                 putExtra(EXTRA_ALARM_SESSION, session)
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -129,7 +131,13 @@ object AlarmRinger {
         val notification = NotificationCompat.Builder(app, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             // "ሰርክ ደርሷል", not "ጊዜው ደርሷል": the hour itself is the summons.
-            .setContentTitle(if (hourName.isNotBlank()) s.hourArrived(hourName) else s.itsTime)
+            .setContentTitle(
+                when {
+                    testing -> s.alarmTestRinging
+                    hourName.isNotBlank() -> s.hourArrived(hourName)
+                    else -> s.itsTime
+                },
+            )
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -137,8 +145,9 @@ object AlarmRinger {
             .setContentIntent(open)
             .setDeleteIntent(broadcastPi(DELETE_REQUEST_CODE, ACTION_REMOVED))
             .setTimeoutAfter(TIMEOUT_MS)
-            .addAction(0, s.openShort, open)
             .also { b ->
+                if (testing) return@also
+                b.addAction(0, s.openShort, open)
                 // An hour that can be postponed for ever is an hour that is
                 // never prayed, so the third አሳድር is the last one offered.
                 if (snoozeCount < SettingsRepository.MAX_SNOOZES) {

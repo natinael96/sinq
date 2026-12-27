@@ -47,6 +47,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -117,7 +118,7 @@ private fun SynaxariumDay.pieces(): List<DayPiece> = buildList {
         entry.paragraphs.forEach { add(DayPiece(it.text, i)) }
         entry.arke?.let { add(DayPiece(it, i)) }
     }
-    reading?.let { add(DayPiece(it.text, entries.size)) }
+    readings.forEach { add(DayPiece(it.text, entries.size)) }
 }
 
 /**
@@ -199,9 +200,9 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
         val loadedDay = day ?: return@LaunchedEffect
         val section = initialSection?.substringAfterLast(':')
         val target = when {
-            section == "reading" && loadedDay.reading != null ->
+            section == "reading" && loadedDay.readings.isNotEmpty() ->
                 1 + entries.size + if (loadedDay.feasts.isNotEmpty() || loadedDay.monthly.isNotEmpty()) 1 else 0
-            section != null -> entries.indexOfFirst { it.id == section }.takeIf { it >= 0 }?.plus(1)
+            section != null -> entries.indexOfFirst { it.id == section || section in it.was }.takeIf { it >= 0 }?.plus(1)
             initialEntry in entries.indices -> initialEntry + 1
             else -> null
         }
@@ -219,7 +220,7 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
                 if (content.feasts.isNotEmpty() || content.monthly.isNotEmpty()) {
                     add(content.feasts.sumOf { it.length } + content.monthly.sumOf { it.length })
                 }
-                content.reading?.let { add(it.text.length) }
+                content.readings.forEach { add(it.text.length) }
                 add(SYNAXARIUM_CLOSING_STANZAS.sumOf { it.geez.length } + SYNAXARIUM_CLOSING_CODA.length)
             }
         }
@@ -335,6 +336,7 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
                     val sectionId = "sinksar:${eth.month}-${eth.day}:${entry.id}"
                     val base = pieces.indexOfFirst { it.entryIndex == i }
                     Column(Modifier.fillMaxWidth()) {
+                        entry.title?.let { SaintTitle(formatSinksarText(it, sinksarpunctuation), bodyFontSp) }
                         entry.paragraphs.forEachIndexed { p, para ->
                             val key = base + p
                             if (para.n == 0) {
@@ -384,14 +386,12 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
                     }
                 }
 
-                day.reading?.let { reading ->
-                    item(key = "reading") {
-                        ReadingBlock(
-                            reading = reading,
-                            fontSp = bodyFontSp,
-                            liturgicalPunctuation = sinksarpunctuation,
-                        )
-                    }
+                itemsIndexed(day.readings, key = { i, _ -> "reading$i" }) { _, reading ->
+                    ReadingBlock(
+                        reading = reading,
+                        fontSp = bodyFontSp,
+                        liturgicalPunctuation = sinksarpunctuation,
+                    )
                 }
 
                 item { ClosingPrayer(bodyFontSp, liturgicalPunctuation = sinksarpunctuation) }
@@ -543,6 +543,21 @@ private fun EntryTitle(title: String) {
         style = MaterialTheme.typography.labelLarge.inReadingFont(),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.xs),
+    )
+}
+
+/** The saint's name as the book prints it over an account, in the rubric colour. */
+@Composable
+private fun SaintTitle(title: String, fontSp: Int) {
+    Text(
+        text = title,
+        style = readingBodyStyle(fontSp),
+        color = sinqColors.arke,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = Spacing.md)
+            .semantics { heading() },
     )
 }
 
@@ -703,7 +718,8 @@ private fun ArkeVerse(
 ) {
     androidx.compose.foundation.text.selection.SelectionContainer {
         Text(
-            text = text,
+            // One verse to a line, as it is sung.
+            text = text.replace("\n", "\n\n").replace("፤ ", "፤\n"),
             style = readingBodyStyle(fontSp, ArkeLineHeight),
             color = sinqColors.arke,
             textAlign = TextAlign.Center,
@@ -769,13 +785,15 @@ private fun ReadingBlock(
 /** The whole day as plain text, for the share actions. */
 private fun synaxariumShareBody(day: SynaxariumDay): String = buildString {
     day.entries.forEach { e ->
+        e.title?.let { append(it); append("\n") }
         append(e.paragraphs.joinToString("\n") { it.text })
         e.arke?.let { append("\n\n"); append(it) }
         append("\n\n")
     }
-    day.reading?.let {
+    day.readings.forEach {
         append(it.text)
         it.cite?.let { c -> append("\n"); append(c) }
+        append("\n\n")
     }
 }.trim()
 

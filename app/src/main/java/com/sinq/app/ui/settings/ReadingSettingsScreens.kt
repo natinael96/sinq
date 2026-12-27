@@ -193,7 +193,7 @@ fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCop
     val lineSpacing by SettingsRepository.readingLineSpacing(context)
         .collectAsState(initial = com.sinq.app.data.ReadingLineSpacing.NORMAL)
     val readingAlignment by SettingsRepository.readingAlignment(context)
-        .collectAsState(initial = com.sinq.app.data.ReadingAlignment.JUSTIFIED)
+        .collectAsState(initial = com.sinq.app.data.ReadingAlignment.LEFT)
     val keepOn by SettingsRepository.keepScreenOn(context).collectAsState(initial = true)
     val readingMode by SettingsRepository.readingMode(context)
         .collectAsState(initial = com.sinq.app.data.ReadingMode.VERTICAL)
@@ -261,7 +261,6 @@ fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCop
                 // Group 1: Typography & Formatting
                 SectionHeader(s.typographyHeader)
                 SinqCard(
-                    bordered = false,
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
                 ) {
                     NavRow(
@@ -367,7 +366,6 @@ fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCop
                 // Group 2: Reading Behavior & Display
                 SectionHeader(s.readingBehaviourHeader)
                 SinqCard(
-                    bordered = false,
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
@@ -439,7 +437,6 @@ fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCop
                 // Group 3: Sharing
                 SectionHeader(s.sharingHeader)
                 SinqCard(
-                    bordered = false,
                     contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs),
                 ) {
                     NavRow(
@@ -512,7 +509,7 @@ fun CopyFormatScreen(onBack: () -> Unit) {
             contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
         ) {
             item {
-                SinqCard(bordered = false, contentPadding = PaddingValues(16.dp), accented = true) {
+                SinqCard(contentPadding = PaddingValues(16.dp), accented = true) {
                     Text(
                         com.sinq.app.ui.common.PassageFormat.text(sample, format),
                         style = MaterialTheme.typography.bodyMedium,
@@ -521,7 +518,7 @@ fun CopyFormatScreen(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(Spacing.lg))
                 SectionHeader(s.copyOptionsHeader)
-                SinqCard(bordered = false, contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
+                SinqCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
                     ToggleRow(
                         s.copyVerseNumbers,
                         format.verseNumbers,
@@ -556,7 +553,7 @@ fun CopyFormatScreen(onBack: () -> Unit) {
                 )
                 Spacer(Modifier.height(Spacing.lg))
                 SectionHeader(s.highlightNamesTitle)
-                SinqCard(bordered = false, contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
+                SinqCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
                     val colorKeys = com.sinq.app.data.HighlightRepository.COLOR_KEYS
                     colorKeys.forEachIndexed { index, key ->
                         if (index > 0) SinqDivider()

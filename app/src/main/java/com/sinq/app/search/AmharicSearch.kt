@@ -1,16 +1,19 @@
 package com.sinq.app.search
 
 import android.content.Context
-import com.sinq.app.data.ContentRepository
+import com.sinq.app.data.CorpusDatabase
+import com.sinq.app.data.CorpusDocEntity
+import com.sinq.app.data.CorpusIndexer
 import com.sinq.app.data.ScriptureRepository
-import com.sinq.app.data.SynaxariumRepository
-import com.sinq.app.data.WudaseRepository
-import com.sinq.app.model.Section
 import com.sinq.app.model.SynaxariumDay
 import com.sinq.app.ui.common.EthiopianDate
 import com.sinq.app.ui.reading.geezNumeral
+import com.sinq.app.ui.reading.parseGeezNumeral
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -26,7 +29,6 @@ import kotlinx.coroutines.withContext
 object AmharicSearch {
 
     // Skip full-table LIKE '%...%' scans when FTS4 already yields ample hits.
-    private const val LIKE_FALLBACK_THRESHOLD = 40
 
     /**
      * Canonical fold mapping for Ethiopic script, organized by phonetic family.
@@ -57,6 +59,10 @@ object AmharicSearch {
         put('ዐ', "አ"); put('ዑ', "ኡ"); put('ዒ', "ኢ"); put('ዓ', "አ"); put('ዔ', "ኤ"); put('ዕ', "እ"); put('ዖ', "ኦ")
         put('ኣ', "አ") // 4th order merger
         put('ኧ', "አ")
+
+        // Not one sound everywhere, but one word: the 1980 Bible opens
+        // "በመዠመሪያ" where everyone who searches for it types "በመጀመሪያ".
+        put('ዠ', "ጀ"); put('ዡ', "ጁ"); put('ዢ', "ጂ"); put('ዣ', "ጃ"); put('ዤ', "ጄ"); put('ዥ', "ጅ"); put('ዦ', "ጆ")
 
         // -------------------------------------------------------------------------
         // 4. TSE FAMILY (ጸ, ፀ) - Ejective Affricates
@@ -109,48 +115,113 @@ object AmharicSearch {
         return sb.toString().replace(Regex("[ \\t]+"), " ").trim()
     }
 
-    /** Where a result came from — lets the UI label it and route the tap. */
     enum class Source { HOUR, PSALTER, SCRIPTURE, SYNAXARIUM, WUDASE, BOOK }
 
-    /** Quality of the match: EXACT orthography vs FOLDED homophone match. */
     enum class MatchQuality { EXACT, FOLDED }
 
     data class Result(
         val source: Source,
-        /** Real hour id for [Source.HOUR]; empty for the Psalter. */
+        /** Hour id for prayer sections; "" for the Psalter. */
         val targetId: String,
-        /** Display label of the origin (hour name, or the Psalter title). */
         val sourceLabel: String,
-        /** Section index within the hour, or psalm index within the full psalter. */
         val targetIndex: Int,
         val title: String,
+        /** Window of original text around the match. */
         val snippet: String,
-        /** Match offset within [snippet] for highlighting; -1 if not locatable. */
         val snippetMatchStart: Int,
         val snippetMatchLen: Int,
-        /** A ready navigation route. Sources added after the original two carry
-         *  one instead of being decoded from [targetId]/[targetIndex]. */
+        /** Navigation route that opens this result. */
         val route: String? = null,
-        /**
-         * How well the hit answers the query — see [scoreOf]. Corpus order was
-         * the only order before, so a search for ጸሎት led with whatever the
-         * bundle happened to list first.
-         */
         val score: Int = 0,
-        /**
-         * Match quality: [MatchQuality.EXACT] if the original query text matched
-         * without folding homophones, or [MatchQuality.FOLDED] if matched via homophones.
-         */
         val matchQuality: MatchQuality = MatchQuality.EXACT,
     )
 
+    // ---- matching ---------------------------------------------------------
+
+    private const val DROPPED = '\u0000'
+    private const val FIRST_ETHIOPIC = '\u1200'
+    private const val LAST_ETHIOPIC = '\u137F'
+
+    /** [ETHIOPIC_FOLD_TABLE] as a flat array: the scan reads it once per letter. */
+    private val FOLD = CharArray(LAST_ETHIOPIC - FIRST_ETHIOPIC + 1) { i ->
+        val c = FIRST_ETHIOPIC + i
+        when (val folded = ETHIOPIC_FOLD_TABLE[c]) {
+            null -> c
+            "" -> DROPPED
+            else -> folded[0]
+        }
+    }
+
+    private fun canon(c: Char): Char = when (c) {
+        in FIRST_ETHIOPIC..LAST_ETHIOPIC -> FOLD[c - FIRST_ETHIOPIC]
+        '\t', '\n' -> ' '
+        else -> c
+    }
+
+    private fun isGeezDigit(c: Char) = c in '፩'..'፼'
+
     /**
-     * How good a hit is, high to low.
+     * Where [needle] (already folded) first occurs in [text], as original
+     * offsets packed start-high, end-low; -1 when it does not.
      *
-     * A match in the title is what someone searching a book name wants; a match
-     * at the start of a word is a word, and a match inside one is a coincidence
-     * of spelling that is still worth showing, last. An earlier hit in a long
-     * document beats a later one, which only breaks ties.
+     * The text itself is scanned rather than a folded copy. Folding drops
+     * punctuation, so an offset into the copy drifted further from the original
+     * with every ፤ before it: the highlight landed on the wrong letters and the
+     * verse it opened was the wrong verse.
+     */
+    internal fun find(text: String, needle: String): Long {
+        if (needle.isEmpty()) return -1
+        val first = needle[0]
+        val numeric = first.isDigit()
+        for (i in text.indices) {
+            val c = text[i]
+            val starts = if (isGeezDigit(c)) {
+                numeric && (i == 0 || !isGeezDigit(text[i - 1]))
+            } else {
+                canon(c) == first
+            }
+            if (!starts) continue
+            val end = matchEnd(text, i, needle)
+            if (end >= 0) return (i.toLong() shl 32) or end.toLong()
+        }
+        return -1
+    }
+
+    private fun matchEnd(text: String, from: Int, needle: String): Int {
+        var h = from
+        var n = 0
+        while (n < needle.length) {
+            if (h >= text.length) return -1
+            val c = text[h]
+            if (isGeezDigit(c)) {
+                var end = h + 1
+                while (end < text.length && isGeezDigit(text[end])) end++
+                val run = text.substring(h, end)
+                val number = parseGeezNumeral(run)?.toString() ?: run
+                when {
+                    needle.startsWith(number, n) -> { n += number.length; h = end }
+                    number.startsWith(needle.substring(n)) -> return end
+                    else -> return -1
+                }
+                continue
+            }
+            val folded = canon(c)
+            when {
+                folded == DROPPED -> h++
+                // A run of spaces, or a space either side of a dropped mark,
+                // reads as the one space the query has.
+                folded == ' ' && n > 0 && needle[n - 1] == ' ' -> h++
+                folded == needle[n] -> { h++; n++ }
+                else -> return -1
+            }
+        }
+        return h
+    }
+
+    /**
+     * Ranks a hit so the most likely answer is first: a title match outranks a
+     * body match, a whole-word match outranks one inside a longer word, and an
+     * earlier position outranks a later one within the same document.
      */
     internal fun scoreOf(
         title: String,
@@ -159,7 +230,7 @@ object AmharicSearch {
         hit: Int,
         isExact: Boolean = false,
     ): Int {
-        val inTitle = fold(title).contains(needle)
+        val inTitle = find(title, needle) >= 0
         val boundary = hit == 0 || !haystack[hit - 1].isLetter()
         val base = when {
             inTitle && boundary -> 400
@@ -171,18 +242,8 @@ object AmharicSearch {
         return exactBonus + base + (50 - hit / 40).coerceIn(0, 50)
     }
 
-    /**
-     * One searchable unit of a bundled corpus, with its haystack pre-folded.
-     *
-     * The scripture, ስንክሳር and ውዳሴ ማርያም corpora together are megabytes of text;
-     * folding them on every keystroke would allocate all of it each time. They're
-     * folded once into [Doc]s and kept until memory pressure ([trimCaches]).
-     *
-     * [haystack] and [folded] are both kept deliberately: matching needs the
-     * folded form, but folding is lossy (ሠ→ሰ, ሐ→ሀ …), so snippets must be cut
-     * from the original or the user would see the wrong letters. The parsed
-     * book models behind them are NOT retained — see [buildIndex].
-     */
+    // ---- the corpus in memory ----------------------------------------------
+
     internal class Doc(
         val source: Source,
         val targetId: String,
@@ -190,280 +251,176 @@ object AmharicSearch {
         val title: String,
         val route: String,
         val haystack: String,
-        val folded: String,
-        /**
-         * Where each verse begins in [haystack], and which verse that is. A
-         * match is an offset; these turn it into the verse to land on. Empty
-         * for a document with no verse structure.
-         */
-        val verseStarts: IntArray = IntArray(0),
-        val verseNumbers: IntArray = IntArray(0),
-    )
+        /** The bundle's own name for the source, where the page has no better one. */
+        val sourceLabel: String = "",
+        verseStarts: () -> IntArray = { IntArray(0) },
+        verseNumbers: () -> IntArray = { IntArray(0) },
+    ) {
+        // Read only for a chapter that matched, so opening search does not
+        // parse the verse table of every chapter in the Bible.
+        private val starts by lazy(LazyThreadSafetyMode.PUBLICATION, verseStarts)
+        private val numbers by lazy(LazyThreadSafetyMode.PUBLICATION, verseNumbers)
 
-    /** The verse a hit at [offset] falls inside, or null without verse structure. */
-    private fun Doc.verseAt(offset: Int): Int? {
-        if (verseStarts.isEmpty()) return null
-        var found = 0
-        for (i in verseStarts.indices) {
-            if (verseStarts[i] <= offset) found = i else break
+        /** The route, landing on the verse the match is in where there is one. */
+        fun routeTo(offset: Int): String {
+            if (starts.isEmpty()) return route
+            val at = starts.binarySearch(offset).let { if (it >= 0) it else -it - 2 }
+            val verse = numbers.getOrNull(at.coerceAtLeast(0)) ?: return route
+            return route + (if ('?' in route) "&" else "?") + "start=$verse"
         }
-        return verseNumbers.getOrNull(found)
     }
 
-    /** Where a tap should land: the verse the match is in, not just its chapter. */
-    private fun Doc.routeTo(offset: Int): String =
-        verseAt(offset)?.let { "$route?start=$it" } ?: route
+    private val loadMutex = Mutex()
 
-    @Volatile private var docIndex: List<Doc>? = null
+    @Volatile private var corpus: List<Doc>? = null
 
-    /** Drop the rebuildable index under memory pressure (see [CacheTrimmer]). */
+    /** The last query and what it found: typing one more letter only narrows it. */
+    @Volatile private var narrowed: Pair<String, List<Doc>>? = null
+
+    /** Releases the corpus; the next search reads it again. */
     fun trimCaches() {
-        docIndex = null
-    }
-
-    /** Build (once) the folded index over the bundled corpora. */
-    private suspend fun index(context: Context): List<Doc> =
-        docIndex ?: buildIndex(context).also {
-            docIndex = it
-            com.sinq.app.data.CacheTrimmer.ensureRegistered(context)
-        }
-
-    private suspend fun buildIndex(context: Context): List<Doc> {
-        val docs = mutableListOf<Doc>()
-
-        // cache = false: indexing walks every NT book once; letting those loads
-        // fill ScriptureRepository's cache would pin megabytes of parsed books
-        // (and evict the ones actually being read) for a one-shot pass.
-        for (meta in ScriptureRepository.books(context)) {
-            val book = ScriptureRepository.book(context, meta.key, cache = false) ?: continue
-            for (chapter in book.chapters) {
-                val text = StringBuilder()
-                val starts = IntArray(chapter.verses.size)
-                val numbers = IntArray(chapter.verses.size)
-                chapter.verses.forEachIndexed { i, verse ->
-                    if (i > 0) text.append(' ')
-                    starts[i] = text.length
-                    numbers[i] = verse.n
-                    text.append(verse.text)
-                }
-                val hay = text.toString()
-                docs += Doc(
-                    source = Source.SCRIPTURE,
-                    targetId = meta.key,
-                    targetIndex = chapter.chapter,
-                    title = "${book.nameAm} ${geezNumeral(chapter.chapter)}",
-                    route = "scripture/${meta.key}/${chapter.chapter}",
-                    haystack = hay,
-                    folded = fold(hay),
-                    verseStarts = starts,
-                    verseNumbers = numbers,
-                )
-            }
-        }
-
-        // The ስንክሳር is keyed by Ethiopian month/day; the route resolves to the
-        // Gregorian date that day falls on in the current Ethiopian year.
-        val ethYear = EthiopianDate.from(LocalDate.now()).year
-        for (month in 1..13) {
-            // The Amharic edition only. Indexing both would double the ስንክሳር's
-            // weight in memory to find the same commemorations twice.
-            docs += synaxariumDocs(month, ethYear, SynaxariumRepository.month(context, month))
-        }
-
-        // The ሌሎች መጻሕፍት shelf, a document per chapter rather than per book:
-        // ሥርዓተ ቅዳሴ is 230k characters, and a hit that lands on "the book" makes
-        // the reader hunt through twenty-three chapters for the word.
-        for (meta in com.sinq.app.data.BookRepository.all(context)) {
-            val book = com.sinq.app.data.BookRepository.book(context, meta.id) ?: continue
-            for (chapter in book.chapters) {
-                val hay = chapter.blocks.joinToString(" ") { it.text }
-                if (hay.isBlank()) continue
-                docs += Doc(
-                    source = Source.BOOK,
-                    targetId = meta.id,
-                    targetIndex = chapter.number,
-                    title = if (book.chapters.size > 1 && chapter.title.isNotBlank())
-                        "${book.title} · ${chapter.title}" else book.title,
-                    route = "book/${meta.id}?ch=${chapter.number}",
-                    haystack = hay,
-                    folded = fold(hay),
-                )
-            }
-        }
-
-        for (section in WudaseRepository.load(context).sections) {
-            val hay = (section.am + section.ge).joinToString(" ")
-            docs += Doc(
-                source = Source.WUDASE,
-                targetId = section.id,
-                targetIndex = 0,
-                title = section.titleAm.ifBlank { section.label },
-                route = "wudase?sec=${section.id}",
-                haystack = hay,
-                folded = fold(hay),
-            )
-        }
-
-        return docs
+        corpus = null
+        narrowed = null
     }
 
     /**
-     * Build one month of Synaxarium search documents. A day commonly has several
-     * commemorations, so the entry ordinal is part of [Doc.targetId]. Without it,
-     * two matches from the same day receive the same Compose lazy-list key and
-     * crash while the result list is being laid out.
-     */
-    internal fun synaxariumDocs(month: Int, ethYear: Int, days: List<SynaxariumDay>): List<Doc> =
-        buildList {
-            for (day in days) {
-                val epochDay = runCatching {
-                    EthiopianDate(ethYear, month, day.day).toGregorian().toEpochDay()
-                }.getOrNull() ?: continue
-                day.entries.forEachIndexed { entryIndex, entry ->
-                    // The hymn is searched with the life it closes: a reader
-                    // looking for a line of an አርኬ should find the saint it
-                    // belongs to, not a result with no name on it.
-                    val hay = entry.text + " " + entry.arke.orEmpty()
-                    add(
-                        Doc(
-                            source = Source.SYNAXARIUM,
-                            targetId = "$month-${day.day}-$entryIndex",
-                            targetIndex = day.day,
-                            title = entry.heading,
-                            // The entry the hit is in, not just the day: a
-                            // twelve-entry ስንክሳር landed at the top and left the
-                            // reader to find it.
-                            route = "synaxarium/$epochDay?entry=$entryIndex",
-                            haystack = hay,
-                            folded = fold(hay),
-                        ),
-                    )
-                }
-            }
-        }
-
-    /**
-     * Pre-warm search database ahead of first keystroke.
+     * Builds the stored corpus if this version has not yet. Run at launch, so
+     * the parsing of every bundled text is done before anyone opens search.
      */
     suspend fun warm(context: Context) {
         withContext(Dispatchers.IO) {
-            runCatching {
-                com.sinq.app.data.CorpusDatabase.get(context).ensurePopulated(context)
-            }
+            runCatching { CorpusDatabase.get(context).ensurePopulated(context) }
         }
     }
 
+    /** Reads the corpus into memory. Run when the search page opens. */
+    suspend fun open(context: Context) {
+        docs(context)
+    }
+
+    private suspend fun docs(context: Context): List<Doc> = corpus ?: loadMutex.withLock {
+        corpus ?: withContext(Dispatchers.IO) {
+            com.sinq.app.data.CacheTrimmer.ensureRegistered(context)
+            val stored = runCatching {
+                val db = CorpusDatabase.get(context)
+                db.ensurePopulated(context)
+                db.corpusDao().all()
+            }.getOrDefault(emptyList())
+            // A phone too full to store the corpus can still search it.
+            val rows = stored.ifEmpty {
+                val assets = context.applicationContext.assets
+                CorpusIndexer.indexAll { path -> assets.open(path) }
+            }
+            toDocs(rows, EthiopianDate.from(LocalDate.now()).year).also { corpus = it }
+        }
+    }
+
+    internal fun toDocs(rows: List<CorpusDocEntity>, ethYear: Int): List<Doc> = rows.mapNotNull { row ->
+        val source = runCatching { Source.valueOf(row.source) }.getOrNull() ?: return@mapNotNull null
+        val route = if (source == Source.SYNAXARIUM) {
+            val (month, day, entry) = row.target_id.split('-').map { it.toInt() }
+            synaxariumRoute(ethYear, month, day, entry) ?: return@mapNotNull null
+        } else {
+            row.route
+        }
+        Doc(
+            source = source,
+            targetId = row.target_id,
+            targetIndex = row.target_index,
+            title = row.title,
+            route = route,
+            haystack = row.haystack,
+            sourceLabel = row.source_label,
+            verseStarts = { ints(row.verse_starts) },
+            verseNumbers = { ints(row.verse_numbers) },
+        )
+    }
+
+    private fun ints(stored: String?): IntArray =
+        stored.orEmpty().trim('[', ']').split(',')
+            .mapNotNull { it.trim().toIntOrNull() }.toIntArray()
+
+    /**
+     * The ስንክሳር is kept by Ethiopian month and day, and its page opens by date,
+     * so the address belongs to a year. Null on a day the year does not have.
+     */
+    private fun synaxariumRoute(ethYear: Int, month: Int, day: Int, entry: Int): String? =
+        runCatching { EthiopianDate(ethYear, month, day).toGregorian().toEpochDay() }
+            .getOrNull()?.let { "synaxarium/$it?entry=$entry" }
+
+    internal fun synaxariumDocs(month: Int, ethYear: Int, days: List<SynaxariumDay>): List<Doc> =
+        days.flatMap { day ->
+            day.entries.mapIndexedNotNull { entryIndex, entry ->
+                Doc(
+                    source = Source.SYNAXARIUM,
+                    targetId = "$month-${day.day}-$entryIndex",
+                    targetIndex = day.day,
+                    title = entry.heading,
+                    route = synaxariumRoute(ethYear, month, day.day, entryIndex) ?: return@mapIndexedNotNull null,
+                    haystack = listOfNotNull(entry.title, entry.text, entry.arke).joinToString(" "),
+                )
+            }
+        }
+
+    // ---- searching ----------------------------------------------------------
+
+    /** Every document containing the query, best first. */
     suspend fun search(context: Context, rawQuery: String, labels: Labels): List<Result> {
         val query = rawQuery.trim()
-        if (query.length < 2) return emptyList()
         val needle = fold(query)
-
+        if (needle.length < 2) return emptyList()
+        val all = docs(context)
         return withContext(Dispatchers.Default) {
-            val dbResults = runCatching {
-                val db = com.sinq.app.data.CorpusDatabase.get(context)
-                db.ensurePopulated(context)
-                val ftsQuery = needle.split(" ")
-                    .filter { it.isNotBlank() }
-                    .joinToString(" ") { "$it*" }
-                val ftsHits = if (ftsQuery.isNotBlank()) {
-                    runCatching { db.corpusDao().searchFts(ftsQuery) }.getOrDefault(emptyList())
-                } else {
-                    emptyList()
-                }
-                val likeHits = if (ftsHits.size < LIKE_FALLBACK_THRESHOLD) {
-                    db.corpusDao().searchLike(needle)
-                } else {
-                    emptyList()
-                }
-                val allHits = (ftsHits + likeHits).distinctBy { it.id }
-                if (allHits.isEmpty()) return@runCatching emptyList<Result>()
-
-                allHits.mapNotNull { doc ->
-                    val hit = doc.folded.indexOf(needle)
-                    if (hit < 0) return@mapNotNull null
-                    val snip = snippet(doc.haystack, hit, query.length)
-                    val sourceEnum = runCatching { Source.valueOf(doc.source) }.getOrDefault(Source.SCRIPTURE)
-                    val label = when (sourceEnum) {
-                        Source.HOUR -> doc.source_label
-                        Source.PSALTER -> doc.source_label
-                        Source.SCRIPTURE -> labels.scripture
-                        Source.SYNAXARIUM -> labels.synaxarium
-                        Source.WUDASE -> labels.wudase
-                        Source.BOOK -> doc.source_label
-                    }
-                    val isExact = query.isNotBlank() && (doc.title.contains(query) || doc.haystack.contains(query))
-                    val quality = if (isExact) MatchQuality.EXACT else MatchQuality.FOLDED
-                    Result(
-                        source = sourceEnum,
-                        targetId = doc.target_id,
-                        sourceLabel = label,
-                        targetIndex = doc.target_index,
-                        title = doc.title.ifBlank { label },
-                        snippet = snip.text,
-                        snippetMatchStart = snip.matchStart,
-                        snippetMatchLen = snip.matchLen,
-                        route = doc.route,
-                        score = scoreOf(doc.title, doc.haystack, needle, hit, isExact = isExact),
-                        matchQuality = quality,
-                    )
-                }
-            }.getOrNull()
-
-            if (!dbResults.isNullOrEmpty()) {
-                return@withContext dbResults.sortedByDescending { it.score }
+            // A document holding the longer query holds the shorter one too, so
+            // only what the last letter found needs looking at again.
+            val from = narrowed?.takeIf { needle.startsWith(it.first) }?.second ?: all
+            val hits = ArrayList<Doc>()
+            val results = ArrayList<Result>()
+            from.forEachIndexed { i, doc ->
+                if (i % 128 == 0) ensureActive()
+                resultFor(doc, needle, query, labels)?.let { hits += doc; results += it }
             }
-
-            // Fallback for tests or environments without asset database
-            val results = mutableListOf<Result>()
-            for (hour in ContentRepository.hours(context)) {
-                hour.sections.forEachIndexed { index, section ->
-                    match(section, needle, query.length)?.let { snip ->
-                        val hay = haystackOf(section)
-                        val isExact = query.isNotBlank() && (section.title.contains(query) || hay.contains(query))
-                        val quality = if (isExact) MatchQuality.EXACT else MatchQuality.FOLDED
-                        results += Result(
-                            source = Source.HOUR,
-                            targetId = hour.id,
-                            sourceLabel = hour.name,
-                            targetIndex = index,
-                            title = section.title,
-                            snippet = snip.text,
-                            snippetMatchStart = snip.matchStart,
-                            snippetMatchLen = snip.matchLen,
-                            score = scoreOf(section.title, hay, needle, snip.matchStart, isExact = isExact),
-                            matchQuality = quality,
-                        )
-                    }
-                }
-            }
-            listOf(false to labels.psalter, true to labels.psalterGeez).forEach { (geez, label) ->
-                val psalms = runCatching {
-                    if (geez) ScriptureRepository.psalms(context, geez = true)
-                    else ContentRepository.psalter(context)
-                }.getOrDefault(emptyList())
-                psalms.forEachIndexed { index, psalm ->
-                    match(psalm, needle, query.length)?.let { snip ->
-                        val hay = haystackOf(psalm)
-                        val isExact = query.isNotBlank() && (psalm.title.contains(query) || hay.contains(query))
-                        val quality = if (isExact) MatchQuality.EXACT else MatchQuality.FOLDED
-                        results += Result(
-                            source = Source.PSALTER,
-                            targetId = if (geez) "geez" else "",
-                            sourceLabel = label,
-                            targetIndex = index,
-                            title = psalm.title,
-                            snippet = snip.text,
-                            snippetMatchStart = snip.matchStart,
-                            snippetMatchLen = snip.matchLen,
-                            score = scoreOf(psalm.title, hay, needle, snip.matchStart, isExact = isExact),
-                            matchQuality = quality,
-                        )
-                    }
-                }
-            }
-            results += searchBundled(context, query, needle, query.length, labels)
+            if (corpus === all) narrowed = needle to hits
             results.sortedByDescending { it.score }
         }
+    }
+
+    internal fun searchDocs(
+        docs: List<Doc>,
+        needle: String,
+        labels: Labels,
+        rawQuery: String = needle,
+    ): List<Result> =
+        docs.mapNotNull { resultFor(it, needle, rawQuery, labels) }.sortedByDescending { it.score }
+
+    private fun resultFor(doc: Doc, needle: String, rawQuery: String, labels: Labels): Result? {
+        val span = find(doc.haystack, needle)
+        if (span < 0) return null
+        val hit = (span ushr 32).toInt()
+        val end = span.toInt()
+        val snip = snippet(doc.haystack, hit, end)
+        val isExact = rawQuery.isNotBlank() &&
+            (doc.title.contains(rawQuery) || doc.haystack.contains(rawQuery))
+        val label = when (doc.source) {
+            Source.SCRIPTURE -> labels.scripture
+            Source.SYNAXARIUM -> labels.synaxarium
+            Source.WUDASE -> labels.wudase
+            Source.PSALTER -> if (doc.targetId == "geez") labels.psalterGeez else labels.psalter
+            Source.HOUR, Source.BOOK -> doc.sourceLabel
+        }
+        return Result(
+            source = doc.source,
+            targetId = doc.targetId,
+            sourceLabel = label,
+            targetIndex = doc.targetIndex,
+            title = doc.title.ifBlank { label },
+            snippet = snip.text,
+            snippetMatchStart = snip.matchStart,
+            snippetMatchLen = snip.matchLen,
+            route = doc.routeTo(hit),
+            score = scoreOf(doc.title, doc.haystack, needle, hit, isExact),
+            matchQuality = if (isExact) MatchQuality.EXACT else MatchQuality.FOLDED,
+        )
     }
 
     /**
@@ -472,57 +429,73 @@ object AmharicSearch {
      * Returned ahead of the text results.
      */
     suspend fun referenceMatch(context: Context, rawQuery: String, labels: Labels): Result? {
-        val q = rawQuery.trim()
-        if (q.isEmpty()) return null
-
-        val (titlePart, number) = parseReference(q) ?: return null
+        val (titlePart, number, verse) = parseVerseReference(rawQuery) ?: return null
+        val at = verse?.let { "፥${geezNumeral(it)}" }.orEmpty()
         if (looksLikePsalm(titlePart) && number in 1..150) {
             return Result(
                 source = Source.PSALTER,
                 targetId = "",
                 sourceLabel = labels.psalter,
                 targetIndex = number - 1,
-                title = "${labels.psalter} ${geezNumeral(number)}",
+                title = "${labels.psalter} ${geezNumeral(number)}$at",
                 snippet = "",
                 snippetMatchStart = -1,
                 snippetMatchLen = 0,
-                route = "psalter?section=${number - 1}",
+                route = "psalter?section=${number - 1}" + verse?.let { "&start=$it" }.orEmpty(),
             )
         }
 
         if (titlePart.isEmpty()) return null
-        val key = ScriptureRepository.resolveBookKey(titlePart) ?: return null
-        val book = ScriptureRepository.book(context, key) ?: return null
-        // Silently clamping would send the user somewhere they didn't ask for.
-        if (number !in 1..book.chapters.size) return null
+        val books = ScriptureRepository.books(context)
+        val named = ScriptureRepository.resolveBookKey(titlePart)?.let { key -> books.firstOrNull { it.key == key } }
+        val book = named ?: books.getOrNull(bookByShortName(titlePart, books.map { it.nameAm })) ?: return null
+        if (number !in 1..book.chapters) return null
         return Result(
             source = Source.SCRIPTURE,
-            targetId = key,
+            targetId = book.key,
             sourceLabel = labels.scripture,
             targetIndex = number,
-            title = "${book.nameAm} ${geezNumeral(number)}",
+            title = "${book.nameAm} ${geezNumeral(number)}$at",
             snippet = "",
             snippetMatchStart = -1,
             snippetMatchLen = 0,
-            route = "scripture/$key/$number",
+            route = "scripture/${book.key}/$number" + verse?.let { "?start=$it" }.orEmpty(),
         )
     }
 
+    /** What the bundle calls a first, second or third book. */
+    private val ORDINALS = mapOf(
+        "1" to listOf("1ኛ", "ቀዳማዊ"),
+        "2" to listOf("2ኛ", "ካልዕ", "ካልእ"),
+        "3" to listOf("3ኛ", "ሣልስ"),
+    )
+
     /**
-     * Split "ሉቃስ 10" into its book part and trailing number; null if it isn't
-     * shaped like a reference at all. Pure, so it is unit-testable.
-     *
-     * The number may be written either way. Every number this app prints is a
-     * Ge'ez numeral, so "መዝሙር ፶" is someone typing back what they just read,
-     * and it used to find nothing.
+     * The first book whose name holds every word typed: "ማቴ" is የማቴዎስ ወንጌል,
+     * "2 ነገ" is መጽሐፈ ነገሥት ካልዕ. -1 when none does.
      */
-    internal fun parseReference(raw: String): Pair<String, Int>? {
-        val m = Regex("^(.*?)[\\s:፥]*([\\d፩-፼]{1,6})\\s*$").find(raw.trim()) ?: return null
-        val digits = m.groupValues[2]
-        val number = digits.toIntOrNull()
-            ?: com.sinq.app.ui.reading.parseGeezNumeral(digits)
-            ?: return null
-        return m.groupValues[1].trim() to number
+    internal fun bookByShortName(typed: String, names: List<String>): Int {
+        val words = fold(typed).split(' ').filter { it.isNotEmpty() }
+        if (words.none { it.length >= 2 }) return -1
+        return names.indexOfFirst { name ->
+            words.all { word -> (ORDINALS[word] ?: listOf(word)).any { find(name, fold(it)) >= 0 } }
+        }
+    }
+
+    private const val NUMBER = "[\\d፩-፼]{1,6}"
+    private val REFERENCE = Regex("^(.*?)[\\s:፥]*($NUMBER)(?:[\\s:፥]+($NUMBER))?$")
+
+    /** Splits "ሉቃስ 10" → ("ሉቃስ", 10); null when there is no trailing number. */
+    internal fun parseReference(raw: String): Pair<String, Int>? =
+        parseVerseReference(raw)?.let { it.first to it.second }
+
+    /** Splits "ማቴ 5 3" or "ማቴ ፭፥፫" into book, chapter and verse. */
+    internal fun parseVerseReference(raw: String): Triple<String, Int, Int?>? {
+        val m = REFERENCE.find(raw.trim()) ?: return null
+        fun number(text: String) = text.toIntOrNull() ?: parseGeezNumeral(text)
+        val chapter = number(m.groupValues[2]) ?: return null
+        val verse = m.groupValues[3].takeIf { it.isNotEmpty() }?.let { number(it) ?: return null }
+        return Triple(m.groupValues[1].trim(), chapter, verse)
     }
 
     /** A bare number, or one prefixed with a psalm word, names a psalm. */
@@ -541,89 +514,15 @@ object AmharicSearch {
         val wudase: String,
     )
 
-    /** One pass over the pre-folded index, capped per source. */
-    private suspend fun searchBundled(
-        context: Context,
-        rawQuery: String,
-        needle: String,
-        matchLen: Int,
-        labels: Labels,
-    ): List<Result> {
-        return searchDocs(index(context), needle, matchLen, labels, rawQuery = rawQuery)
-    }
-
-    /**
-     * Pure search pass, separated so the complete bundled Synaxarium can be
-     * regression-tested without an Android Context.
-     *
-     * Every match is returned. Deciding how many of them to draw is the screen's
-     * job: capping here meant a corpus was searched in bundled order and cut off
-     * at a fixed count, so a search for ኢየሱስ stopped inside Mark and the rest of
-     * the New Testament could not be reached at all.
-     */
-    internal fun searchDocs(
-        docs: List<Doc>,
-        needle: String,
-        matchLen: Int,
-        labels: Labels,
-        rawQuery: String = needle,
-    ): List<Result> {
-        if (needle.isEmpty()) return emptyList()
-        val out = mutableListOf<Result>()
-        for (doc in docs) {
-            val hit = doc.folded.indexOf(needle)
-            if (hit < 0) continue
-            val snip = snippet(doc.haystack, hit, matchLen)
-            val isExact = rawQuery.isNotBlank() && (doc.title.contains(rawQuery) || doc.haystack.contains(rawQuery))
-            val quality = if (isExact) MatchQuality.EXACT else MatchQuality.FOLDED
-            val score = scoreOf(doc.title, doc.haystack, needle, hit, isExact = isExact)
-            val label = when (doc.source) {
-                Source.SCRIPTURE -> labels.scripture
-                Source.SYNAXARIUM -> labels.synaxarium
-                else -> labels.wudase
-            }
-            out += Result(
-                source = doc.source,
-                targetId = doc.targetId,
-                sourceLabel = label,
-                targetIndex = doc.targetIndex,
-                title = doc.title.ifBlank { label },
-                snippet = snip.text,
-                snippetMatchStart = snip.matchStart,
-                snippetMatchLen = snip.matchLen,
-                route = doc.routeTo(hit),
-                score = score,
-                matchQuality = quality,
-            )
-        }
-        return out.sortedByDescending { it.score }
-    }
-
-    /** Text of a section, searchable as one blob (title + subtitle + verses). */
-    private fun haystackOf(section: Section): String = buildString {
-        append(section.title)
-        section.subtitle?.let { append(' '); append(it) }
-        section.verses.forEach { append(' '); append(it) }
-    }
-
-    /** Fold + find [needle] in a section; returns a highlighted snippet or null. */
-    private fun match(section: Section, needle: String, matchLen: Int): Snip? {
-        val haystack = haystackOf(section)
-        // fold is 1:1 per character, so an index in the folded text is the same
-        // index in the original — the highlight lands on the real characters.
-        val hit = fold(haystack).indexOf(needle)
-        return if (hit >= 0) snippet(haystack, hit, matchLen) else null
-    }
-
     private data class Snip(val text: String, val matchStart: Int, val matchLen: Int)
 
-    private fun snippet(text: String, matchStart: Int, matchLen: Int, radius: Int = 28): Snip {
-        val start = (matchStart - radius).coerceAtLeast(0)
-        val end = (matchStart + matchLen + radius).coerceAtMost(text.length)
+    /** Original text around the match, with an ellipsis where it was cut. */
+    private fun snippet(text: String, from: Int, to: Int, radius: Int = 28): Snip {
+        val start = (from - radius).coerceAtLeast(0)
+        val end = (to + radius).coerceAtMost(text.length)
         val prefix = if (start > 0) "…" else ""
         val core = text.substring(start, end).replace('\n', ' ')
         val suffix = if (end < text.length) "…" else ""
-        // Offsets stay exact because we don't trim (which would shift them).
-        return Snip(prefix + core + suffix, prefix.length + (matchStart - start), matchLen)
+        return Snip(prefix + core + suffix, prefix.length + (from - start), to - from)
     }
 }

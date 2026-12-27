@@ -24,7 +24,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import com.sinq.app.ui.common.SinqDestructiveButton
-import com.sinq.app.ui.common.SinqOutlinedButton
+import com.sinq.app.ui.common.SinqSoftButton
 import com.sinq.app.ui.common.SinqPrimaryButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -169,7 +169,7 @@ fun ManageHabitsScreen(onBack: () -> Unit) {
             }
             item {
                 Spacer(Modifier.height(Spacing.md))
-                SinqOutlinedButton(onClick = { creating = true }, leadingIcon = Icons.Outlined.Add) {
+                SinqSoftButton(onClick = { creating = true }, leadingIcon = Icons.Outlined.Add) {
                     Text(s.newHabit)
                 }
             }

@@ -244,7 +244,7 @@ object SettingsRepository {
             theme = prefs[KEY_THEME] ?: ThemeChoice.LIGHT.name,
             readingFont = prefs[KEY_READING_FONT] ?: ReadingFont.ABYSSINICA.name,
             lineSpacing = prefs[KEY_READING_LINE_SPACING] ?: ReadingLineSpacing.NORMAL.name,
-            readingAlignment = prefs[KEY_READING_ALIGNMENT] ?: ReadingAlignment.JUSTIFIED.name,
+            readingAlignment = prefs[KEY_READING_ALIGNMENT] ?: ReadingAlignment.LEFT.name,
             keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: true,
             language = prefs[KEY_LANGUAGE] ?: DEFAULT_LANGUAGE.name,
             prayerLevel = prefs[KEY_PRAYER_LEVEL] ?: PrayerLevel.FULL.name,
@@ -377,7 +377,7 @@ object SettingsRepository {
         val language: Language = DEFAULT_LANGUAGE,
         val readingFont: ReadingFont = ReadingFont.ABYSSINICA,
         val readingLineSpacing: ReadingLineSpacing = ReadingLineSpacing.NORMAL,
-        val readingAlignment: ReadingAlignment = ReadingAlignment.JUSTIFIED,
+        val readingAlignment: ReadingAlignment = ReadingAlignment.LEFT,
         val followSystemFontScale: Boolean = false,
     )
 
@@ -392,7 +392,7 @@ object SettingsRepository {
                 readingLineSpacing = runCatching { ReadingLineSpacing.valueOf(prefs[KEY_READING_LINE_SPACING] ?: "") }
                     .getOrDefault(ReadingLineSpacing.NORMAL),
                 readingAlignment = runCatching { ReadingAlignment.valueOf(prefs[KEY_READING_ALIGNMENT] ?: "") }
-                    .getOrDefault(ReadingAlignment.JUSTIFIED),
+                    .getOrDefault(ReadingAlignment.LEFT),
                 followSystemFontScale = followsSystemFontScale(prefs),
             )
         }
@@ -464,7 +464,7 @@ object SettingsRepository {
     fun readingAlignment(context: Context): Flow<ReadingAlignment> =
         context.settingsDataStore.data.map {
             runCatching { ReadingAlignment.valueOf(it[KEY_READING_ALIGNMENT] ?: "") }
-                .getOrDefault(ReadingAlignment.JUSTIFIED)
+                .getOrDefault(ReadingAlignment.LEFT)
         }
 
     suspend fun setReadingAlignment(context: Context, value: ReadingAlignment) {

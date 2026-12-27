@@ -634,11 +634,16 @@ private fun SundayCanticles(
     val context = LocalContext.current
     val s = LocalStrings.current
     val title = if (geez) SUNDAY_BOOK_GEEZ else SUNDAY_BOOK_AMHARIC
-    val book by produceState<com.sinq.app.model.Book?>(null, title) {
-        val meta = com.sinq.app.data.BookRepository.all(context).find { it.title == title }
-        value = meta?.let { com.sinq.app.data.BookRepository.book(context, it.id) }
+    val book by produceState<Result<com.sinq.app.model.Book?>?>(null, title) {
+        value = runCatching {
+            com.sinq.app.data.BookRepository.all(context).find { it.title == title }
+                ?.let { com.sinq.app.data.BookRepository.book(context, it.id) }
+        }
     }
-    val found = book
+    // "Nothing is set for Sunday" used to flash up here every week while the
+    // book that is set for Sunday was still being read.
+    val loaded = book ?: return com.sinq.app.ui.common.LoadingPanel(modifier)
+    val found = loaded.getOrNull()
     if (found == null) {
         // The shelf is missing the book — say the old thing rather than nothing.
         Column(
@@ -669,11 +674,6 @@ private fun SundayCanticles(
                     .padding(bottom = Spacing.md)
                     .background(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = MaterialTheme.shapes.medium,
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
                         shape = MaterialTheme.shapes.medium,
                     )
                     .padding(Spacing.md),
@@ -733,7 +733,6 @@ private fun SundayCanticles(
                 onClick = onWholePsalter,
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp),

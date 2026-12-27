@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""Build the bundled ስንክሳር from the scanned editions in sources/sinksar/.
+"""Build the bundled ስንክሳር, Amharic and Ge'ez, from sources/sinksar/{am,ge}/.
 
-Two editions, thirteen months each, 366 days. Reads the parallel aligned
-transcriptions in sources/sinksar/*_neat.json and outputs the structured
-JSON files into app/src/main/assets/content/sinksar/.
+Each edition is built from its own scan and nothing else. For a while the two
+were merged line by line first, which put Ge'ez paragraphs in the Amharic book
+and Amharic ones in the Ge'ez, cut sentences in half and printed hymns twice.
 
-Shape per day:
-    day       day of the Ethiopian month (1..30, or 1..6 for ጳጉሜን)
+The scans carry the book's own structure, so it is written out, not guessed:
+
     header    the ስንክሳር ዘወርኀ … / አመ … ለ… line
     entries   one per commemoration: numbered paragraphs, closed by its አርኬ
+    feasts    the saints named for the day
+    monthly   the ወርኀዊ በዓላት
+    readings  the scripture the day closes on, each with its citation
+
+Words are mended only from the list in sources/text-corrections.json. The
+English edition is not built here and is left as it is.
+
+    python3 tools/build_sinksar.py
 """
 from __future__ import annotations
 
@@ -16,254 +24,350 @@ import hashlib
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
+
+from ethiopic import GEEZ_VALUE, Mender, geez_int, tidy
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "sources/sinksar"
 OUT = ROOT / "app/src/main/assets/content/sinksar"
+# <edition>:<month>-<day>:<hash of the scan> -> the ids the app already shipped
+# for it, the lasting one first, so a bookmark made before the book was rebuilt
+# still opens its commemoration.
+IDS = SRC / "ids.json"
 
-CONTENT_VERSION = 2
+MONTHS = ["መስከረም", "ጥቅምት", "ኅዳር", "ታኅሣሥ", "ጥር", "የካቲት", "መጋቢት",
+          "ሚያዝያ", "ግንቦት", "ሰኔ", "ሐምሌ", "ነሐሴ", "ጳጉሜን"]
+SCAN_NAME = {"ጳጉሜን": "ጳጒሜን"}
+EDITIONS = {"am": "አማርኛ", "ge": "ግእዝ", "en": "English"}
 
-MONTHS = [
-    "መስከረም", "ጥቅምት", "ኅዳር", "ታኅሣሥ", "ጥር", "የካቲት",
-    "መጋቢት", "ሚያዝያ", "ግንቦት", "ሰኔ", "ሐምሌ", "ነሐሴ", "ጳጉሜን"
-]
-MONTH_ALIASES = {"ጳጉሜን": ("ጳጒሜን", "ጳጉሜ", "ጳጒሜ")}
-DAYS_IN = {13: 6}
-EDITIONS = [("am", "አማርኛ"), ("ge", "ግእዝ")]
-
-GEEZ_VALUE = {
-    "፩": 1, "፪": 2, "፫": 3, "፬": 4, "፭": 5, "፮": 6, "፯": 7, "፰": 8, "፱": 9,
-    "፲": 10, "፳": 20, "፴": 30, "፵": 40, "፶": 50, "፷": 60, "፸": 70, "፹": 80,
-    "፺": 90, "፻": 100, "፼": 10000,
-}
-
-JUNK = re.compile(
-    r"[\u2190-\u21FF\u2600-\u27BF\u2B00-\u2BFF\uFE00-\uFE0F\U0001F000-\U0001FAFF<>]"
-)
-NUM_RE = re.compile(r"^(?:(\d+)\s+)?([፩-፼0-9]+)\s*[፡:]\s*(.*)", re.DOTALL)
+NUMBER = re.compile(r"^(\d+)\s*([፩-፼]*)\s*")
+DAY_HEAD = re.compile(r"^(?:ስንክሳር\s+ዘወር[ኀኃ]\b|ወ?[አኣ][መም]\s)")
+ANNUAL_HEAD = re.compile(r"^\S+\s+[፩-፼]+\s*ቀን\s+የሚከበሩ|^\S{2,8}\s\S+\s.{0,12}የሚከበሩ ዓመታዊ")
+MONTHLY_HEAD = re.compile(r"^ወር[ኀኅኃ]ዊ\s+በዓላት")
+CITATION = re.compile(r"\(([^()]*[፩-፼][^()]*)\)?[።\s]*$")
+SALAM = re.compile(r"^(?:ጋ )?ሰላ?ለ?[ምመ]ም?\s|^ሰላ ለ")
 
 
-def parse_num(s: str) -> int:
-    if not s:
-        return 0
-    if s.isascii() and s.isdigit():
-        return int(s)
-    total = run = 0
-    for c in s:
-        v = GEEZ_VALUE.get(c, 0)
-        if v == 100:
-            run = (run or 1) * 100
-            total += run
-            run = 0
-        else:
-            run += v
-    return total + run
+def language(text: str) -> str:
+    """Which of the two a block is in, by the words only one of them uses."""
+    words = re.findall(r"[ሀ-ፚ]+", text)
+    am = sum(w in AM_WORDS or w.endswith(("ናቸው", "ቸው", "ነው", "ችው")) for w in words)
+    ge = sum(w in GE_WORDS or w.endswith(("ሆሙ", "ሆን")) for w in words)
+    return "ge" if ge > am else "am" if am > ge else ""
 
 
-def clean(text: str) -> str:
-    if not text:
-        return ""
-    text = JUNK.sub("", text)
-    # Convert typed colon-dash representations to Ethiopic preface colon
-    text = re.sub(r"[፡:]-[፡:]?", "፦ ", text)
-    # Normalize spacing around punctuation: attach directly to preceding word
-    text = re.sub(r"[ \t]*([።፣፤፥፦])[ \t]*", r"\1 ", text)
-    text = re.sub(r"[ \t]+", " ", text).strip()
-    return text
+AM_WORDS = set("ነው ናት ነበር ሆነ አለ ወደ እንደ ስለ ዘንድ በኋላ ውስጥ ሁሉ ከእኛ ጋራ ጋር ይህ ይህም ነገር አሉ "
+               "ግን እጅግ ላይ በዚች በዚችም ትሁን ሲሆን ይክፈለን ይላክልን".split())
+GE_WORDS = set("ውእቱ ወእቱ ዘ ውስተ ኀበ እምዘ ወእምዝ ምስለ ለዝ ኵሉ እስመ አመ ሶበ ይቤ ወይቤ ወኮነ ኮነ ከመ እም ሎቱ "
+               "ዘኮነ እንበለ እንዘ ዲበ እንተ እለ ኪያከ ለኪ ለከ ዘምስለ ድኅረ ዛቲ".split())
 
 
-def clean_arke(text: str) -> str:
-    """Format an Arke hymn preserving manuscript punctuation and Ge'ez strophe termination."""
-    text = clean(text)
-    if not text:
-        return ""
-    strophes = text.split("\n")
-    cleaned_strophes = []
-    for st in strophes:
-        st = st.strip()
-        if not st:
-            continue
-        if not st.endswith("።"):
-            st = st.rstrip("፤፣፡ ") + "።"
-        cleaned_strophes.append(st)
-    return "\n".join(cleaned_strophes)
+PROSE = re.compile(r"^(?:ወበዛቲ|ወበዝንቱ|ተፈጸመ|በስመ አብ|ዘአቅረብኩ ማኅሌተ በል|ለለኵሉ)")
+# A blessing the scan sets after the hymn; it belongs to the saint before it.
+BLESSING = re.compile(r"ከእኛ|ከኛ|ከሁላችን|ይደርብን|ይክፈለን|ትደርብን|ያድለን|ይላክልን|አይለየን|ያጽናን|ያብዛልን|ይማረን|ያሳድርብን|ይቅር ይበለን|ይይደር|ያሳትፈን")
+CAPTION = re.compile(r"^(?:ቅዱስ|ቅድስት|ቅዱሳን|አባ|አቡነ)\s[^።፤፣]{3,30}።?$")
 
 
-def entry_id(text: str) -> str:
-    key = re.sub(r"[\s፡]+", "", text)[:80]
-    return hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]
+def is_hymn(text: str, before: str) -> bool:
+    """An አርኬ: unnumbered, short lines, in Ge'ez whichever book it is in."""
+    if SALAM.match(text) or text.startswith("ዘአቅረብኩ ማኅሌተ አዘኪር"):
+        return True
+    lines = [x for x in re.split(r"[።፤፣]", text) if x.strip()]
+    if PROSE.match(text) or len(text) > 400:
+        return False
+    if len(lines) < 3:
+        return before == "hymn" and len(text) > 60 and language(text) == "ge"
+    return before in ("hymn", "text") and language(text) != "am" and max(map(len, lines)) <= 110
 
 
-def month_file(directory: Path, name: str) -> Path | None:
-    wanted = {name, *MONTH_ALIASES.get(name, ())}
-    for path in sorted(directory.glob("*_neat.json")):
-        stem_name = path.stem.replace("_neat", "").strip()
-        if stem_name in wanted:
-            return path
-    return None
+def key(text: str) -> str:
+    """The letters alone, with the ones that sound alike made one."""
+    return re.sub(r"[^ሀ-ፚ]", "", text).translate(ALIKE)
 
 
-def parse_day(day_data: dict, edition: str) -> dict:
-    day_num = day_data["day"]
-    lines = day_data.get("lines", [])
-    if not lines:
-        sys.exit(f"Empty lines for day {day_num}")
+ALIKE = str.maketrans("ሐሑሒሓሔሕሖኀኁኂኃኄኅኆሠሡሢሣሤሥሦዐዑዒዓዔዕዖፀፁፂፃፄፅፆ",
+                      "ሀሁሂሃሄህሆሀሁሂሃሄህሆሰሱሲሳሴስሶአኡኢኣኤእኦጸጹጺጻጼጽጾ")
 
-    l0_curr = lines[0].get("amharic" if edition == "am" else "geez")
-    l0_oth = lines[0].get("geez" if edition == "am" else "amharic")
-    header = clean(l0_curr or l0_oth or "")
 
-    entries = []
-    curr_paras = []
-    curr_other = []
-    curr_arke = None
+def spaced(text: str) -> str:
+    """Words parted by ፡ as the book prints them; the reader can turn it off."""
+    return re.sub(r"(?<![።፣፤፥፦?!…]) ", "፡", text)
 
-    def close_entry():
-        nonlocal curr_paras, curr_other, curr_arke
-        # If this edition has no narrative paragraphs for this commemoration,
-        # fall back to the other edition's paragraphs so commemorations stay complete.
-        paras_to_use = curr_paras if curr_paras else curr_other
-        if paras_to_use or curr_arke:
-            first = paras_to_use[0]["text"] if paras_to_use else (curr_arke or "")
-            eid = entry_id(first)
-            entry_dict = {
-                "id": eid,
-                "paragraphs": paras_to_use,
-            }
-            if curr_arke:
-                entry_dict["arke"] = curr_arke
-            entries.append(entry_dict)
-        curr_paras, curr_other, curr_arke = [], [], None
 
-    for l in lines[1:]:
-        am_raw = (l.get("amharic") or "").strip()
-        ge_raw = (l.get("geez") or "").strip()
+class Edition:
+    def __init__(self, code: str, ids: dict[str, list[str]]):
+        self.code, self.ids = code, ids
+        self.mend = Mender(code)
+        self.count: Counter = Counter()
 
-        is_arke = (
-            am_raw.startswith("ሰላም") or ge_raw.startswith("ሰላም")
-            or am_raw.startswith("ሰላመ") or ge_raw.startswith("ሰላመ")
-            or am_raw.startswith("ተዘኪረከ") or ge_raw.startswith("ተዘኪረከ")
-        )
+    def clean(self, text: str) -> str:
+        # One scan writes ኵ with a letter from another block, and sets speech
+        # between pairs of single quotes. Mended here and not in tidy(), whose
+        # result is what the lasting ids are taken from.
+        text = text.replace("ⷈ", "ኵ").replace("‘’", "“").replace("’’", "”").replace("''", "").replace("᎐", "")
+        text = tidy(self.mend(tidy(text)))
+        text = re.sub(r"^(?:\d+[፤፣,]|[፣፤፥,])\s*", "", text)
+        text = re.sub(r"።[\s.]*\.|(?<=[?…])[።.]", lambda m: m.group()[0].strip("."), text)
+        text = re.sub(r"(?<=[ሀ-ፚ])\.", "", text)
+        text = re.sub(r"\d+", lambda m: geez(int(m.group())), text)
+        return re.sub(r"[A-Za-z]", "", text)
 
-        if is_arke:
-            # Arkes are Ge'ez hymns; use whichever field is non-empty
-            arke_raw = (am_raw if edition == "am" else ge_raw) or (ge_raw if edition == "am" else am_raw)
-            arke_clean = clean_arke(arke_raw)
-            if curr_arke:
-                curr_arke = f"{curr_arke}\n{arke_clean}"
+    def hymn(self, text: str) -> str:
+        text = re.sub(r"^ጋ ", "", self.clean(text))
+        lines = [x.strip(" ፡“”") for x in re.split(r"[።፤፣]", text) if x.strip(" ፡“”")]
+        # Two stanzas the scan ran together part again at the second ሰላም.
+        stanzas: list[list[str]] = [[]]
+        for line in lines:
+            if len(stanzas[-1]) >= 5 and re.match(r"ሰላ[ምመ] ", line):
+                stanzas.append([])
+            stanzas[-1].append(spaced(line))
+        return "\n".join("፤ ".join(x) + "።" for x in stanzas)
+
+    def month(self, num: int, name: str) -> dict:
+        path = next(p for p in (SRC / self.code).glob("*.json")
+                    if p.stem.split()[-1] == SCAN_NAME.get(name, name))
+        chapters = json.loads(path.read_text(encoding="utf-8"))["chapters"]
+        days = [self.day(num, name, c["number"], c["blocks"]) for c in chapters]
+        if [d["day"] for d in days] != list(range(1, (6 if num == 13 else 30) + 1)):
+            sys.exit(f"{path.name}: the days do not run in order")
+        return {"month": num, "name": name, "edition": self.code,
+                "days": days}
+
+    def day(self, month: int, name: str, day: int, blocks: list[dict]) -> dict:
+        texts = [(b, tidy(b.get("text", ""))) for b in blocks]
+        texts = [(b, t) for b, t in texts if re.search(r"[ሀ-ፚ]", t)]
+        header = (f"ስንክሳር ዘወርኀ {name} {geez(day)}" if self.code == "am"
+                  else f"አመ {geez(day)} ለ{name}")
+        if texts and len(texts[0][1]) <= 40 and DAY_HEAD.match(texts[0][1]):
+            texts.pop(0)
+        split = next((i for i, (_, t) in enumerate(texts)
+                      if ANNUAL_HEAD.match(t) or MONTHLY_HEAD.match(t)), len(texts))
+        out = {"day": day, "header": spaced(header),
+               "entries": self.entries(f"{month}-{day}", [t for _, t in texts[:split]])}
+        out.update(self.closing(texts[split:]))
+        return out
+
+    def entries(self, date: str, texts: list[str]) -> list[dict]:
+        entries: list[dict] = []
+        entry = None
+        texts = self.whole_stanzas(texts)
+        before, last_n, seen = "", 0, set()
+
+        def begin(raw: str, title: str = "") -> dict:
+            digest = hashlib.sha1(re.sub(r"\s+", "", raw)[:80].encode()).hexdigest()[:8]
+            shipped = self.ids.get(f"{self.code}:{date}:{digest}", [digest])
+            made = {"id": shipped[0], "raw": digest}
+            if shipped[1:]:
+                made["was"] = shipped[1:]
+            if title:
+                made["title"] = spaced(re.sub(r"[“”።]", "", self.clean(title)))
+            made["paragraphs"] = []
+            entries.append(made)
+            return made
+
+        for i, raw in enumerate(texts):
+            number = NUMBER.match(raw)
+            body = raw[number.end():] if number else raw
+            if not number and is_hymn(raw, before):
+                stanza = self.hymn(raw)
+                # The scan prints some hymns twice, a few words apart.
+                if key(stanza)[:60] in seen:
+                    self.count["hymn repeated in the scan"] += 1
+                    continue
+                seen.add(key(stanza)[:60])
+                if entry is None:
+                    entry = begin(raw)
+                entry["arke"] = entry["arke"] + "\n" + stanza if "arke" in entry else stanza
+                before = "hymn"
+                continue
+            follows = texts[i + 1] if i + 1 < len(texts) else ""
+            if (not number and len(raw) <= 50 and NUMBER.match(follows)
+                    and (CAPTION.match(raw) or not re.search(r"[።፤፣፥]$", raw))):
+                entry = begin(raw, title=raw)
+                before = "title"
+                continue
+            if (not number and before == "hymn" and len(raw) <= 160 and BLESSING.search(raw)
+                    and not re.match(r"ዳግመኛ|በዚች|ወበዛቲ|በ\S+ ወር", raw)):
+                entry["paragraphs"].append({"n": 0, "text": self.clean(raw)})
+                continue
+            if entry is None or before == "hymn":
+                entry = begin(raw)
+            text = self.clean(body)
+            paragraphs = entry["paragraphs"]
+            if (not number and paragraphs and before == "text"
+                    and not re.search(r"[።?!”]$", paragraphs[-1]["text"])):
+                paragraphs[-1]["text"] += " " + text
+                self.count["sentence rejoined"] += 1
             else:
-                curr_arke = arke_clean
-        else:
-            raw_curr = am_raw if edition == "am" else ge_raw
-            raw_oth = ge_raw if edition == "am" else am_raw
+                n = 0
+                if number:
+                    n = int(number.group(1))
+                    if number.group(2) and geez_int(number.group(2)) != n:
+                        sys.exit(f"{self.code} {date}: paragraph {number.group(0)!r} disagrees with itself")
+                    if n <= last_n:
+                        self.count["paragraph out of order"] += 1
+                    last_n = n
+                paragraphs.append({"n": n, "text": text})
+            before = "text"
+        # A shipped id always wins over a fresh hash that happens to equal it.
+        held = {e["id"] for e in entries if f"{self.code}:{date}:{e['raw']}" in self.ids}
+        for e in entries:
+            if e["id"] in held and f"{self.code}:{date}:{e['raw']}" not in self.ids:
+                e["id"] = hashlib.sha1((e["raw"] + "+").encode()).hexdigest()[:8]
+        taken = {e["id"] for e in entries}
+        for e in entries:
+            if "was" in e:
+                was = [x for x in e.pop("was") if x not in taken]
+                if was:
+                    e["was"] = was
+            for p in e["paragraphs"]:
+                if re.search(r"[ሀ-ፚ፩-፼]$", p["text"]):
+                    p["text"] += "።"
+                p["text"] = spaced(p["text"])
+        return entries
 
-            m_curr = NUM_RE.match(raw_curr) if raw_curr else None
-            m_oth = NUM_RE.match(raw_oth) if raw_oth else None
+    @staticmethod
+    def whole_stanzas(texts: list[str]) -> list[str]:
+        """Rejoin a stanza the scan broke over two blocks."""
+        out: list[str] = []
+        for t in texts:
+            if out and is_hymn(out[-1], "text") and not NUMBER.match(t):
+                lines = len([x for x in re.split(r"[።፤፣]", out[-1]) if x.strip()])
+                cut = not re.search(r"[።፤፣]$", out[-1])
+                if lines <= 3 and (cut and is_hymn(t, "hymn") or not SALAM.match(t) and is_hymn(t, "hymn")):
+                    out[-1] += " " + t
+                    continue
+            out.append(t)
+        return out
 
-            if curr_arke:
-                close_entry()
+    def closing(self, texts: list[tuple[dict, str]]) -> dict:
+        feasts, monthly, readings = [], [], []
+        into = feasts
+        monthly_at = next((i for i, (_, t) in enumerate(texts) if MONTHLY_HEAD.match(t)), -1)
+        passage: list[str] = []
+        for i, (block, raw) in enumerate(texts):
+            if ANNUAL_HEAD.match(raw):
+                continue
+            if MONTHLY_HEAD.match(raw):
+                into = monthly
+                # መጋቢት ፳፰ runs its list into the heading.
+                into += [self.clean(x) for x in MONTHLY_HEAD.sub("", raw).split(".") if x.strip()]
+                continue
+            number = NUMBER.match(raw)
+            if block.get("type") == "numbered_paragraph" or number:
+                into.append(self.clean(raw[number.end():] if number else raw))
+            elif i < monthly_at:
+                if raw.startswith("(") and into:
+                    into[-1] += " " + self.clean(raw)
+                else:
+                    into.append(self.clean(raw))
+            else:
+                cite = CITATION.search(raw)
+                if cite:
+                    passage.append(raw[: cite.start()])
+                    self.reading(readings, passage, cite.group(1))
+                    passage = []
+                else:
+                    passage.append(raw)
+        if passage:
+            self.reading(readings, passage, None)
+        out = {}
+        for name, items in (("feasts", feasts), ("monthly", monthly)):
+            items = [spaced(x.replace("“", "").replace("”", "").replace("/ማር/", "ማር").strip("።፤ "))
+                     for x in items]
+            items = list(dict.fromkeys(x for x in items if x))
+            if items:
+                out[name] = items
+        if readings:
+            out["readings"] = readings
+        return out
 
-            if raw_curr:
-                num_val = (
-                    parse_num(m_curr.group(2))
-                    if m_curr
-                    else (parse_num(m_oth.group(2)) if m_oth else 0)
-                )
-                body = clean(m_curr.group(3) if m_curr else raw_curr)
-                if body:
-                    curr_paras.append({"n": num_val, "text": body})
-
-            if raw_oth:
-                num_val_oth = (
-                    parse_num(m_oth.group(2))
-                    if m_oth
-                    else (parse_num(m_curr.group(2)) if m_curr else 0)
-                )
-                body_oth = clean(m_oth.group(3) if m_oth else raw_oth)
-                if body_oth:
-                    curr_other.append({"n": num_val_oth, "text": body_oth})
-
-    close_entry()
-
-    # Disambiguate entry ids within the day in case of duplicate content hash
-    seen_ids = set()
-    for idx, e in enumerate(entries):
-        if e["id"] in seen_ids:
-            e["id"] = hashlib.sha1(f"{e['id']}_{idx}".encode("utf-8")).hexdigest()[:8]
-        seen_ids.add(e["id"])
-
-    return {
-        "day": day_num,
-        "header": header,
-        "entries": entries,
-    }
-
-
-def build_edition(code: str) -> list[dict]:
-    months = []
-    for num, name in enumerate(MONTHS, 1):
-        path = month_file(SRC, name)
-        if path is None:
-            sys.exit(f"no scan for {name} in {SRC.relative_to(ROOT)}")
-        data = json.loads(path.read_text(encoding="utf-8"))
-        days = [parse_day(d, code) for d in data.get("days", [])]
-        expected = DAYS_IN.get(num, 30)
-        if len(days) != expected:
-            sys.exit(f"{code}/{name}: {len(days)} days, expected {expected}")
-        months.append({
-            "month": num,
-            "name": name,
-            "edition": code,
-            "contentVersion": CONTENT_VERSION,
-            "days": days,
-        })
-    return months
+    def reading(self, readings: list[dict], passage: list[str], cite: str | None) -> None:
+        text = self.clean(" ".join(passage)).replace(". . .", "…").replace(" - ", " ").strip(" -'")
+        text = re.sub(r"(^|\s)['‘]|['’](\s|$)", r"\1\2", text)
+        text = tidy(text)
+        if not text:
+            if readings and cite and "cite" not in readings[-1]:
+                readings[-1]["cite"] = tidy(cite)
+            return
+        made = {"text": spaced(text)}
+        if cite:
+            c = self.clean(re.sub(r"\s*፥\s*", "፥", cite))
+            made["cite"] = re.sub(r"፥\s+", "፥", re.sub(r"([ሀ-ፚ])\.(?=\S)", r"\1. ", c))
+        readings.append(made)
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    for stale in OUT.glob("*.json"):
-        stale.unlink()
+def geez(n: int) -> str:
+    if n >= 100:
+        return (geez(n // 100) if n >= 200 else "") + "፻" + (geez(n % 100) if n % 100 else "")
+    tens, ones = divmod(n, 10)
+    glyph = {v: k for k, v in GEEZ_VALUE.items()}
+    return (glyph[tens * 10] if tens else "") + (glyph[ones] if ones else "")
 
-    manifest = {"contentVersion": CONTENT_VERSION, "editions": [], "months": []}
-    for code, label in EDITIONS:
-        months = build_edition(code)
-        entries = arke = paras = chars = 0
+
+def share_hymns(am: list[dict], ge: list[dict]) -> int:
+    """Give a commemoration that lost its አርኬ the one the other book prints.
+
+    The hymns are Ge'ez in both books, so this mixes no language. It is done
+    only where the two books hold the day's commemorations one for one.
+    """
+    shared = 0
+    for m_am, m_ge in zip(am, ge):
+        for d_am, d_ge in zip(m_am["days"], m_ge["days"]):
+            if len(d_am["entries"]) != len(d_ge["entries"]):
+                continue
+            printed = [{key(s)[:24] for e in d["entries"] for s in e.get("arke", "").split("\n")}
+                       for d in (d_am, d_ge)]
+            for a, g in zip(d_am["entries"], d_ge["entries"]):
+                for to, source, there in ((a, g, printed[0]), (g, a, printed[1])):
+                    if "arke" not in to and "arke" in source:
+                        if key(source["arke"])[:24] not in there:
+                            to["arke"] = source["arke"]
+                            shared += 1
+    return shared
+
+
+def main() -> None:
+    ids = json.loads(IDS.read_text(encoding="utf-8")) if IDS.exists() else {}
+    books = {}
+    for code in ("am", "ge"):
+        edition = Edition(code, ids)
+        books[code] = [edition.month(i, n) for i, n in enumerate(MONTHS, 1)]
+        print(code, dict(edition.count))
+        if edition.mend.unused():
+            print("   corrections this book did not need:", len(edition.mend.unused()))
+    print("hymns taken from the sister edition:", share_hymns(books["am"], books["ge"]))
+
+    raw_ids = {}
+    for code, months in books.items():
+        totals: Counter = Counter()
         for m in months:
-            (OUT / f"{code}-{m['month']}.json").write_text(
-                json.dumps(m, ensure_ascii=False, separators=(",", ":")),
-                encoding="utf-8",
-            )
             for d in m["days"]:
-                entries += len(d["entries"])
-                arke += sum(1 for e in d["entries"] if e.get("arke"))
-                paras += sum(len(e["paragraphs"]) for e in d["entries"])
-                chars += sum(len(p["text"]) for e in d["entries"] for p in e["paragraphs"])
-                chars += sum(len(e.get("arke", "")) for e in d["entries"])
-
-        manifest["editions"].append({"code": code, "name": label})
-        if code == "am":
-            manifest["months"] = [
-                {"month": m["month"], "name": m["name"], "days": len(m["days"])}
-                for m in months
-            ]
-        print(f"{label} ({code}): {entries} entries, {paras} paragraphs, {arke} አርኬ, {chars} chars")
-
+                for e in d["entries"]:
+                    raw_ids.setdefault(f"{code}:{m['month']}-{d['day']}", []).append(e.pop("raw"))
+                    totals["entries"] += 1
+                    totals["titles"] += "title" in e
+                    totals["paragraphs"] += len(e["paragraphs"])
+                    totals["hymns"] += len(e.get("arke", "").split("\n")) if "arke" in e else 0
+                    totals["without a hymn"] += "arke" not in e
+                for k in ("feasts", "monthly", "readings"):
+                    totals[k] += len(d.get(k, []))
+                if len({e["id"] for e in d["entries"]}) != len(d["entries"]):
+                    sys.exit(f"{code} {m['month']}-{d['day']}: two entries share an id")
+            (OUT / f"{code}-{m['month']}.json").write_text(
+                json.dumps(m, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(code, dict(totals))
+    if "--raw-ids" in sys.argv:
+        print(json.dumps(raw_ids))
+    manifest = {
+        "editions": [{"code": c, "name": n} for c, n in EDITIONS.items()],
+        "months": [{"month": m["month"], "name": m["name"], "days": len(m["days"])} for m in books["am"]],
+    }
     (OUT / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8",
-    )
-    size = sum(f.stat().st_size for f in OUT.glob("*.json"))
-    print(f"\nwrote {len(list(OUT.glob('*.json')))} files, {size / 1e6:.1f} MB")
-
-    try:
-        from build_corpus_db import build_corpus_database
-        build_corpus_database()
-    except Exception as e:
-        print(f"Notice: build_corpus_database: {e}")
+        json.dumps(manifest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
 if __name__ == "__main__":
     main()
-

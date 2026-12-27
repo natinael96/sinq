@@ -111,7 +111,7 @@ fun scheduleSummary(
     HabitSchedule.Kind.WEEKLY -> when {
         schedule.days.size == 7 -> s.daysSummaryDaily
         schedule.days.isEmpty() -> s.noDaySelected
-        else -> schedule.days.sorted().joinToString(" ") { s.dayLabels[it - 1] }
+        else -> schedule.days.sorted().joinToString("፣ ") { s.weekdayNames[it - 1] }
     }
     HabitSchedule.Kind.EVERY_OTHER_DAY -> s.scheduleEveryOtherDay
     HabitSchedule.Kind.MONTHLY -> {

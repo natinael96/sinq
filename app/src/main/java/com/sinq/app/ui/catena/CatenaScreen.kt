@@ -1,6 +1,5 @@
 package com.sinq.app.ui.catena
 
-import androidx.compose.runtime.mutableIntStateOf
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color as AndroidColor
@@ -10,18 +9,26 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -37,6 +44,7 @@ import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.common.openUrl
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.IconSize
+import com.sinq.app.ui.theme.Spacing
 
 /** The one host this screen will render. Anything else leaves for a real browser. */
 private const val CATENA_HOST = "catenabible.com"
@@ -66,7 +74,7 @@ fun CatenaScreen(url: String, reference: String, onBack: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
     var failed by remember(url) { mutableStateOf(false) }
-    var progress by remember { mutableIntStateOf(0) }
+    var shown by remember(url) { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
 
     // Before anything loads. Session-scoped would be lost between visits, so it
@@ -84,51 +92,84 @@ fun CatenaScreen(url: String, reference: String, onBack: () -> Unit) {
                 subtitle = reference.takeIf { it.isNotBlank() } ?: CATENA_HOST,
                 accentLine = s.catenaEarlyFathers,
                 onBack = onBack,
-                actions = {
-                    IconButton(onClick = { openUrl(context, url) }) {
-                        Icon(
-                            Icons.Outlined.OpenInNew,
-                            contentDescription = s.catenaOpenInBrowser,
-                            modifier = Modifier.size(IconSize.medium),
-                        )
-                    }
-                },
             )
         },
     ) { inner ->
         Column(Modifier.fillMaxSize().padding(inner)) {
+            // Said before anything is read: whose words these are.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f))
+                    .padding(start = Spacing.screen, end = Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    s.catenaNotice,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(vertical = Spacing.sm),
+                )
+                TextButton(onClick = { openUrl(context, webView?.url ?: url) }) {
+                    Text(s.catenaOpenInBrowser)
+                    Spacer(Modifier.width(Spacing.xs))
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(IconSize.small))
+                }
+            }
             if (failed) {
                 com.sinq.app.ui.common.StatePanel(
                     title = s.contentUnavailable,
                     body = s.catenaOfflineBody,
-                    actionLabel = s.retryAction, onAction = { failed = false; progress = 0; webView?.reload() },
+                    actionLabel = s.retryAction, onAction = { failed = false; shown = false; webView?.reload() },
                 )
             }
-            if (progress in 1..99) {
-                LinearProgressIndicator(
-                    progress = { progress / 100f },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            Box(Modifier.fillMaxSize()) {
             AndroidView(
-                modifier = if (failed) Modifier.size(androidx.compose.ui.unit.Dp(0f)) else Modifier.fillMaxSize(),
+                modifier = if (failed) Modifier.size(0.dp) else Modifier.fillMaxSize(),
                 factory = { ctx ->
-                    buildWebView(ctx, onProgress = { progress = it }, onError = { failed = true }).also { webView = it }
+                    buildWebView(ctx, onProgress = { if (it >= 70) shown = true }, onError = { failed = true }).also { webView = it }
                 },
-                onRelease = { view -> view.stopLoading(); view.destroy(); webView = null },
+                onRelease = { view -> keepCookies(); view.stopLoading(); view.destroy(); webView = null },
                 update = { view ->
                     if (view.url == null) view.loadUrl(url)
                 },
             )
-        }
-        if (progress == 0 && !failed) {
-            Column(
-                Modifier.fillMaxSize().padding(inner),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) { CircularProgressIndicator() }
+            // Over the page until it has something to show, so a night reader
+            // is not met by the site's white ground first.
+            if (!failed && !shown) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { PagePlaceholder() }
+            }
+            }
         }
     }
+
+    // Leaving the app from here is the moment a fresh sign-in would be lost.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { keepCookies() }
+}
+
+/** The shape of a page of commentary, in the app's own colours, while it comes. */
+@Composable
+private fun PagePlaceholder() {
+    val ink = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+    Column(
+        Modifier.fillMaxSize().padding(Spacing.screen).clearAndSetSemantics {},
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        listOf(0.45f, 1f, 1f, 0.8f, 0f, 0.35f, 1f, 0.95f, 1f, 0.6f).forEach { width ->
+            Box(Modifier.fillMaxWidth(width).height(if (width in 0.01f..0.5f) 20.dp else 14.dp).background(ink, CircleShape))
+        }
+    }
+}
+
+/**
+ * Write the cookies to disk now.
+ *
+ * Someone who signs in to Catena should still be signed in tomorrow. Android
+ * writes cookies in its own time, and an app closed before it does loses them.
+ * The page's own storage, which the sign-in also uses, is already kept.
+ */
+private fun keepCookies() {
+    runCatching { CookieManager.getInstance().flush() }
 }
 
 /**
@@ -156,8 +197,8 @@ private fun buildWebView(context: Context, onProgress: (Int) -> Unit, onError: (
         )
         setBackgroundColor(AndroidColor.TRANSPARENT)
         // Catena renders its commentaries in the browser, so the page is blank
-        // without this. Nothing else is granted: no file access, no storage
-        // beyond the cookie the page needs, and no bridge into the app.
+        // without this, and keeps its sign-in in cookies and page storage.
+        // Nothing else is granted: no file access, and no bridge into the app.
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
@@ -172,6 +213,7 @@ private fun buildWebView(context: Context, onProgress: (Int) -> Unit, onError: (
             }
         }
         webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String?) = keepCookies()
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                 if (request.isForMainFrame) onError()
             }
