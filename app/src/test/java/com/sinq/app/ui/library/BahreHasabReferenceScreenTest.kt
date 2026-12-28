@@ -5,13 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BahreHasabReferenceScreenTest {
-    @Test fun `range includes current year and twenty five future years`() {
-        val years = bahreHasabYearsFrom(2018)
-        assertEquals(26, years.count())
-        assertEquals(2018, years.first)
-        assertEquals(2043, years.last)
-    }
-
     @Test fun `calculated year exposes the complete movable calendar`() {
         val year = calculateBahreHasabYear(2018)
 

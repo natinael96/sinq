@@ -7,7 +7,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.flow.Flow
@@ -164,6 +163,7 @@ object SettingsRepository {
 
     private val KEY_GITSAWE_REMINDER = booleanPreferencesKey("gitsawe_reminder")
     private val KEY_DAILY_QUOTE_LOCKSCREEN = booleanPreferencesKey("daily_quote_lockscreen")
+    private val KEY_FAST_EVE = booleanPreferencesKey("fast_eve_reminder")
     private val KEY_DAILY_QUOTE_TIME = intPreferencesKey("daily_quote_reminder_min")
     private val KEY_WIDGET_ROLLOVER = booleanPreferencesKey("widget_evening_rollover")
     private val KEY_WIDGET_ROLLOVER_TIME = intPreferencesKey("widget_evening_rollover_time")
@@ -217,6 +217,7 @@ object SettingsRepository {
     // The versionCode whose tour has been seen. Written when the tour is
     // finished OR skipped — never when it opens, so a tour interrupted by a
     // phone call is still there afterwards.
+    private val KEY_LAST_OPENING = longPreferencesKey("last_opening_day")
     private val KEY_LAST_TOUR_VERSION = intPreferencesKey("last_tour_version_code")
     /** 09:00 — morning of the chosen alms day, before the day fills up. */
     const val DEFAULT_ALMS_REMINDER_MIN = 9 * 60
@@ -360,11 +361,19 @@ object SettingsRepository {
         }
 
     /** Reset reader presentation without touching marks, progress, language or reminders. */
-    suspend fun resetReadingPresentation(context: Context) {
-        context.settingsDataStore.edit { prefs ->
-            listOf(KEY_FONT_STEP, KEY_FONT_STEP_V2, KEY_FONT_SIZE_SP, KEY_READING_FONT, KEY_READING_LINE_SPACING, KEY_READING_ALIGNMENT,
-                KEY_KEEP_SCREEN_ON, KEY_READING_MODE).forEach { prefs.remove(it) }
+    /** Puts the reading page back as it came, and answers with the way to undo that. */
+    suspend fun resetReadingPresentation(context: Context): suspend () -> Unit {
+        val before = mutableListOf<Preferences.Pair<*>>()
+        fun <T> forget(prefs: androidx.datastore.preferences.core.MutablePreferences, key: Preferences.Key<T>) {
+            prefs[key]?.let { before += key to it }
+            prefs.remove(key)
         }
+        context.settingsDataStore.edit { prefs ->
+            before.clear()
+            listOf(KEY_FONT_STEP, KEY_FONT_STEP_V2, KEY_FONT_SIZE_SP, KEY_READING_FONT, KEY_READING_LINE_SPACING, KEY_READING_ALIGNMENT,
+                KEY_KEEP_SCREEN_ON, KEY_READING_MODE).forEach { forget(prefs, it) }
+        }
+        return { context.settingsDataStore.edit { it.putAll(*before.toTypedArray()) } }
     }
 
     suspend fun setFontStep(context: Context, step: Int) {
@@ -379,7 +388,13 @@ object SettingsRepository {
         val readingLineSpacing: ReadingLineSpacing = ReadingLineSpacing.NORMAL,
         val readingAlignment: ReadingAlignment = ReadingAlignment.LEFT,
         val followSystemFontScale: Boolean = false,
+        /** The day the opening page was last shown in full. */
+        val lastOpening: Long = 0,
     )
+
+    suspend fun setLastOpening(context: Context, epochDay: Long) {
+        context.settingsDataStore.edit { it[KEY_LAST_OPENING] = epochDay }
+    }
 
     fun startupAppearance(context: Context): Flow<StartupAppearance> =
         context.settingsDataStore.data.map { prefs ->
@@ -394,6 +409,7 @@ object SettingsRepository {
                 readingAlignment = runCatching { ReadingAlignment.valueOf(prefs[KEY_READING_ALIGNMENT] ?: "") }
                     .getOrDefault(ReadingAlignment.LEFT),
                 followSystemFontScale = followsSystemFontScale(prefs),
+                lastOpening = prefs[KEY_LAST_OPENING] ?: 0,
             )
         }
 
@@ -775,6 +791,14 @@ object SettingsRepository {
 
     suspend fun setGitsaweReminder(context: Context, value: Boolean) {
         context.settingsDataStore.edit { it[KEY_GITSAWE_REMINDER] = value }
+    }
+
+    /** A reminder on the evening before a fast. Off until it is asked for. */
+    fun fastEveReminder(context: Context): Flow<Boolean> =
+        context.settingsDataStore.data.map { it[KEY_FAST_EVE] ?: false }
+
+    suspend fun setFastEveReminder(context: Context, value: Boolean) {
+        context.settingsDataStore.edit { it[KEY_FAST_EVE] = value }
     }
 
     /** Daily quote displayed on lock screen (silent, ongoing notification). On by default. */

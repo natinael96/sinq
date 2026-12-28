@@ -22,6 +22,7 @@ import java.time.LocalDate
  * - [Kind.FEAST]: on a named feast from [HolidayCalendar], [feastKey]. The only
  *   cadence whose date moves: ፋሲካ and everything hanging off it are resolved
  *   through the ባሕረ ሓሳብ each year rather than stored.
+ * - [Kind.ONCE]: on one date and never again; [anchor] holds the date.
  */
 @Serializable
 data class HabitSchedule(
@@ -34,7 +35,7 @@ data class HabitSchedule(
     /** A [HolidayCalendar] annual feast key, for [Kind.FEAST]. */
     val feastKey: String = "",
 ) {
-    enum class Kind { WEEKLY, EVERY_OTHER_DAY, MONTHLY, YEARLY, FEAST }
+    enum class Kind { WEEKLY, EVERY_OTHER_DAY, MONTHLY, YEARLY, FEAST, ONCE }
 
     fun isDueOn(date: LocalDate): Boolean = when (kind) {
         Kind.WEEKLY -> date.dayOfWeek.value in days
@@ -51,6 +52,7 @@ data class HabitSchedule(
         }
         Kind.FEAST -> feastKey.isNotBlank() &&
             com.sinq.app.data.HolidayCalendar.isFeastOn(feastKey, date)
+        Kind.ONCE -> date.toString() == anchor
     }
 
     /**
@@ -63,6 +65,7 @@ data class HabitSchedule(
      * annual cadences scan a year and a half rather than assuming a fixed gap.
      */
     fun nextDueOnOrAfter(from: LocalDate): LocalDate? {
+        if (kind == Kind.ONCE) return runCatching { LocalDate.parse(anchor) }.getOrNull()?.takeIf { !it.isBefore(from) }
         val bound = when (kind) {
             Kind.YEARLY -> if (monthNum == 13 && monthDay == 6) 1462 else ANNUAL_SCAN_DAYS
             Kind.FEAST -> ANNUAL_SCAN_DAYS

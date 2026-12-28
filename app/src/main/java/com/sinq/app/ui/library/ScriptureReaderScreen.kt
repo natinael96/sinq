@@ -1,16 +1,18 @@
 package com.sinq.app.ui.library
 
-import com.sinq.app.ui.common.EditionOption
+import com.sinq.app.ui.common.numeral
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.text.style.TextAlign
+import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.common.rememberReaderBars
+import com.sinq.app.ui.common.readerBars
+import com.sinq.app.ui.common.ReaderTurn
+import com.sinq.app.ui.common.ReaderEdition
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,24 +20,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,11 +46,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sinq.app.data.ScriptureRepository
 import com.sinq.app.data.HighlightRepository
 import com.sinq.app.data.SettingsRepository
@@ -68,20 +58,15 @@ import com.sinq.app.model.ScriptureBook
 import com.sinq.app.ui.reading.geezNumeral
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.scaledReadingSp
-import com.sinq.app.ui.theme.LocalReadingFont
 import com.sinq.app.ui.common.LoadingPanel
-import com.sinq.app.ui.common.SelectPill
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.common.StatePanel
 import com.sinq.app.ui.reading.ReadingColumn
-import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
 import com.sinq.app.ui.theme.readingBodyStyle
 import com.sinq.app.ui.theme.readingVerseGap
 import com.sinq.app.ui.theme.sinqColors
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.width
 import com.sinq.app.ui.theme.inReadingFont
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -230,7 +215,7 @@ fun ScriptureReaderScreen(
     val planDays = remember(planContent, planState, today, selectedPlanId, selectedPlanDay) {
         com.sinq.app.ui.reading.readerPlanDays(planContent, planState, today, selectedPlanId, selectedPlanDay)
     }
-    var chaptersOpen by remember { mutableStateOf(false) }
+    var chaptersOpen by rememberSaveable { mutableStateOf(false) }
     var chapter by rememberSaveable(bookKey) {
         mutableIntStateOf((openedAt?.index ?: 1).coerceIn(1, b.chapters.size))
     }
@@ -282,6 +267,8 @@ fun ScriptureReaderScreen(
         value = runCatching { ScriptureRepository.bookNames(context) }.getOrDefault(emptyMap())
     }
     val listState = rememberLazyListState()
+    val bars = rememberReaderBars()
+    val atEnd by remember(listState) { derivedStateOf { !listState.canScrollForward && listState.canScrollBackward } }
     val progressKey = "bible:$bookKey:$chapter:$today"
     val readingWeights = remember(rows) { rows.map { row -> row.sumOf { it.text.length } } }
     val recordRead = com.sinq.app.ui.common.rememberHalfwayRead(progressKey) {
@@ -292,6 +279,16 @@ fun ScriptureReaderScreen(
     }
     com.sinq.app.ui.common.ObserveReadingProgress(listState, progressKey, readingWeights,
         enabled = loadedPlanContent != null && loadedPlanState != null, onProgress = recordRead)
+    // The plan this chapter is read for, its day, and what the day reads next.
+    val inPlan = remember(planDays, chapter, bookKey) {
+        planDays.sortedByDescending { it.first.id == selectedPlanId }.firstNotNullOfOrNull { (plan, day) ->
+            val all = day.r.flatMap { r -> r.chapters.map { r.b to it } }
+            all.indexOf(bookKey to chapter).takeIf { it >= 0 }?.let { Triple(plan, day, all.getOrNull(it + 1)) }
+        }
+    }
+    val hasGeez by produceState(true, bookKey) {
+        value = runCatching { ScriptureRepository.book(context, bookKey, ScriptureRepository.PSALMS_GEEZ_EDITION) != null }.getOrDefault(false)
+    }
     val verseGap = readingVerseGap(bodyFontSp)
     val selRange = com.sinq.app.ui.reading.flatSelectionRange(selA, selB)
     val sinq = sinqColors
@@ -346,52 +343,39 @@ fun ScriptureReaderScreen(
         },
         save = {
             UserDataRepository.savePosition(context, "bible:$bookKey", it.index, bookKey, it.offset)
-            UserDataRepository.savePosition(context, UserDataRepository.LAST_SCRIPTURE, it.index, bookKey, it.offset)
+            UserDataRepository.saveLastScripture(context, bookKey, it.index, it.offset)
         },
     )
 
+    fun turnTo(to: Int) {
+        chapter = to
+        bars.show()
+        scope.launch { listState.scrollToItem(0) }
+    }
+
     Scaffold(
+        modifier = Modifier.readerBars(bars),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SinqTopBar(
                 title = displayBookName,
                 onBack = onBack,
-                titleContent = {
-                    com.sinq.app.ui.common.ReaderTitleBar(
-                        title = displayBookName,
-                        chapterLabel = "$chapterUnitLabel $chapterNumStr",
-                        pickable = b.chapters.size > 1,
-                        onPick = { chaptersOpen = true },
-                    )
-                },
+                scrollBehavior = bars.top,
                 actions = {
-                    com.sinq.app.ui.common.EditionMenu(
-                        options = listOfNotNull(
-                            EditionOption(ScriptureTranslationMode.AMHARIC, s.wudaseLangAmharic),
-                            EditionOption(ScriptureTranslationMode.GEEZ, s.wudaseLangGeez),
-                            EditionOption(ScriptureTranslationMode.ENGLISH, "English").takeIf { hasEnglish },
-                            EditionOption(
-                                ScriptureTranslationMode.PARALLEL_AMH_GEEZ,
-                                "${s.wudaseLangAmharic} + ${s.wudaseLangGeez}",
-                                short = "አማ + ግእዝ",
-                            ),
-                            EditionOption(
-                                ScriptureTranslationMode.PARALLEL_AMH_ENG,
-                                "${s.wudaseLangAmharic} + English",
-                                short = "አማ + Eng",
-                            ).takeIf { hasEnglish },
-                        ),
-                        selected = effectiveMode,
-                        onSelect = { mode ->
-                            chosenMode = mode
-                            scope.launch { SettingsRepository.setReaderEdition(context, "bible", mode.name) }
-                        },
-                    )
-                    Spacer(Modifier.width(Spacing.xs))
+                    fun edition(mode: ScriptureTranslationMode, label: String, has: Boolean = true) = ReaderEdition(
+                        label, mode == effectiveMode, unavailable = s.notInThisBook.takeUnless { has },
+                    ) {
+                        chosenMode = mode
+                        scope.launch { SettingsRepository.setReaderEdition(context, "bible", mode.name) }
+                    }
                     com.sinq.app.ui.common.ReaderToolsMenu(
-                        fontStep = fontStep,
-                        maxFontStep = FONT_STEPS_SP.lastIndex,
-                        onFontChange = { step -> scope.launch { SettingsRepository.setFontStep(context, step) } },
+                        editions = listOf(
+                            edition(ScriptureTranslationMode.AMHARIC, s.wudaseLangAmharic),
+                            edition(ScriptureTranslationMode.GEEZ, s.wudaseLangGeez, hasGeez),
+                            edition(ScriptureTranslationMode.ENGLISH, "English", hasEnglish),
+                            edition(ScriptureTranslationMode.PARALLEL_AMH_GEEZ, "${s.wudaseLangAmharic} + ${s.wudaseLangGeez}", hasGeez),
+                            edition(ScriptureTranslationMode.PARALLEL_AMH_ENG, "${s.wudaseLangAmharic} + English", hasEnglish),
+                        ),
                         onWriteNote = {
                             if (selRange.isEmpty()) {
                                 onWriteNote("scripture/$bookKey/$chapter", chapterTitle)
@@ -472,7 +456,18 @@ fun ScriptureReaderScreen(
     ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
             ReadingColumn(state = listState, innerPadding = innerPadding) {
+                // Scrolled past with the text; it holds no index of its own, so
+                // the places kept by verse stay where they are.
                 items(rows, key = { it.first().n }) { row ->
+                    if (row === rows.first()) {
+                        Text(
+                            "$chapterUnitLabel $chapterNumStr",
+                            style = MaterialTheme.typography.titleLarge.inReadingFont(),
+                            color = MaterialTheme.colorScheme.secondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = Spacing.md, bottom = Spacing.lg),
+                        )
+                    }
                     val tinted = row.first().n in highlightRange
                     val body = @Composable { verse: com.sinq.app.model.ScriptureVerse ->
                         val isEnglishMode = effectiveMode == ScriptureTranslationMode.ENGLISH
@@ -552,7 +547,6 @@ fun ScriptureReaderScreen(
                                 .padding(vertical = Spacing.xxs)
                                 .clip(MaterialTheme.shapes.small)
                                 .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f))
-                                .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.75f), MaterialTheme.shapes.small)
                                 .padding(vertical = Spacing.xs),
                         ) { row.forEach { verseBlock(it) } }
                     } else {
@@ -560,47 +554,36 @@ fun ScriptureReaderScreen(
                     }
                 }
 
-                item {
-                    planDays.forEach { (plan, day) ->
-                        val dayChapters = day.r.flatMap { r -> r.chapters.map { r.b to it } }
-                        val here = dayChapters.indexOf(bookKey to chapter)
-                        if (here < 0) return@forEach
-                        val chapterKey = com.sinq.app.data.ReadingPlanRepository.chapterKey(bookKey, chapter)
-                        val read = chapterKey in planState.readFor(plan.id)
-                        ListRow(
-                            title = plan.title,
-                            subtitle = "${if (read) s.readingDone + " · " else ""}${s.readingDayLabel(com.sinq.app.ui.reading.geezNumeral(day.d))} · ${s.readingChapterOfDay(here + 1, dayChapters.size)}",
-                            leadingIcon = if (read) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.MenuBook,
-                            leadingTint = if (read) MaterialTheme.colorScheme.secondary else null,
-                        )
-                        dayChapters.getOrNull(here + 1)?.takeUnless { it.first == bookKey && it.second == chapter + 1 }?.let { (nextBook, nextChapter) ->
-                            if (nextBook == bookKey) {
-                                com.sinq.app.ui.common.ChapterStepper(
-                                    previousLabel = null,
-                                    nextLabel = "${s.chapterUnit} ${com.sinq.app.ui.reading.geezNumeral(nextChapter)}",
-                                    onPrevious = null,
-                                    onNext = { chapter = nextChapter; scope.launch { listState.scrollToItem(0) } },
-                                )
-                            } else {
-                                ListRow(
-                                    title = s.nextChapter,
-                                    subtitle = bookNames[nextBook] ?: nextBook,
-                                    onClick = {
-                                        onOpenRoute(
-                                            com.sinq.app.ui.reading.planReadingRoute(nextBook, nextChapter, selectedPlanId.takeIf { it.isNotBlank() }, day.d),
+                // One ending: where the day's reading goes on, or that it is done.
+                // Outside a plan the bar already leads to the next chapter.
+                inPlan?.let { (plan, day, next) ->
+                    item(key = "ending") {
+                        val done = com.sinq.app.data.ReadingPlanRepository.chapterKey(bookKey, chapter) in planState.readFor(plan.id)
+                        Spacer(Modifier.height(Spacing.xl))
+                        RowGroup(
+                            buildList {
+                                add {
+                                    ListRow(
+                                        title = if (done) s.readingDone else plan.title,
+                                        subtitle = listOfNotNull(plan.title.takeIf { done }, s.readingDayLabel(geezNumeral(day.d))).joinToString(" · "),
+                                        leadingIcon = if (done) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.MenuBook,
+                                    )
+                                }
+                                next?.let { (nextBook, nextChapter) ->
+                                    add {
+                                        NavRow(
+                                            title = "${bookNames[nextBook] ?: nextBook} ${geezNumeral(nextChapter)}",
+                                            subtitle = s.nextReadingToday,
+                                            onClick = {
+                                                if (nextBook == bookKey) turnTo(nextChapter)
+                                                else onOpenRoute(com.sinq.app.ui.reading.planReadingRoute(nextBook, nextChapter, plan.id, day.d))
+                                            },
                                         )
-                                    },
-                                )
-                            }
-                        }
+                                    }
+                                }
+                            },
+                        )
                     }
-                    com.sinq.app.ui.common.ChapterStepper(
-                        previousLabel = "$chapterUnitLabel ${com.sinq.app.ui.reading.geezNumeral(chapter - 1)}",
-                        nextLabel = "$chapterUnitLabel ${com.sinq.app.ui.reading.geezNumeral(chapter + 1)}",
-                        onPrevious = { chapter -= 1; scope.launch { listState.scrollToItem(0) }; Unit }.takeIf { chapter > 1 },
-                        onNext = { chapter += 1; scope.launch { listState.scrollToItem(0) }; Unit }.takeIf { chapter < b.chapters.size },
-                    )
-                    Spacer(Modifier.height(Spacing.huge))
                 }
             }
             if (rows.size > 1) {
@@ -610,14 +593,25 @@ fun ScriptureReaderScreen(
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }
+            com.sinq.app.ui.common.ReaderBottomBar(
+                visible = selA < 0 && (bars.visible || atEnd),
+                middle = s.chapterOf(chapter, b.chapters.size),
+                onMiddle = { chaptersOpen = true }.takeIf { b.chapters.size > 1 },
+                previous = ReaderTurn("$chapterUnitLabel ${s.numeral(chapter - 1)}") { turnTo(chapter - 1) }.takeIf { chapter > 1 },
+                next = ReaderTurn("$chapterUnitLabel ${s.numeral(chapter + 1)}") { turnTo(chapter + 1) }.takeIf { chapter < b.chapters.size },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
         if (chaptersOpen) {
+            val read = remember(planState) { planState.readChapters }
             com.sinq.app.ui.common.ChapterSheet(
                 count = b.chapters.size,
                 current = chapter - 1,
-                onPick = { chaptersOpen = false; chapter = it + 1; scope.launch { listState.scrollToItem(0) }; Unit },
+                onPick = { chaptersOpen = false; turnTo(it + 1) },
                 onDismiss = { chaptersOpen = false },
-                labelFor = { i -> if (isPsalms) "$chapterUnitLabel ${com.sinq.app.ui.reading.geezNumeral(i + 1)}" else null },
+                marked = (0 until b.chapters.size).filter {
+                    com.sinq.app.data.ReadingPlanRepository.chapterKey(bookKey, it + 1) in read
+                }.toSet(),
             )
         }
     }

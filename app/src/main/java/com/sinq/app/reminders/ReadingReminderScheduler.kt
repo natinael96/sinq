@@ -20,12 +20,6 @@ object ReadingReminderScheduler {
         if (enabled) schedule(context) else cancel(context)
     }
 
-    val REMINDER_TIMES: List<LocalTime> = listOf(
-        LocalTime.of(6, 30),
-        LocalTime.of(14, 0),
-        LocalTime.of(20, 0),
-    )
-
     /** Strictly future: never replay earlier slots after launch or a clock change. */
     internal fun nextReminder(
         now: ZonedDateTime,

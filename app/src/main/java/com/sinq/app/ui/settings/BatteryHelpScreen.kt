@@ -250,7 +250,7 @@ private fun BrandSteps(brand: OemBrand) {
     }
 }
 
-private fun openExactAlarmSettings(context: Context) {
+internal fun openExactAlarmSettings(context: Context) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         runCatching {
             context.startActivity(

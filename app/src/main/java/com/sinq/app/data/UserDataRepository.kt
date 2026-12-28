@@ -179,6 +179,40 @@ object UserDataRepository {
     /** The last Bible chapter or psalm read, which መጻሕፍት offers to continue. */
     const val LAST_SCRIPTURE = "scripture:last"
 
+    /** The last book of the shelf that was open, by its id. */
+    const val LAST_BOOK = "book:last"
+
+    /** Every reader's kept place, for the lists that show how far a book has been read. */
+    fun positions(context: Context): Flow<Map<String, ReaderPosition>> =
+        context.userDataStore.data.map { prefs ->
+            runCatching { json.decodeFromString<Map<String, ReaderPosition>>(prefs[KEY_READER_POSITIONS] ?: "{}") }
+                .getOrDefault(emptyMap())
+        }
+
+    /** A chapter lately read, and the day it was. */
+    @kotlinx.serialization.Serializable
+    data class RecentChapter(val book: String, val chapter: Int, val epochDay: Long)
+
+    private val KEY_RECENT_CHAPTERS = stringPreferencesKey("recent_chapters_json")
+    private const val MAX_RECENT_CHAPTERS = 4
+
+    private fun recentChaptersIn(raw: String?): List<RecentChapter> =
+        runCatching { json.decodeFromString<List<RecentChapter>>(raw ?: "[]") }.getOrDefault(emptyList())
+
+    fun recentChapters(context: Context): Flow<List<RecentChapter>> =
+        context.userDataStore.data.map { recentChaptersIn(it[KEY_RECENT_CHAPTERS]) }
+
+    /** Keeps the place in Scripture as a whole, and the chapter among the latest read. */
+    suspend fun saveLastScripture(context: Context, bookKey: String, chapter: Int, verse: Int = 0) {
+        savePosition(context, LAST_SCRIPTURE, chapter, bookKey, verse)
+        context.userDataStore.edit { prefs ->
+            val now = RecentChapter(bookKey, chapter, java.time.LocalDate.now().toEpochDay())
+            val rest = recentChaptersIn(prefs[KEY_RECENT_CHAPTERS])
+                .filterNot { it.book == bookKey && it.chapter == chapter }
+            prefs[KEY_RECENT_CHAPTERS] = json.encodeToString((listOf(now) + rest).take(MAX_RECENT_CHAPTERS))
+        }
+    }
+
     private val KEY_SCRIPTURE_POSITIONS = stringPreferencesKey("scripture_verse_positions_json")
 
     fun scriptureVerseKey(edition: String, bookKey: String, chapter: Int, verse: Int): String =

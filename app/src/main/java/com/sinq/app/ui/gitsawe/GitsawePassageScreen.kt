@@ -1,37 +1,41 @@
 package com.sinq.app.ui.gitsawe
 
+import com.sinq.app.ui.theme.sinqColors
+import com.sinq.app.ui.theme.inReadingFont
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.selection.selectable
+import com.sinq.app.data.HighlightRepository
+import com.sinq.app.ui.reading.flatSelectionRange
+import com.sinq.app.ui.reading.advanceFlatSelection
+import com.sinq.app.ui.reading.SelectionBar
+import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.common.SectionHeader
+import com.sinq.app.ui.common.readerBars
+import com.sinq.app.ui.common.ReaderTurn
+import com.sinq.app.ui.common.ReaderBottomBar
+import com.sinq.app.ui.common.MenuAction
+import com.sinq.app.ui.common.ReaderEdition
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.HistoryEdu
-import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import com.sinq.app.ui.theme.IconSize
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -46,13 +50,11 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
 import com.sinq.app.data.MisbakLanguage
 import com.sinq.app.data.ScriptureRepository
 import com.sinq.app.data.SettingsRepository
 import com.sinq.app.ui.common.LoadingPanel
 import com.sinq.app.ui.common.SharePayload
-import com.sinq.app.ui.common.DoorChip
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.common.StatePanel
 import com.sinq.app.ui.reading.ReadingColumn
@@ -87,6 +89,9 @@ private data class Passage(
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun GitsawePassageScreen(
+    /** This page's own route, by which it finds its place among the service's readings. */
+    route: String,
+    onTurnTo: (route: String) -> Unit,
     psalm: Int,
     bookKey: String?,
     chapter: Int,
@@ -116,9 +121,8 @@ fun GitsawePassageScreen(
     val bodyFontSp = FONT_STEPS_SP[fontStep.coerceIn(0, FONT_STEPS_SP.lastIndex)]
     val misbakLanguage by SettingsRepository.misbakLanguage(context)
         .collectAsState(initial = MisbakLanguage.GEEZ)
-    // Read here, not in the click lambda: sinqColors is a @Composable getter.
-    val tabToolbar = com.sinq.app.ui.theme.sinqColors.hero
-    val tabOnToolbar = com.sinq.app.ui.theme.sinqColors.onHero
+    val run = remember(route) { com.sinq.app.data.GitsaweLinks.readingRun }
+    val at = remember(run, route) { run.indexOfFirst { it.second == route } }
 
     // `loaded` distinguishes "still resolving" from "genuinely not bundled":
     // the first shows the spinner, the second an honest empty state.
@@ -164,35 +168,39 @@ fun GitsawePassageScreen(
     val isPsalm = psalm >= 1
     val isMisbakOrPsalm = isPsalm || role == MSBAK_ROLE
 
+    val bars = com.sinq.app.ui.common.rememberReaderBars()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val atEnd by remember(listState) { derivedStateOf { !listState.canScrollForward && listState.canScrollBackward } }
+    var selA by rememberSaveable(route) { mutableIntStateOf(-1) }
+    var selB by rememberSaveable(route) { mutableIntStateOf(-1) }
+    val selected = flatSelectionRange(selA, selB)
+    val highlights by HighlightRepository.highlights(context).collectAsState(initial = emptyMap())
+    // Colours are kept under the Bible's own verses; the Psalter has none.
+    val highlightSection = "scripture:${ScriptureRepository.BIBLE_EDITION}:$bookKey:$chapter".takeIf { !isPsalm && bookKey != null }
+
     Scaffold(
+        modifier = Modifier.readerBars(bars),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SinqTopBar(
-                title = passage?.bookName ?: "",
-                // The lectionary role is the page's liturgical context — the
-                // same gold accent line the ግጻዌ page itself uses for seasons.
-                accentLine = passage?.refLine?.let { ref ->
-                    listOfNotNull(ref, role?.takeIf { it.isNotBlank() }).joinToString(" · ")
-                },
+                // The lectionary role is the page's liturgical context; the
+                // reading's own name stands over its text.
+                title = role?.takeIf { it.isNotBlank() } ?: passage?.bookName.orEmpty(),
+                subtitle = passage?.let { "${it.bookName} ${it.refLine}" }?.takeIf { !role.isNullOrBlank() },
+                scrollBehavior = bars.top,
                 onBack = onBack,
                 actions = {
-                    if (isMisbakOrPsalm) {
-                        com.sinq.app.ui.common.EditionMenu(
-                            options = listOf(
-                                com.sinq.app.ui.common.EditionOption(MisbakLanguage.AMHARIC, s.wudaseLangAmharic),
-                                com.sinq.app.ui.common.EditionOption(MisbakLanguage.GEEZ, s.wudaseLangGeez),
-                            ),
-                            selected = misbakLanguage,
-                            onSelect = { language ->
-                                scope.launch { SettingsRepository.setMisbakLanguage(context, language) }
-                            },
-                        )
-                        Spacer(Modifier.width(Spacing.xs))
-                    }
                     com.sinq.app.ui.common.ReaderToolsMenu(
-                        fontStep = fontStep,
-                        maxFontStep = FONT_STEPS_SP.lastIndex,
-                        onFontChange = { step -> scope.launch { SettingsRepository.setFontStep(context, step) } },
+                        editions = if (!isMisbakOrPsalm) emptyList() else listOf(
+                            MisbakLanguage.AMHARIC to s.wudaseLangAmharic,
+                            MisbakLanguage.GEEZ to s.wudaseLangGeez,
+                        ).map { (language, label) ->
+                            ReaderEdition(label, language == misbakLanguage) {
+                                scope.launch { SettingsRepository.setMisbakLanguage(context, language) }
+                            }
+                        },
+                        actions = if (isPsalm) emptyList()
+                        else listOf(MenuAction(s.goToBook, Icons.AutoMirrored.Outlined.MenuBook, onOpenBook)),
                         // The passage is named in the note so it still reads
                         // as being about something years later, and the route
                         // takes the person straight back to it.
@@ -221,6 +229,32 @@ fun GitsawePassageScreen(
                 },
             )
         },
+        bottomBar = {
+            val chosen = passage?.verses.orEmpty().filterIndexed { i, _ -> i in selected }
+            SelectionBar(
+                visible = selA >= 0,
+                onDismiss = { selA = -1; selB = -1 },
+                passage = chosen.takeIf { it.isNotEmpty() }?.let { verses ->
+                    com.sinq.app.ui.common.Passage(
+                        verses = verses.map { it.n.takeIf { n -> n > 0 } to it.text },
+                        citation = passage?.let { p ->
+                            val lo = verses.first().n
+                            if (lo > 0) com.sinq.app.data.Citation.of(p.bookName, if (isPsalm) psalm else chapter, lo, verses.last().n)
+                            else "${p.bookName} ${p.refLine}"
+                        },
+                    )
+                },
+                currentColor = chosen.firstOrNull()?.let { v -> highlightSection?.let { highlights[HighlightRepository.verseKey(it, v.n)] } },
+                onPick = highlightSection?.let { section ->
+                    { color: String? ->
+                        selA = -1; selB = -1
+                        scope.launch { HighlightRepository.setHighlights(context, chosen.map { HighlightRepository.verseKey(section, it.n) }, color) }
+                        Unit
+                    }
+                },
+                imageKicker = role?.takeIf { it.isNotBlank() } ?: s.gitsaweKicker,
+            )
+        },
     ) { innerPadding ->
         when {
             !loaded -> LoadingPanel(Modifier.padding(innerPadding))
@@ -232,10 +266,26 @@ fun GitsawePassageScreen(
             }
             else -> {
                 val verseGap = readingVerseGap(bodyFontSp)
-                val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                 Box(Modifier.fillMaxSize()) {
                     ReadingColumn(state = listState, innerPadding = innerPadding) {
-                        item(key = "top") { Spacer(Modifier.height(Spacing.sm)) }
+                        item(key = "top") {
+                            Column(
+                                Modifier.fillMaxWidth().padding(top = Spacing.md, bottom = Spacing.lg),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    passage.bookName,
+                                    style = MaterialTheme.typography.titleLarge.inReadingFont(),
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Text(
+                                    passage.refLine,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     items(
                         passage.verses.size,
                         key = { i ->
@@ -268,89 +318,78 @@ fun GitsawePassageScreen(
                             }
                             append(verse.text)
                         }
-                        androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(
-                                text = annotated,
-                                style = readingBodyStyle(bodyFontSp),
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = verseGap / 2),
-                            )
-                        }
-                    }
-                    // Where to go on from here, as a ቀጥል strip rather than a
-                    // stack of rows: two doors on a psalm and three on a
-                    // gospel, which as full-width rows made the foot of a
-                    // short passage longer than the passage. Chips wrap, so
-                    // the third one costs a line only when it needs one.
-                    item(key = "doors") {
-                        Spacer(Modifier.height(Spacing.lg))
-                        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
-                        Spacer(Modifier.height(Spacing.md))
+                        val color = highlightSection?.let { sinqColors.highlight(highlights[HighlightRepository.verseKey(it, verse.n)]) }
                         Text(
-                            s.continueReading,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary,
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        ) {
-                            if (isPsalm) {
-                                DoorChip(
-                                    icon = Icons.Outlined.AutoStories,
-                                    label = "${s.goToPsalm} ${geezNumeral(psalm)}",
-                                    onClick = { onOpenChapter(misbakLanguage == MisbakLanguage.GEEZ) },
+                            text = annotated,
+                            style = readingBodyStyle(bodyFontSp),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.small)
+                                .background(
+                                    if (i in selected) MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f)
+                                    else color ?: Color.Transparent,
                                 )
-                            } else {
-                                DoorChip(
-                                    icon = Icons.Outlined.AutoStories,
-                                    label = "${s.goToChapter} ${geezNumeral(chapter)}",
-                                    onClick = { onOpenChapter(false) },
-                                )
-                                DoorChip(
-                                    icon = Icons.AutoMirrored.Outlined.MenuBook,
-                                    label = s.goToBook,
-                                    onClick = onOpenBook,
-                                )
-                            }
-                            // The Fathers on the first verse cited. The Psalter is
-                            // numbered as the Church numbers it and Catena numbers
-                            // it as the Masoretic text does, so the psalm carries a
-                            // translation that CatenaLink holds; a book Catena does
-                            // not reach simply has no chip.
-                            val catena = if (isPsalm) {
-                                com.sinq.app.data.CatenaLink.url("psalms", psalm, start.coerceAtLeast(1))
-                            } else {
-                                bookKey?.let {
-                                    com.sinq.app.data.CatenaLink.url(it, chapter, start.coerceAtLeast(1))
+                                .selectable(selected = i in selected) {
+                                    val (a, b) = advanceFlatSelection(selA, i)
+                                    selA = a
+                                    selB = b
                                 }
-                            }
-                            catena?.let { url ->
-                                DoorChip(
-                                    icon = Icons.Outlined.HistoryEdu,
-                                    label = s.commentaryAction,
-                                    external = true,
-                                    onClick = {
-                                        onOpenCatena(
-                                            com.sinq.app.data.CatenaLink.route(
-                                                url,
-                                                passage?.let { "${it.bookName} ${it.refLine}" }.orEmpty(),
-                                            ),
-                                        )
-                                    },
-                                )
-                            }
+                                .padding(horizontal = Spacing.xs, vertical = verseGap / 2),
+                        )
+                    }
+                    // Two ways on from here: the chapter around the passage, and
+                    // what the Fathers say of it. The Psalter is numbered as the
+                    // Church numbers it and Catena as the Masoretic text does, so
+                    // the psalm carries a translation that CatenaLink holds; a
+                    // book Catena does not reach simply has no row.
+                    item(key = "doors") {
+                        val catena = if (isPsalm) {
+                            com.sinq.app.data.CatenaLink.url("psalms", psalm, start.coerceAtLeast(1))
+                        } else {
+                            bookKey?.let { com.sinq.app.data.CatenaLink.url(it, chapter, start.coerceAtLeast(1)) }
                         }
-                        Spacer(Modifier.height(Spacing.xl))
+                        SectionHeader(s.continueReading, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm))
+                        RowGroup(
+                            listOfNotNull(
+                                {
+                                    NavRow(
+                                        title = if (isPsalm) s.openPsalm else s.goToChapter,
+                                        subtitle = "${passage.bookName} ${geezNumeral(if (isPsalm) psalm else chapter)}",
+                                        leadingIcon = Icons.Outlined.AutoStories,
+                                        onClick = { onOpenChapter(isPsalm && misbakLanguage == MisbakLanguage.GEEZ) },
+                                    )
+                                },
+                                catena?.let { url ->
+                                    {
+                                        NavRow(
+                                            title = s.commentaryAction,
+                                            subtitle = s.needsInternet,
+                                            leadingIcon = Icons.Outlined.HistoryEdu,
+                                            onClick = {
+                                                onOpenCatena(
+                                                    com.sinq.app.data.CatenaLink.route(url, "${passage.bookName} ${passage.refLine}"),
+                                                )
+                                            },
+                                        )
+                                    }
+                                },
+                            ),
+                        )
                     }
                 }
                 com.sinq.app.ui.common.ReadingProgressBar(
                     progress = com.sinq.app.ui.common.rememberLazyListProgress(listState),
                     topPadding = innerPadding.calculateTopPadding(),
                     modifier = Modifier.align(Alignment.TopCenter),
+                )
+                if (at >= 0 && run.size > 1) ReaderBottomBar(
+                    visible = selA < 0 && (bars.visible || atEnd),
+                    middle = "${geezNumeral(at + 1)} / ${geezNumeral(run.size)}",
+                    previous = run.getOrNull(at - 1)?.let { (name, to) -> ReaderTurn(name) { onTurnTo(to) } },
+                    next = run.getOrNull(at + 1)?.let { (name, to) -> ReaderTurn(name) { onTurnTo(to) } }
+                        ?: ReaderTurn(s.finishReadings, onBack),
+                    modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
         }

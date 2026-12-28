@@ -1,34 +1,37 @@
 package com.sinq.app.ui.settings
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.heightIn
+import com.sinq.app.ui.reading.ReadingColumn
+import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.common.SectionHeader
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.FormatSize
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.core.net.toUri
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sinq.app.ui.common.SinqTopBar
@@ -36,181 +39,189 @@ import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.inLatin
 import com.sinq.app.ui.theme.Spacing
 
+/** One thing the app carries, whose it is, and under which licence. */
+private class Licence(val id: String, val name: String, val terms: String?, val body: @Composable () -> Unit)
+
+private val TEXTS = listOf(
+    Licence("bible", "Scripture text", "CC BY-NC-ND 4.0") {
+        LicenseLink("Ethiopian Bible Digitization", "https://github.com/EOTCOpenSource/80-weahadu")
+        LicenseLink("CC BY-NC-ND 4.0", "https://creativecommons.org/licenses/by-nc-nd/4.0/")
+        LicPara(
+            "The Old and New Testament books readable in the Library were digitized and " +
+                "extracted from available publication PDFs, carefully formatted, and proofread. " +
+                "The Psalter (መዝሙረ ዳዊት) in Amharic and Ge'ez, as well as the psalms and " +
+                "gospels arranged throughout the canonical hours of prayer, are preserved from " +
+                "the traditional Ethiopian Orthodox Tewahedo LXX edition.",
+        )
+        LicPara(
+            "Psalm chapter labels follow the traditional Ge'ez (LXX) numbering used by the " +
+                "Ethiopian tradition. Provided as-is, without warranties. A copy of the licence " +
+                "is bundled with the app at content/bible/LICENSE.",
+        )
+    },
+    Licence("mahlet", "Mahlet (ሥርዓተ ማኅሌት)", "CC BY-NC-ND 4.0") {
+        LicPara(
+            "The orders of service are merged from three books. The spine is " +
+                "ሥርዓተ ማኅሌት ዘዓበይት በዓላት together with the ዘመነ ጽጌ አቋቋም volumes, " +
+                "scanned from available PDF scans of the printed books by the Sinq " +
+                "maintainer and released as open content under the Creative Commons " +
+                "Attribution-NonCommercial-NoDerivatives 4.0 International licence. " +
+                "The six orders those books do not carry come from the ግጻዌ credited " +
+                "below, and each is labelled with it where it appears.",
+        )
+    },
+    Licence("gitsawe", "Gitsawe (ግጻዌ)", "CC BY-NC-ND 4.0") {
+        LicPara(
+            "The ግጻዌ lectionary — the fixed 366-day cycle together with the movable, " +
+                "Sunday, ማኅሌት, and Bahre Hasab collections — was scanned and " +
+                "transcribed from the printed ግጻዌ by the Sinq maintainer, and is released " +
+                "as open content under the Creative Commons " +
+                "Attribution-NonCommercial-NoDerivatives 4.0 International licence, the " +
+                "same terms as the bundled scripture. The underlying lectionary is " +
+                "traditional Ethiopian Orthodox liturgical material. Scripture citations " +
+                "inside the readings open the bundled scripture credited above.",
+        )
+    },
+    Licence("synaxarium", "Synaxarium (ስንክሳር)", "CC BY-NC-ND 4.0") {
+        LicPara(
+            "Both editions — መጽሐፈ ስንክሳር በአማርኛ and መጽሐፈ ስንክሳር በግእዝ, 366 days " +
+                "each — were scanned from available PDF scans of the printed books " +
+                "by the Sinq maintainer, and are released as open content under the " +
+                "Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 " +
+                "International licence, the same terms as the bundled scripture. The " +
+                "underlying commemorations are traditional Ethiopian Orthodox " +
+                "liturgical content.",
+        )
+        LicPara(
+            "The text is reproduced as the scans carry it, with three disclosed " +
+                "exceptions. Each paragraph's number is written twice in the source, " +
+                "once in Arabic and once in Ge'ez, and only the Ge'ez is kept. " +
+                "Editorial dingbats and stray markup are removed. And two Ge'ez days " +
+                "that carry no heading block are given one naming their date.",
+        )
+    },
+    Licence("wudase", "Wudase Maryam (ውዳሴ ማርያም)", null) {
+        LicPara(
+            "ውዳሴ ማርያም and ጸሎት ዘዘወትር were scanned and digitized directly from " +
+                "publicly available printed editions and PDF scans by the Sinq maintainer, " +
+                "and formatted into liturgical stanzas for the app. The underlying prayers " +
+                "are centuries-old, public-domain Ethiopian Orthodox liturgical texts.",
+        )
+    },
+    Licence("books", "Church books (ሌሎች መጻሕፍት)", "CC BY-NC-ND 4.0") {
+        LicPara(
+            "The eighty-seven books on the ሌሎች መጻሕፍት shelf — the መልክእ hymns, the " +
+                "ድርሳናት, the ገድላት, መጽሐፈ ሰዓታት, ሥርዓተ ቅዳሴ and the chant books of " +
+                "ቅዱስ ያሬድ — were scanned from available PDF scans of the printed " +
+                "books by the Sinq maintainer, and are released as open content under " +
+                "the Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 " +
+                "International licence, the same terms as the bundled scripture. The " +
+                "underlying texts are traditional Ethiopian Orthodox Tewahedo " +
+                "liturgical material.",
+        )
+        LicPara(
+            "The text is reproduced as the scans carry it, with three disclosed " +
+                "exceptions. The printer's tier marks ፪ማ፡ and ማ፡, which mark where a " +
+                "line of a stanza breaks, are shown as those line breaks rather than " +
+                "as characters. And መጽሐፈ ሰዓታት is merged from three scanned copies: " +
+                "the bilingual copy is the spine, the Ge'ez-only copy restores the " +
+                "lines its scan dropped, and the offices carried only by the ደብረ ዓባይ " +
+                "recension are labelled with that name where they appear. And " +
+                "ጸሎት ነቢያት በአማርኛ has twenty chapters where its scan has fifteen: the " +
+                "five it lacked, መኃልየ መኃልይ in the Ge'ez copy's five readings, are the " +
+                "Song of Songs from the bundled Bible rather than a scan.",
+        )
+    },
+)
+
+private val FONTS = listOf(
+    Licence("abyssinica", "Abyssinica SIL", "SIL Open Font License 1.1") { FontLicence("Copyright (c) SIL Global, with Reserved Font Names “Abyssinica” and “SIL”; Modern Gurage glyphs Copyright (c) The Ge'ez Frontier Foundation") },
+    Licence("noto", "Noto Sans Ethiopic", "SIL Open Font License 1.1") { FontLicence("Copyright (c) Google") },
+    Licence("abay", "Ethiopic Abay Light", "SIL Open Font License 1.1") { FontLicence("abass alamnehe, via the Font.et open font library") },
+    Licence("bereka", "Bela Bereka", "SIL Open Font License 1.1") { FontLicence("Abel Daniel, via the Font.et open font library") },
+    Licence("zemenay", "Zemenay", "SIL Open Font License 1.1") { FontLicence("Abel Yeshewalem, via the Font.et open font library") },
+    Licence("garima", "Abba Garima", "SIL Open Font License 1.1") { FontLicence("Jérémie Hornus, Gaëtan Baehr, Daniel Yacob, via the Font.et open font library") },
+    Licence("waldba", "ዋልድባ (ይገዙ ብሥራት ጎፈር)", "SIL Open Font License 1.1") { FontLicence("Abass Alamnehe, via the Font.et open font library (font.et)") },
+)
+
+private val CODE = listOf(
+    Licence("code", "App code", "Apache License 2.0") {
+        LicenseLink("Sinq · Apache License 2.0", "https://github.com/natinael96/sinq/blob/master/LICENSE")
+        LicPara(
+            "The Sinq application source code is licensed under the Apache License, " +
+                "Version 2.0 (see the LICENSE file in the source repository). The content " +
+                "licences above do not inherit from it: forking the source code does not " +
+                "grant Apache-2.0 rights over the bundled scripture, lectionary, " +
+                "synaxarium, or prayers.",
+        )
+    },
+)
+
 /**
- * In-app attribution and licence notices for everything the app bundles.
+ * In-app attribution and licence notices for everything the app bundles, in
+ * three groups; each opens on a page of its own.
  *
- * Like AboutScreen, the body stays English regardless of the app language:
- * these are legal notices, and they should read exactly as worded — a
- * translation could drift from the licence terms it is meant to state.
+ * The notices stay English regardless of the app language: these are legal
+ * texts, and they should read exactly as worded — a translation could drift
+ * from the licence terms it is meant to state.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LicensesScreen(onBack: () -> Unit) {
+fun LicensesScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
     val s = LocalStrings.current
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    val headings = listOf("Scripture text", "Mahlet (ሥርዓተ ማኅሌት)", "Gitsawe (ግጻዌ)", "Synaxarium (ስንክሳር)", "Wudase Maryam (ውዳሴ ማርያም)", "Church books (ሌሎች መጻሕፍት)", "Fonts", "App code", "SIL Open Font License 1.1 — full text")
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            SinqTopBar(title = LocalStrings.current.licensesTitle, onBack = onBack)
-        },
-    ) { innerPadding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
-        ) {
-            item {
-                Text(s.contents, style = MaterialTheme.typography.titleMedium)
-                headings.forEachIndexed { index, title ->
-                    com.sinq.app.ui.common.ListRow(
-                        title = licenseHeading(title, s.isAmharic),
-                        onClick = { scope.launch { listState.animateScrollToItem(index + 1) } },
+        topBar = { SinqTopBar(title = s.licensesTitle, onBack = onBack) },
+    ) { inner ->
+        ReadingColumn(innerPadding = inner) {
+            listOf(
+                Triple(s.licTexts, Icons.Outlined.AutoStories, TEXTS),
+                Triple(s.licFonts, Icons.Outlined.FormatSize, FONTS),
+                Triple(s.licCode, Icons.Outlined.Code, CODE),
+            ).forEach { (title, icon, licences) ->
+                item(key = title) {
+                    SectionHeader(title, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm))
+                    RowGroup(
+                        licences.map { l ->
+                            { NavRow(licenseHeading(l.name, s.isAmharic), { onOpen(l.id) }, Modifier.heightIn(min = 56.dp), subtitle = l.terms, leadingIcon = icon) }
+                        },
                     )
                 }
-            }
-            item {
-                LicSection("Scripture text")
-                LicenseLink("Ethiopian Bible Digitization", "https://github.com/EOTCOpenSource/80-weahadu")
-                LicenseLink("CC BY-NC-ND 4.0", "https://creativecommons.org/licenses/by-nc-nd/4.0/")
-                LicPara(
-                    "The Old and New Testament books readable in the Library were digitized and " +
-                        "extracted from available publication PDFs, carefully formatted, and proofread. " +
-                        "The Psalter (መዝሙረ ዳዊት) in Amharic and Ge'ez, as well as the psalms and " +
-                        "gospels arranged throughout the canonical hours of prayer, are preserved from " +
-                        "the traditional Ethiopian Orthodox Tewahedo LXX edition.",
-                )
-                LicPara(
-                    "Psalm chapter labels follow the traditional Ge'ez (LXX) numbering used by the " +
-                        "Ethiopian tradition. Provided as-is, without warranties. A copy of the licence " +
-                        "is bundled with the app at content/bible/LICENSE.",
-                )
-            }
-            item {
-                LicSection("Mahlet (ሥርዓተ ማኅሌት)")
-                LicPara(
-                    "The orders of service are merged from three books. The spine is " +
-                        "ሥርዓተ ማኅሌት ዘዓበይት በዓላት together with the ዘመነ ጽጌ አቋቋም volumes, " +
-                        "scanned from available PDF scans of the printed books by the Sinq " +
-                        "maintainer and released as open content under the Creative Commons " +
-                        "Attribution-NonCommercial-NoDerivatives 4.0 International licence. " +
-                        "The six orders those books do not carry come from the ግጻዌ credited " +
-                        "below, and each is labelled with it where it appears.",
-                )
-            }
-            item {
-                LicSection("Gitsawe (ግጻዌ)")
-                LicPara(
-                    "The ግጻዌ lectionary — the fixed 366-day cycle together with the movable, " +
-                        "Sunday, ማኅሌት, and Bahre Hasab collections — was scanned and " +
-                        "transcribed from the printed ግጻዌ by the Sinq maintainer, and is released " +
-                        "as open content under the Creative Commons " +
-                        "Attribution-NonCommercial-NoDerivatives 4.0 International licence, the " +
-                        "same terms as the bundled scripture. The underlying lectionary is " +
-                        "traditional Ethiopian Orthodox liturgical material. Scripture citations " +
-                        "inside the readings open the bundled scripture credited above.",
-                )
-            }
-            item {
-                LicSection("Synaxarium (ስንክሳር)")
-                LicPara(
-                    "Both editions — መጽሐፈ ስንክሳር በአማርኛ and መጽሐፈ ስንክሳር በግእዝ, 366 days " +
-                        "each — were scanned from available PDF scans of the printed books " +
-                        "by the Sinq maintainer, and are released as open content under the " +
-                        "Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 " +
-                        "International licence, the same terms as the bundled scripture. The " +
-                        "underlying commemorations are traditional Ethiopian Orthodox " +
-                        "liturgical content.",
-                )
-                LicPara(
-                    "The text is reproduced as the scans carry it, with three disclosed " +
-                        "exceptions. Each paragraph's number is written twice in the source, " +
-                        "once in Arabic and once in Ge'ez, and only the Ge'ez is kept. " +
-                        "Editorial dingbats and stray markup are removed. And two Ge'ez days " +
-                        "that carry no heading block are given one naming their date.",
-                )
-            }
-            item {
-                LicSection("Wudase Maryam (ውዳሴ ማርያም)")
-                LicPara(
-                    "ውዳሴ ማርያም and ጸሎት ዘዘወትር were scanned and digitized directly from " +
-                        "publicly available printed editions and PDF scans by the Sinq maintainer, " +
-                        "and formatted into liturgical stanzas for the app. The underlying prayers " +
-                        "are centuries-old, public-domain Ethiopian Orthodox liturgical texts.",
-                )
-            }
-            item {
-                LicSection("Church books (ሌሎች መጻሕፍት)")
-                LicPara(
-                    "The eighty-seven books on the ሌሎች መጻሕፍት shelf — the መልክእ hymns, the " +
-                        "ድርሳናት, the ገድላት, መጽሐፈ ሰዓታት, ሥርዓተ ቅዳሴ and the chant books of " +
-                        "ቅዱስ ያሬድ — were scanned from available PDF scans of the printed " +
-                        "books by the Sinq maintainer, and are released as open content under " +
-                        "the Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 " +
-                        "International licence, the same terms as the bundled scripture. The " +
-                        "underlying texts are traditional Ethiopian Orthodox Tewahedo " +
-                        "liturgical material.",
-                )
-                LicPara(
-                    "The text is reproduced as the scans carry it, with three disclosed " +
-                        "exceptions. The printer's tier marks ፪ማ፡ and ማ፡, which mark where a " +
-                        "line of a stanza breaks, are shown as those line breaks rather than " +
-                        "as characters. And መጽሐፈ ሰዓታት is merged from three scanned copies: " +
-                        "the bilingual copy is the spine, the Ge'ez-only copy restores the " +
-                        "lines its scan dropped, and the offices carried only by the ደብረ ዓባይ " +
-                        "recension are labelled with that name where they appear. And " +
-                        "ጸሎት ነቢያት በአማርኛ has twenty chapters where its scan has fifteen: the " +
-                        "five it lacked, መኃልየ መኃልይ in the Ge'ez copy's five readings, are the " +
-                        "Song of Songs from the bundled Bible rather than a scan.",
-                )
-            }
-            item {
-                LicSection("Fonts")
-                LicenseLink("SIL Open Font License", "https://openfontlicense.org/")
-                LicPara(
-                    "All bundled fonts are used under the SIL Open Font License, Version 1.1 " +
-                        "(openfontlicense.org):",
-                )
-                LicPara(
-                    "• Abyssinica SIL — Copyright (c) SIL Global, with Reserved Font Names " +
-                        "“Abyssinica” and “SIL”; Modern Gurage glyphs " +
-                        "Copyright (c) The Ge'ez Frontier Foundation\n" +
-                        "• Noto Sans Ethiopic — Copyright (c) Google\n" +
-                        "• Ethiopic Abay Light — abass alamnehe, via the Font.et open font library\n" +
-                        "• Bela Bereka — Abel Daniel, via the Font.et open font library\n" +
-                        "• Zemenay — Abel Yeshewalem, via the Font.et open font library\n" +
-                        "• Abba Garima — Jérémie Hornus, Gaëtan Baehr, Daniel Yacob, via the Font.et open font library\n" +
-                        "• ዋልድባ (ይገዙ ብሥራት ጎፈር) — Abass Alamnehe, via the Font.et open font library (font.et)",
-                )
-            }
-            item {
-                LicSection("App code")
-                LicenseLink("Sinq · Apache License 2.0", "https://github.com/natinael96/sinq/blob/master/LICENSE")
-                LicPara(
-                    "The Sinq application source code is licensed under the Apache License, " +
-                        "Version 2.0 (see the LICENSE file in the source repository). The content " +
-                        "licences above do not inherit from it: forking the source code does not " +
-                        "grant Apache-2.0 rights over the bundled scripture, lectionary, " +
-                        "synaxarium, or prayers.",
-                )
-            }
-            item {
-                LicSection("SIL Open Font License 1.1 — full text")
-                LicenseBlock(OFL_1_1_TEXT)
-                Spacer(Modifier.height(Spacing.screen))
             }
         }
     }
 }
 
+/** One licence in full. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LicSection(title: String) {
-    Spacer(Modifier.height(Spacing.lg))
-    Text(licenseHeading(title, LocalStrings.current.isAmharic), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
-    Spacer(Modifier.height(Spacing.xs))
+fun LicenseScreen(id: String, onBack: () -> Unit) {
+    val s = LocalStrings.current
+    val licence = (TEXTS + FONTS + CODE).firstOrNull { it.id == id }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { SinqTopBar(title = licence?.let { licenseHeading(it.name, s.isAmharic) } ?: s.licensesTitle, onBack = onBack, subtitle = licence?.terms) },
+    ) { inner ->
+        ReadingColumn(innerPadding = inner) {
+            item { Column(Modifier.padding(vertical = Spacing.md)) { licence?.body?.invoke() } }
+        }
+    }
+}
+
+@Composable
+private fun FontLicence(copyright: String) {
+    LicPara(copyright)
+    LicPara("Used under the SIL Open Font License, Version 1.1.")
+    LicenseLink("SIL Open Font License", "https://openfontlicense.org/")
+    SectionHeader(LocalStrings.current.licFullText, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm))
+    LicenseBlock(OFL_1_1_TEXT.reflowed())
+}
+
+/** The same words without the source file's line ends, which break again on a phone; headings keep their own line. */
+private fun String.reflowed(): String = split("\n\n").joinToString("\n\n") { paragraph ->
+    val lines = paragraph.trim().lines()
+    val heading = lines.size > 1 && lines.first().length < 25 && lines.first().none { it.isLowerCase() }
+    if (heading) lines.first() + "\n" + lines.drop(1).joinToString(" ") else lines.joinToString(" ")
 }
 
 @Composable
@@ -265,9 +276,7 @@ private fun licenseHeading(title: String, amharic: Boolean): String = if (!amhar
     "Synaxarium (ስንክሳር)" -> "ስንክሳር"
     "Wudase Maryam (ውዳሴ ማርያም)" -> "ውዳሴ ማርያም"
     "Church books (ሌሎች መጻሕፍት)" -> "ሌሎች መጻሕፍት"
-    "Fonts" -> "የፊደል ቅርጾች"
     "App code" -> "የመተግበሪያው ኮድ"
-    "SIL Open Font License 1.1 — full text" -> "SIL Open Font License 1.1 — ሙሉ ጽሑፍ"
     else -> title
 }
 
@@ -293,7 +302,7 @@ private fun LicenseLink(label: String, url: String) {
 /**
  * The generic portion of the SIL Open Font License 1.1, verbatim from
  * docs/AbyssinicaSIL-OFL.txt (the per-font copyright lines appear in the
- * font list above).
+ * notices above).
  */
 private val OFL_1_1_TEXT = """
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

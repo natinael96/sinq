@@ -64,6 +64,9 @@ object LayoutRepository {
         }
     }
 
+    /** Puts an hour's arrangement back whole, for undo. */
+    suspend fun restore(context: Context, hourId: String, layout: HourLayout) = update(context, hourId) { layout }
+
     suspend fun addPsalm(context: Context, hourId: String, number: Int) {
         update(context, hourId) {
             if (number in it.added) it else it.copy(added = it.added + number)

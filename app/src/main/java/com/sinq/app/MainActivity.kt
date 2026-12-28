@@ -2,7 +2,6 @@ package com.sinq.app
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
@@ -20,7 +19,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,26 +31,17 @@ import com.sinq.app.ui.strings.AmharicStrings
 import com.sinq.app.ui.strings.EnglishStrings
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.strings.Strings
-import java.util.Locale
 import androidx.navigation.NavController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import com.sinq.app.data.SettingsRepository
 import com.sinq.app.data.ThemeChoice
 import com.sinq.app.reminders.ReminderScheduler
 import com.sinq.app.reminders.StreakReminderScheduler
 import kotlinx.coroutines.flow.first
-import com.sinq.app.ui.marks.MarksScreen
 import com.sinq.app.ui.common.Tab
-import com.sinq.app.ui.customize.CustomizeHourScreen
 import com.sinq.app.ui.home.HomeScreen
-import com.sinq.app.ui.modes.ModeEditorScreen
-import com.sinq.app.ui.modes.ModesScreen
-import com.sinq.app.ui.reading.ReadingScreen
-import com.sinq.app.ui.search.SearchScreen
 import com.sinq.app.ui.navigation.gitsaweGraph
 import com.sinq.app.ui.navigation.journalGraph
 import com.sinq.app.ui.navigation.libraryGraph
@@ -160,7 +149,7 @@ class MainActivity : ComponentActivity() {
 
                     val openingDone = opened || bypassLaunchOverlays.value
                     CompositionLocalProvider(
-                        com.sinq.app.ui.common.LocalOpeningDone provides openingDone,
+                        com.sinq.app.ui.common.LocalOpeningDone provides opened,
                     ) {
                     Box(Modifier.fillMaxSize()) {
                         AgpeyaNavHost(
@@ -188,7 +177,15 @@ class MainActivity : ComponentActivity() {
                             onShortcutRouteHandled = { pendingShortcutRoute.value = null },
                         )
                         if (!openingDone) {
-                            com.sinq.app.ui.intro.MementoMoriScreen(onDone = { opened = true })
+                            val today = remember { java.time.LocalDate.now().toEpochDay() }
+                            val again = rememberSaveable { appearance.lastOpening == today }
+                            com.sinq.app.ui.intro.MementoMoriScreen(
+                                again = again,
+                                onDone = {
+                                    opened = true
+                                    if (!again) lifecycleScope.launch { SettingsRepository.setLastOpening(applicationContext, today) }
+                                },
+                            )
                         }
                     }
                     }
@@ -441,6 +438,9 @@ private fun AgpeyaNavHost(
                 com.sinq.app.reminders.ChecklistReminderScheduler.rearmAll(context)
             }
             runCatching {
+                com.sinq.app.reminders.FastEveScheduler.sync(context, SettingsRepository.fastEveReminder(context).first())
+            }
+            runCatching {
                 com.sinq.app.reminders.DailyQuoteScheduler.sync(
                     context,
                     SettingsRepository.dailyQuoteLockscreen(context).first(),
@@ -548,7 +548,7 @@ private fun AgpeyaNavHost(
     ) {
         composable("intro") {
             com.sinq.app.ui.intro.IntroScreen(
-                onDone = {
+                onDone = { hourId ->
                     scope.launch {
                         SettingsRepository.setOnboarded(context)
                         SettingsRepository.setLastTourVersion(context, com.sinq.app.data.TourRepository.installedVersionCode(context))
@@ -556,6 +556,8 @@ private fun AgpeyaNavHost(
                     navController.navigate(Tab.HOME.route) {
                         popUpTo("intro") { inclusive = true }
                     }
+                    // The first prayer opens over Home, so back leads there.
+                    if (hourId != null) navController.navigate("reading/$hourId") { launchSingleTop = true }
                 },
             )
         }
@@ -642,7 +644,7 @@ private fun AgpeyaNavHost(
                                                 openDailyQuote = openDailyQuote,
                                                 dailyQuoteId = dailyQuoteId,
                                                 onDailyQuoteConsumed = onDailyQuoteHandled,
-                                                onOpenTour = { navController.navigate("whatsNew") { launchSingleTop = true } },
+                                                onOpenRoute = { route -> navController.navigate(route) { launchSingleTop = true } },
                                             )
                                         Tab.JOURNEY ->
                                             com.sinq.app.ui.habits.JourneyScreen(

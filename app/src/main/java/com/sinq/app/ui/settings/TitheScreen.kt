@@ -1,36 +1,33 @@
 package com.sinq.app.ui.settings
 
+import com.sinq.app.ui.reading.ReadingColumn
+import com.sinq.app.ui.common.TextSheet
+import com.sinq.app.ui.common.SwitchBar
+import com.sinq.app.ui.common.SectionHeader
+import com.sinq.app.ui.common.PeriodStepper
+import com.sinq.app.ui.common.PageActions
+import com.sinq.app.ui.common.OverflowMenu
+import com.sinq.app.ui.common.MenuAction
+import com.sinq.app.ui.common.LeadCard
+import com.sinq.app.ui.common.GroupedRow
+import com.sinq.app.ui.common.ConfirmSheet
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.outlined.VolunteerActivism
+import androidx.compose.material.icons.outlined.Percent
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Notifications
 import com.sinq.app.ui.common.numeral
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import com.sinq.app.ui.common.SinqDestructiveButton
 import com.sinq.app.ui.common.SinqSoftButton
 import com.sinq.app.ui.common.SinqPrimaryButton
 import androidx.compose.runtime.Composable
@@ -41,12 +38,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.OfferingRepository
 import com.sinq.app.data.SettingsRepository
@@ -54,14 +48,11 @@ import com.sinq.app.model.TitheEntry
 import com.sinq.app.model.TitheEntryKind
 import com.sinq.app.ui.common.EthiopianDate
 import com.sinq.app.ui.common.ListRow
-import com.sinq.app.ui.common.NavRow
-import com.sinq.app.ui.common.SinqCard
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.common.formatEthiopianShort
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.Spacing
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.util.UUID
 
 /** Whether the reckoning is read a month at a time or a year at a time. */
@@ -95,9 +86,9 @@ fun TitheScreen(onBack: () -> Unit, onOpenReminders: () -> Unit) {
 
     val today by com.sinq.app.ui.common.rememberCurrentDate()
     val todayEth = remember(today) { EthiopianDate.from(today) }
-    var period by remember { mutableStateOf(Period.MONTH) }
+    var period by rememberSaveable { mutableStateOf(Period.MONTH) }
     // How many periods back from today we are looking; 0 is the current one.
-    var offset by remember { mutableIntStateOf(0) }
+    var offset by rememberSaveable { mutableIntStateOf(0) }
 
     // The window being read. Months walk backwards through the 13-month year,
     // so ጳጉሜ is included rather than skipped — a gift given in it still counts.
@@ -126,306 +117,142 @@ fun TitheScreen(onBack: () -> Unit, onOpenReminders: () -> Unit) {
         "${s.ethMonths.getOrElse(month - 1) { "" }} ${s.numeral(year)}"
     }
 
-    var adding by remember { mutableStateOf<TitheEntryKind?>(null) }
-    var editingPercent by remember { mutableStateOf(false) }
-    var editingCurrency by remember { mutableStateOf(false) }
-    var editingEntry by remember { mutableStateOf<TitheEntry?>(null) }
-    var deleting by remember { mutableStateOf<TitheEntry?>(null) }
+    var adding by rememberSaveable { mutableStateOf<TitheEntryKind?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var setting by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { SinqTopBar(title = s.titheTitle, onBack = onBack) },
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
-        ) {
-            item {
-                Text(
-                    s.titheIntro,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(Spacing.lg))
-
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf(s.periodMonth, s.periodYear).forEachIndexed { index, label ->
-                        SegmentedButton(
-                            selected = period.ordinal == index,
-                            onClick = {
-                                period = Period.entries[index]
-                                // The offset counts periods, so keeping it
-                                // across a switch would jump years back.
-                                offset = 0
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(index, 2),
-                        ) { Text(label, maxLines = 1) }
+        topBar = {
+            SinqTopBar(
+                title = s.titheTitle, onBack = onBack,
+                actions = {
+                    IconButton(onClick = onOpenReminders) {
+                        Icon(
+                            if (reminders.any { it.enabled }) Icons.Outlined.NotificationsActive else Icons.Outlined.Notifications,
+                            contentDescription = s.titheRemindersRow,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
+                    OverflowMenu(
+                        listOf(
+                            MenuAction("${s.tithePercentLabel} · ${s.numeral(percent)}", Icons.Outlined.Percent) { setting = "percent" },
+                            MenuAction("${s.currencyLabel} · $currency", Icons.Outlined.Payments) { setting = "currency" },
+                        ),
+                    )
+                },
+            )
+        },
+        bottomBar = {
+            PageActions {
+                val none = reckoning.income == 0L
+                SinqSoftButton(onClick = { adding = if (none) TitheEntryKind.GIVEN else TitheEntryKind.INCOME }, modifier = Modifier.weight(1f)) {
+                    Text(if (none) s.gaveShort else s.titheIncome)
                 }
-                Spacer(Modifier.height(Spacing.sm))
-
-                com.sinq.app.ui.common.PeriodStepper(
+                SinqPrimaryButton(onClick = { adding = if (none) TitheEntryKind.INCOME else TitheEntryKind.GIVEN }, modifier = Modifier.weight(1f)) {
+                    Text(if (none) s.addIncome else s.gaveShort)
+                }
+            }
+        },
+    ) { inner ->
+        ReadingColumn(innerPadding = inner) {
+            item(key = "period") {
+                SwitchBar(
+                    options = listOf(Period.MONTH to s.periodMonth, Period.YEAR to s.periodYear),
+                    selected = period,
+                    // The offset counts periods, so keeping it across a switch would jump years back.
+                    onSelect = { period = it; offset = 0 },
+                )
+                PeriodStepper(
                     label = periodLabel,
                     previousDescription = s.previousPeriod,
                     nextDescription = s.nextPeriod,
                     onPrevious = { offset += 1 },
                     onNext = { offset -= 1 },
-                    // Nothing beyond the present to look at, so the forward
-                    // step stops at the current period instead of scrolling
-                    // through empty future months.
+                    // Nothing beyond the present to look at.
                     nextEnabled = offset > 0,
                 )
-                Spacer(Modifier.height(Spacing.sm))
-
-                // SinqCard already pads its content, so the column only sets
-                // the rhythm between the two rows of figures.
-                SinqCard(Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        FigureRow(
-                            leftLabel = s.titheIncome,
-                            leftValue = formatCents(reckoning.income, currency),
-                            rightLabel = "${s.titheDue} · $percent%",
-                            rightValue = formatCents(reckoning.due, currency),
-                        )
-                        FigureRow(
-                            leftLabel = s.titheGiven,
-                            leftValue = formatCents(reckoning.given, currency),
-                            // Giving beyond the tenth is shown as a surplus,
-                            // not as a negative debt.
-                            rightLabel = if (reckoning.owed < 0) s.titheSurplus else s.titheOwed,
-                            rightValue = formatCents(
-                                if (reckoning.owed < 0) -reckoning.owed else reckoning.owed,
-                                currency,
-                            ),
-                            rightEmphasis = true,
-                        )
-                        if (reckoning.settled && reckoning.due > 0) {
-                            Text(
-                                s.titheSettledNote,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.secondary,
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(Spacing.md))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    SinqSoftButton(
-                        onClick = { adding = TitheEntryKind.INCOME },
-                        modifier = Modifier.weight(1f),
-                        leadingIcon = Icons.Outlined.Add,
-                    ) { Text(s.addIncome, maxLines = 1) }
-                    SinqSoftButton(
-                        onClick = { adding = TitheEntryKind.GIVEN },
-                        modifier = Modifier.weight(1f),
-                        leadingIcon = Icons.Outlined.Add,
-                    ) { Text(s.addGiven, maxLines = 1) }
-                }
-                Spacer(Modifier.height(Spacing.sm))
-
-                ListRow(
-                    title = s.tithePercentLabel,
-                    subtitle = "$percent%",
-                    onClick = { editingPercent = true },
-                )
-                ListRow(
-                    title = s.currencyLabel,
-                    subtitle = currency,
-                    onClick = { editingCurrency = true },
-                )
-                NavRow(
-                    title = s.titheRemindersRow,
-                    subtitle = s.remindersOnCount(reminders.count { it.enabled }),
-                    onClick = onOpenReminders,
-                )
-
-                Spacer(Modifier.height(Spacing.lg))
-                Text(
-                    s.titheLedgerHeader,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                if (periodEntries.isEmpty()) {
-                    Text(
-                        s.noTitheEntries,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            }
+            item(key = "lead") {
+                val due = shortCents(reckoning.due, currency)
+                when {
+                    reckoning.income == 0L && reckoning.given == 0L -> LeadCard(s.titheTitle, s.titheNoIncome)
+                    // More than the tithe is a gift, never a minus.
+                    reckoning.owed < 0 -> LeadCard(s.titheTitle, s.titheSettledNote, body = s.titheGift(shortCents(-reckoning.owed, currency)))
+                    reckoning.settled -> LeadCard(s.titheTitle, s.titheSettledNote, body = s.titheOf(due, shortCents(reckoning.given, currency)))
+                    else -> LeadCard(
+                        s.titheOwed, shortCents(reckoning.owed, currency),
+                        body = s.titheOf(due, shortCents(reckoning.given, currency)),
+                        progress = (reckoning.given.toFloat() / reckoning.due).coerceIn(0f, 1f),
                     )
                 }
             }
-
-            items(periodEntries, key = { it.id }) { entry ->
-                LedgerRow(
-                    entry = entry,
-                    currency = currency,
-                    label = if (entry.kind == TitheEntryKind.INCOME) s.incomeLabel else s.givenLabel,
-                    dateLabel = entry.localDate?.let { formatEthiopianShort(it, s) } ?: entry.date,
-                    onDelete = { deleting = entry },
-                    onEdit = { editingEntry = entry },
+            item(key = "ledger") {
+                SectionHeader(s.titheLedgerHeader, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm))
+                if (periodEntries.isEmpty()) Text(
+                    s.noTitheEntries,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-
-            item { Spacer(Modifier.height(Spacing.huge)) }
+            items(periodEntries.size, key = { periodEntries[it].id }) { i ->
+                val entry = periodEntries[i]
+                val given = entry.kind == TitheEntryKind.GIVEN
+                GroupedRow(first = i == 0, last = i == periodEntries.lastIndex) {
+                    ListRow(
+                        title = if (given) s.givenLabel else s.incomeLabel,
+                        subtitle = listOfNotNull(
+                            entry.localDate?.let { formatEthiopianShort(it, s) } ?: entry.date,
+                            entry.note.takeIf { it.isNotBlank() },
+                        ).joinToString(" · "),
+                        leadingIcon = if (given) Icons.Outlined.VolunteerActivism else Icons.Outlined.Add,
+                        onClick = { editingId = entry.id },
+                        modifier = Modifier.heightIn(min = 56.dp),
+                    ) {
+                        Text(shortCents(entry.amount, ""), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
         }
     }
 
     adding?.let { kind ->
-        AmountEntryDialog(
+        AmountSheet(
             title = if (kind == TitheEntryKind.INCOME) s.addIncome else s.addGiven,
-            currency = currency,
-            s = s,
-            onDismiss = { adding = null },
-            onSave = { amount, date, note ->
-                adding = null
-                scope.launch {
-                    OfferingRepository.addTitheEntry(
-                        context,
-                        TitheEntry(
-                            id = UUID.randomUUID().toString(),
-                            kind = kind,
-                            amount = amount,
-                            date = date.toString(),
-                            note = note,
-                        ),
-                    )
-                }
-            },
-        )
+            currency = currency, s = s, onDismiss = { adding = null },
+        ) { amount, date, note ->
+            adding = null
+            scope.launch {
+                OfferingRepository.addTitheEntry(
+                    context, TitheEntry(id = UUID.randomUUID().toString(), kind = kind, amount = amount, date = date.toString(), note = note),
+                )
+            }
+        }
     }
-
-    editingEntry?.let { entry ->
-        AmountEntryDialog(
-            title = s.editPerson, currency = currency, s = s,
+    entries.firstOrNull { it.id == editingId }?.let { entry ->
+        AmountSheet(
+            title = if (entry.kind == TitheEntryKind.INCOME) s.incomeLabel else s.givenLabel, currency = currency, s = s,
             initialAmount = entry.amount, initialDate = entry.localDate ?: today, initialNote = entry.note,
-            onDismiss = { editingEntry = null },
-            onSave = { amount, date, note ->
-                scope.launch {
-                    OfferingRepository.addTitheEntry(context, entry.copy(amount = amount, date = date.toString(), note = note))
-                    editingEntry = null
-                }
-            },
-        )
+            onDismiss = { editingId = null },
+            onDelete = { editingId = null; deletingId = entry.id },
+        ) { amount, date, note ->
+            editingId = null
+            scope.launch { OfferingRepository.addTitheEntry(context, entry.copy(amount = amount, date = date.toString(), note = note)) }
+        }
     }
-    if (editingPercent) {
-        NumberEntryDialog(
-            title = s.tithePercentLabel,
-            initial = percent.toString(),
-            s = s,
-            onDismiss = { editingPercent = false },
-            onSave = { text ->
-                editingPercent = false
-                text.toIntOrNull()?.let { scope.launch { OfferingRepository.setTithePercent(context, it) } }
-            },
-        )
+    entries.firstOrNull { it.id == deletingId }?.let { entry ->
+        ConfirmSheet(shortCents(entry.amount, currency), s.deleteTitheConfirm, s.delete, onDismiss = { deletingId = null }) {
+            scope.launch { OfferingRepository.deleteTitheEntry(context, entry.id) }
+        }
     }
-
-    if (editingCurrency) {
-        TextEntryDialog(
-            title = s.currencyLabel,
-            initial = storedCurrency,
-            s = s,
-            onDismiss = { editingCurrency = false },
-            onSave = { text ->
-                editingCurrency = false
-                scope.launch { OfferingRepository.setCurrency(context, text) }
-            },
-        )
+    when (setting) {
+        "percent" -> TextSheet(
+            s.tithePercentLabel, percent.toString(), s.tithePercentHint, onDismiss = { setting = null },
+            keyboard = KeyboardType.Number, valid = { it.toIntOrNull() in 1..100 },
+        ) { setting = null; scope.launch { OfferingRepository.setTithePercent(context, it.toInt()) } }
+        "currency" -> TextSheet(
+            s.currencyLabel, storedCurrency, s.currencyDefault, onDismiss = { setting = null }, valid = { it.length <= 8 },
+        ) { setting = null; scope.launch { OfferingRepository.setCurrency(context, it) } }
     }
-
-    deleting?.let { entry ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(s.delete) },
-            text = { Text(formatCents(entry.amount, currency)) },
-            confirmButton = {
-                SinqDestructiveButton(onClick = {
-                    deleting = null
-                    scope.launch { OfferingRepository.deleteTitheEntry(context, entry.id) }
-                }) { Text(s.delete) }
-            },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(s.cancel) } },
-        )
-    }
-}
-
-/** One ledger line: what it was, when, how much, and a way to change or take it back. */
-@Composable
-private fun LedgerRow(
-    entry: TitheEntry,
-    currency: String,
-    label: String,
-    dateLabel: String,
-    onDelete: () -> Unit,
-    onEdit: () -> Unit,
-) {
-    SinqCard(
-        onClick = onEdit,
-        modifier = Modifier.padding(vertical = Spacing.xs),
-        contentPadding = PaddingValues(start = Spacing.md, top = Spacing.xs, bottom = Spacing.xs),
-    ) {
-        RecordLine(
-            title = formatCents(entry.amount, currency),
-            detail = listOfNotNull(label, dateLabel, entry.note.takeIf { it.isNotBlank() }).joinToString(" · "),
-            onDelete = onDelete,
-            onEdit = onEdit,
-        )
-    }
-}
-
-/** A whole number in a dialog — the tithe's percentage. */
-@Composable
-private fun NumberEntryDialog(
-    title: String,
-    initial: String,
-    s: com.sinq.app.ui.strings.Strings,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    var text by remember { mutableStateOf(initial) }
-    val valid = text.toIntOrNull()?.let { it in 1..100 } == true
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                singleLine = true,
-                isError = text.isNotBlank() && !valid,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-        },
-        confirmButton = {
-            SinqPrimaryButton(enabled = valid, onClick = { onSave(text) }) { Text(s.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
-    )
-}
-
-/** A short free-text value in a dialog — the currency's name. */
-@Composable
-private fun TextEntryDialog(
-    title: String,
-    initial: String,
-    s: com.sinq.app.ui.strings.Strings,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    var text by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { if (it.length <= 8) text = it },
-                singleLine = true,
-                placeholder = { Text(s.currencyDefault) },
-            )
-        },
-        confirmButton = { SinqPrimaryButton(onClick = { onSave(text) }) { Text(s.save) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
-    )
 }

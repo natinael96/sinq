@@ -1,43 +1,42 @@
 package com.sinq.app.ui.hours
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import com.sinq.app.ui.settings.scheduleSummary
+import com.sinq.app.ui.settings.rememberReminderSetup
+import com.sinq.app.ui.settings.WhenSheet
+import com.sinq.app.ui.settings.CannotRingRow
+import com.sinq.app.ui.modes.weekly
+import androidx.compose.material.icons.outlined.Checklist
+import com.sinq.app.ui.common.reorderable
+import com.sinq.app.ui.common.rememberReorder
+import com.sinq.app.ui.common.movedTo
+import com.sinq.app.ui.common.clockTime
+import com.sinq.app.ui.common.TextSheet
+import com.sinq.app.ui.common.SinqSwitch
+import com.sinq.app.ui.common.SectionHeader
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.common.PageActions
+import com.sinq.app.ui.common.OverflowMenu
+import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.common.MenuAction
+import com.sinq.app.ui.common.ListRow
+import com.sinq.app.ui.common.GroupedRow
+import com.sinq.app.ui.common.DragHandle
+import com.sinq.app.ui.common.ConfirmSheet
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import com.sinq.app.ui.common.SinqDestructiveButton
-import com.sinq.app.ui.common.SinqSoftButton
 import com.sinq.app.ui.common.SinqPrimaryButton
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,17 +45,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.ContentRepository
 import com.sinq.app.data.HoursRepository
@@ -67,10 +60,7 @@ import com.sinq.app.model.ModesState
 import com.sinq.app.model.ReminderEntry
 import com.sinq.app.reminders.ReminderScheduler
 import com.sinq.app.ui.common.SinqTopBar
-import com.sinq.app.ui.modes.EntryEditor
-import com.sinq.app.ui.modes.daysSummary
 import com.sinq.app.ui.strings.LocalStrings
-import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -84,10 +74,8 @@ import java.util.UUID
  * the second silently dropped any hour the first had hidden — so an hour could
  * be switched on in one place and be incapable of ringing because of the other.
  *
- * Now a row is the whole hour: the time it rings, its name, the days it keeps,
- * and one switch. Everything rarer — rename, hide, reorder, delete — is behind
- * the row's own menu, where it does not compete with the two things a reader
- * actually came to change.
+ * Now a row is the whole hour: its name, when it rings, and one switch. A tap
+ * opens everything else about it on one sheet, and a drag moves it.
  *
  * The times belong to the active mode. Modes still exist for anyone keeping
  * more than one rule of prayer, and the row at the top says which is in force
@@ -103,365 +91,133 @@ fun ManageHoursScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = LocalStrings.current
+    val setup = rememberReminderSetup(exact = true)
     val config by HoursRepository.config(context).collectAsState(initial = HoursConfig())
     val modes by ModesRepository.state(context)
         .collectAsState(initial = ModesState(ModesRepository.BUILT_IN_ID, emptyList()))
     val builtIn by produceState(emptyList<Hour>()) { value = ContentRepository.hours(context) }
-    val hours = remember(builtIn, config) { HoursRepository.merge(builtIn, config, includeHidden = true) }
+    val all = remember(builtIn, config) { HoursRepository.merge(builtIn, config, includeHidden = true) }
+    val byId = remember(all) { all.associateBy { it.id } }
+    // Held here so a row follows the finger; written down when it is let go.
+    var ids by remember(all) { mutableStateOf(all.map { it.id }) }
     val active = modes.activeMode
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
 
-    var deleting by remember { mutableStateOf<Hour?>(null) }
-    var notificationDenied by remember { mutableStateOf(false) }
-    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { granted -> notificationDenied = !granted }
-    fun requestPermission() {
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    fun change(act: suspend () -> Unit) = scope.launch {
+        act()
+        runCatching {
+            val names = HoursRepository.visibleHours(context).associate { it.id to it.name }
+            ReminderScheduler.rescheduleAll(context, names)
         }
     }
-    var renaming by remember { mutableStateOf<Hour?>(null) }
-    var creating by remember { mutableStateOf(false) }
-    var editingTime by remember { mutableStateOf<Pair<Hour, ReminderEntry>?>(null) }
+    fun entriesOf(id: String) = active?.entries.orEmpty().filter { it.hourId == id }
 
-    fun reschedule() {
-        scope.launch {
-            runCatching {
-                val names = HoursRepository.visibleHours(context).associate { it.id to it.name }
-                ReminderScheduler.rescheduleAll(context, names)
-            }
-        }
-    }
-
-    /** The active mode's entry for an hour, or a fresh one at a sensible time. */
-    fun entryFor(hour: Hour): ReminderEntry =
-        active?.entries?.firstOrNull { it.hourId == hour.id }
-            ?: ReminderEntry(
-                id = UUID.randomUUID().toString(),
-                hourId = hour.id,
-                hour = 6,
-                minute = 0,
-            )
-
-    fun save(entry: ReminderEntry) {
-        if (entry.enabled) requestPermission()
+    /** The active mode's entries for an hour, or a fresh one at a sensible time. */
+    fun ringing(id: String) = entriesOf(id).ifEmpty { listOf(ReminderEntry(id = UUID.randomUUID().toString(), hourId = id, hour = 6, minute = 0)) }
+    fun put(entries: List<ReminderEntry>) {
         val modeId = active?.id ?: return
-        scope.launch {
-            ModesRepository.upsertEntry(context, modeId, entry)
-            reschedule()
-        }
+        change { entries.forEach { ModesRepository.upsertEntry(context, modeId, it) } }
+        if (entries.any { it.enabled }) setup()
     }
+    fun keep(next: List<String>) { ids = next; scope.launch { HoursRepository.setOrder(context, next) } }
 
-    fun move(from: Int, to: Int) {
-        val ids = hours.map { it.id }.toMutableList().apply { add(to, removeAt(from)) }
-        scope.launch { HoursRepository.setOrder(context, ids) }
-    }
+    val list = rememberLazyListState()
+    val order = rememberReorder(list, move = { from, to -> ids = ids.movedTo(from as String, to as String) }) { keep(ids) }
+    val shown = ids.filter { it in byId && it !in config.hidden }
+    val hidden = ids.filter { it in byId && it in config.hidden }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { SinqTopBar(title = s.manageHours, onBack = onBack) },
-    ) { innerPadding ->
+        topBar = {
+            SinqTopBar(
+                title = s.manageHours, onBack = onBack, subtitle = active?.name,
+                actions = { OverflowMenu(listOf(MenuAction(s.modesTitle, Icons.Outlined.Checklist, onOpenModes))) },
+            )
+        },
+        bottomBar = { PageActions { SinqPrimaryButton(onClick = { creating = true }, modifier = Modifier.weight(1f)) { Text(s.newHour) } } },
+    ) { inner ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            Modifier.fillMaxSize().padding(inner), state = list,
             contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.sm),
         ) {
-            item {
-                Text(
-                    s.manageHoursIntro,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                // Which rule of prayer these times belong to. Quiet unless the
-                // reader keeps more than one, and never in the way if not.
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onOpenModes)
-                        .padding(horizontal = 8.dp, vertical = Spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
+            item(key = "blocked") { CannotRingRow(active?.entries?.any { it.enabled } == true, Modifier.padding(bottom = Spacing.lg)) }
+            items(shown.size, key = { shown[it] }) { i ->
+                val id = shown[i]
+                val hour = byId.getValue(id)
+                val entries = entriesOf(id)
+                Box(
+                    Modifier.reorderable(
+                        order, id,
+                        onUp = if (i > 0) { { keep(ids.movedTo(id, shown[i - 1])) } } else null,
+                        onDown = if (i < shown.lastIndex) { { keep(ids.movedTo(id, shown[i + 1])) } } else null,
+                    ),
                 ) {
-                    Text(
-                        "${s.modesTitle} · ${active?.name.orEmpty()}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            items(hours.size, key = { hours[it].id }) { index ->
-                val hour = hours[index]
-                val hidden = hour.id in config.hidden
-                val entries = active?.entries.orEmpty().filter { it.hourId == hour.id }
-                val entry = entries.firstOrNull()
-                HourRow(
-                    hour = hour,
-                    hidden = hidden,
-                    entry = entry,
-                    entries = entries,
-                    isCustom = hour.id.startsWith("custom_"),
-                    onOpenTime = { if (entries.size > 1) onOpenModes() else editingTime = hour to entryFor(hour) },
-                    onOpenSections = { onEditHour(hour.id) },
-                    onToggleRing = { on ->
-                        if (on) requestPermission()
-                        val modeId = active?.id
-                        if (modeId != null) scope.launch {
-                            entries.ifEmpty { listOf(entryFor(hour)) }.forEach {
-                                ModesRepository.upsertEntry(context, modeId, it.copy(enabled = on))
+                    GroupedRow(first = i == 0, last = i == shown.lastIndex) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            DragHandle(order, id)
+                            ListRow(
+                                hour.name, Modifier.weight(1f).heightIn(min = 56.dp), onClick = { openId = id },
+                                subtitle = when (entries.size) {
+                                    0 -> s.remindersOff
+                                    1 -> "${clockTime(entries[0].hour * 60 + entries[0].minute, s.isAmharic)} · ${scheduleSummary(entries[0].weekly(), s, context)}"
+                                    else -> entries.joinToString(" · ") { clockTime(it.hour * 60 + it.minute, s.isAmharic) }
+                                },
+                            ) {
+                                SinqSwitch(entries.any { it.enabled }, { on -> put(ringing(id).map { it.copy(enabled = on) }) }, hour.name)
                             }
-                            reschedule()
+                        }
+                    }
+                }
+            }
+            if (hidden.isNotEmpty()) item(key = "hidden") {
+                SectionHeader(s.hiddenGroup, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm))
+                RowGroup(
+                    hidden.map { id ->
+                        {
+                            ListRow(byId.getValue(id).name, Modifier.heightIn(min = 56.dp)) {
+                                TextButton(onClick = { change { HoursRepository.setHidden(context, id, false) } }) { Text(s.showHour) }
+                            }
                         }
                     },
-                    onToggleHidden = {
-                        scope.launch {
-                            HoursRepository.setHidden(context, hour.id, !hidden)
-                            reschedule()
-                        }
-                    },
-                    onRename = { renaming = hour },
-                    onDelete = { deleting = hour },
-                    onMoveUp = { move(index, index - 1) }.takeIf { index > 0 },
-                    onMoveDown = { move(index, index + 1) }.takeIf { index < hours.size - 1 },
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            item {
-                Spacer(Modifier.height(Spacing.md))
-                SinqSoftButton(onClick = { creating = true }, leadingIcon = Icons.Outlined.Add) {
-                    Text(s.newHour)
-                }
-                Spacer(Modifier.height(Spacing.huge))
             }
         }
     }
 
-    if (notificationDenied) AlertDialog(
-        onDismissRequest = { notificationDenied = false },
-        title = { Text(s.notifDisabledTitle) },
-        confirmButton = { SinqPrimaryButton(onClick = {
-            notificationDenied = false
-            com.sinq.app.ui.common.openNotificationSettings(context)
-        }) { Text(s.settingsTitle) } },
-    )
-    deleting?.let { hour -> AlertDialog(
-        onDismissRequest = { deleting = null }, title = { Text(s.remove) }, text = { Text(hour.name) },
-        confirmButton = { SinqDestructiveButton(onClick = { scope.launch {
-            HoursRepository.deleteCustomHour(context, hour.id)
-            reschedule(); deleting = null
-        } }) { Text(s.remove) } },
-        dismissButton = { TextButton(onClick = { deleting = null }) { Text(s.cancel) } },
-    ) }
-    editingTime?.let { (hour, entry) ->
-        ModalBottomSheet(onDismissRequest = { editingTime = null }) {
-            Text(
-                hour.name,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = Spacing.sm),
-            )
-            EntryEditor(
-                entry = entry,
-                hours = hours,
-                // The hour is the row that was tapped; offering a picker here
-                // would let a row edit some other row's time.
-                canPickHour = false,
-                canDelete = false,
-                onSave = { save(it); editingTime = null },
-                onDelete = { editingTime = null },
-            )
-        }
-    }
-
-    renaming?.let { hour ->
-        NameDialog(
-            title = s.rename,
-            initial = hour.name,
-            confirm = s.save,
-            cancel = s.cancel,
-            onConfirm = { name ->
-                scope.launch { HoursRepository.renameHour(context, hour.id, name) }
-                renaming = null
+    openId?.let { id ->
+        val hour = byId[id] ?: return@let
+        val entries = ringing(id)
+        val close = { openId = null }
+        WhenSheet(
+            title = hour.name, label = hour.name, labelHint = s.modeNameLabel, labelRequired = true, weekOnly = true,
+            schedule = entries[0].weekly(), minute = entries[0].hour * 60 + entries[0].minute, onDismiss = close,
+            extra = {
+                RowGroup(
+                    listOfNotNull(
+                        { NavRow(s.changePrayers, { close(); onEditHour(id) }, Modifier.heightIn(min = 56.dp)) },
+                        // More than one alarm for an hour is set in the list that holds them.
+                        if (entries.size > 1) ({ NavRow(s.modesTitle, { close(); onOpenModes() }, Modifier.heightIn(min = 56.dp)) }) else null,
+                        { ListRow(s.hideHour, Modifier.heightIn(min = 56.dp), onClick = { close(); change { HoursRepository.setHidden(context, id, true) } }) },
+                        if (id.startsWith("custom_")) ({ ListRow(s.delete, Modifier.heightIn(min = 56.dp), onClick = { close(); deletingId = id }) }) else null,
+                    ),
+                    Modifier.padding(top = Spacing.md),
+                )
             },
-            onDismiss = { renaming = null },
-        )
-    }
-
-    if (creating) {
-        NameDialog(
-            title = s.newHour,
-            initial = "",
-            confirm = s.save,
-            cancel = s.cancel,
-            onConfirm = { name ->
-                creating = false
-                scope.launch {
-                    val hour = HoursRepository.addCustomHour(context, name)
-                    onEditHour(hour.id)
-                }
-            },
-            onDismiss = { creating = false },
-        )
-    }
-}
-
-/**
- * One hour, whole: when it rings, what it is called, and whether it rings.
- *
- * The four icon buttons this row used to carry — hide, rename, up, down — are
- * behind the menu now. They are things a reader does once, and they were
- * crowding out the time, which is the thing they came for.
- */
-@Composable
-private fun HourRow(
-    hour: Hour,
-    hidden: Boolean,
-    entry: ReminderEntry?,
-    entries: List<ReminderEntry>,
-    isCustom: Boolean,
-    onOpenTime: () -> Unit,
-    onOpenSections: () -> Unit,
-    onToggleRing: (Boolean) -> Unit,
-    onToggleHidden: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit,
-    onMoveUp: (() -> Unit)?,
-    onMoveDown: (() -> Unit)?,
-) {
-    val s = LocalStrings.current
-    var menuOpen by remember { mutableStateOf(false) }
-    val dim = MaterialTheme.colorScheme.onSurfaceVariant
-
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The time, and the tap that changes it. A hidden hour shows none: it
-        // is out of the day altogether, and a time would be a promise the
-        // scheduler does not keep.
-        Text(
-            text = if (hidden) "—" else entry?.let { "%02d:%02d".format(it.hour, it.minute) } ?: "--:--",
-            style = MaterialTheme.typography.titleMedium,
-            color = if (hidden || entry?.enabled != true) dim else MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .width(62.dp)
-                .clickable(enabled = !hidden, onClick = onOpenTime)
-                .padding(vertical = 10.dp),
-        )
-        Column(
-            Modifier
-                .weight(1f)
-                .clickable(onClick = onOpenSections)
-                .padding(vertical = 8.dp),
-        ) {
-            Text(
-                hour.name,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (hidden) dim else MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                when {
-                    hidden -> s.hiddenHourNote
-                    entries.size > 1 -> entries.joinToString(" · ") { "%02d:%02d".format(it.hour, it.minute) }
-                    entry == null -> s.daysSummaryDaily
-                    else -> daysSummary(entry.days, s.weekdayNames, s.daysSummaryDaily, s.noDaySelected)
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = dim,
-            )
-        }
-        Switch(
-            checked = !hidden && entries.any { it.enabled },
-            onCheckedChange = onToggleRing,
-            enabled = !hidden,
-        )
-        androidx.compose.foundation.layout.Box {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(Icons.Outlined.MoreVert, contentDescription = s.moreActions, modifier = Modifier.size(IconSize.medium))
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(if (hidden) s.showSection else s.hideSection) },
-                    leadingIcon = {
-                        Icon(if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, null)
-                    },
-                    onClick = { menuOpen = false; onToggleHidden() },
-                )
-                DropdownMenuItem(
-                    text = { Text(s.rename) },
-                    leadingIcon = { Icon(Icons.Outlined.Edit, null) },
-                    onClick = { menuOpen = false; onRename() },
-                )
-                DropdownMenuItem(
-                    text = { Text(s.moveUp) },
-                    leadingIcon = { Icon(Icons.Filled.KeyboardArrowUp, null) },
-                    enabled = onMoveUp != null,
-                    onClick = { menuOpen = false; onMoveUp?.invoke() },
-                )
-                DropdownMenuItem(
-                    text = { Text(s.moveDown) },
-                    leadingIcon = { Icon(Icons.Filled.KeyboardArrowDown, null) },
-                    enabled = onMoveDown != null,
-                    onClick = { menuOpen = false; onMoveDown?.invoke() },
-                )
-                if (isCustom) {
-                    DropdownMenuItem(
-                        text = { Text(s.remove, color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = {
-                            Icon(Icons.Outlined.Close, null, tint = MaterialTheme.colorScheme.error)
-                        },
-                        onClick = { menuOpen = false; onDelete() },
-                    )
-                }
-            }
+        ) { ring ->
+            close()
+            if (ring.label != hour.name) scope.launch { HoursRepository.renameHour(context, id, ring.label) }
+            val changed = entries[0].copy(hour = ring.minute / 60, minute = ring.minute % 60, days = ring.schedule.days)
+            // Renaming alone must not switch an alarm on.
+            if (changed != entries[0]) put(listOf(changed.copy(enabled = true)))
         }
     }
-}
-
-@Composable
-private fun NameDialog(
-    title: String,
-    initial: String,
-    confirm: String,
-    cancel: String,
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var text by remember {
-        mutableStateOf(
-            TextFieldValue(
-                text = initial,
-                selection = TextRange(0, initial.length),
-            ),
-        )
+    byId[deletingId]?.let { hour ->
+        ConfirmSheet(hour.name, s.deleteHourBody, s.delete, onDismiss = { deletingId = null }) { change { HoursRepository.deleteCustomHour(context, hour.id) } }
     }
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+    if (creating) TextSheet(s.newHour, "", s.modeNameLabel, onDismiss = { creating = false }, valid = { it.isNotBlank() }) { name ->
+        creating = false
+        scope.launch { onEditHour(HoursRepository.addCustomHour(context, name).id) }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester),
-            )
-        },
-        confirmButton = {
-            SinqPrimaryButton(
-                onClick = { onConfirm(text.text.trim()) },
-                enabled = text.text.isNotBlank(),
-            ) { Text(confirm) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(cancel) } },
-    )
 }

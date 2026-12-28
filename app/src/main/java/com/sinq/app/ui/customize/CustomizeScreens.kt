@@ -1,40 +1,44 @@
 package com.sinq.app.ui.customize
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
+import com.sinq.app.ui.theme.sinqColors
+import com.sinq.app.ui.common.NumberCell
+import androidx.compose.material.icons.outlined.RestartAlt
+import com.sinq.app.ui.common.reorderable
+import com.sinq.app.ui.common.rememberUndo
+import com.sinq.app.ui.common.rememberReorder
+import com.sinq.app.ui.common.numeral
+import com.sinq.app.ui.common.movedTo
+import com.sinq.app.ui.common.SwipeToRemove
+import com.sinq.app.ui.common.SinqSwitch
+import com.sinq.app.ui.common.SinqSheet
+import com.sinq.app.ui.common.SinqPrimaryButton
+import com.sinq.app.ui.common.SectionHeader
+import com.sinq.app.ui.common.PageActions
+import com.sinq.app.ui.common.OverflowMenu
+import com.sinq.app.ui.common.MenuAction
+import com.sinq.app.ui.common.ListRow
+import com.sinq.app.ui.common.GroupedRow
+import com.sinq.app.ui.common.DragHandle
+import com.sinq.app.ui.strings.LocalStrings
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,9 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.sinq.app.ui.common.SinqTopBar
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.ContentRepository
 import com.sinq.app.data.LayoutRepository
@@ -58,17 +60,19 @@ import com.sinq.app.model.HourLayout
 import com.sinq.app.model.Section
 import kotlinx.coroutines.launch
 import com.sinq.app.ui.theme.Spacing
-import com.sinq.app.ui.theme.IconSize
+/** The parts of one hour: dragged into order, switched off, or joined by a psalm. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomizeHourScreen(hourId: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val s = LocalStrings.current
+    val undo = rememberUndo()
     val hour by produceState<Hour?>(initialValue = null, hourId) {
         value = com.sinq.app.data.HoursRepository.hourById(context, hourId)
     }
     val layout by LayoutRepository.layout(context, hourId).collectAsState(initial = HourLayout())
-    val ordered by produceState(emptyList<Section>(), hour, layout) {
+    val stored by produceState(emptyList<Section>(), hour, layout) {
         val h = hour
         value = if (h == null) emptyList()
         else {
@@ -76,204 +80,119 @@ fun CustomizeHourScreen(hourId: String, onBack: () -> Unit) {
             PrayerLayout.ordered(h.sections, extras, layout)
         }
     }
-    val s = com.sinq.app.ui.strings.LocalStrings.current
-    var resetting by remember { mutableStateOf(false) }
-    var removing by remember { mutableStateOf<Int?>(null) }
-    var showPicker by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState()
+    // Held here so a row follows the finger; written down when it is let go.
+    var sections by remember(stored) { mutableStateOf(stored) }
+    var adding by rememberSaveable { mutableStateOf(false) }
 
-    fun persistOrder(list: List<Section>) {
-        scope.launch { LayoutRepository.setOrder(context, hourId, list.map { it.id }) }
+    fun List<Section>.moved(from: String, to: String): List<Section> {
+        val byId = associateBy { it.id }
+        return map { it.id }.movedTo(from, to).mapNotNull(byId::get)
     }
+    fun keep(next: List<Section>) { sections = next; scope.launch { LayoutRepository.setOrder(context, hourId, next.map { it.id }) } }
+    val list = rememberLazyListState()
+    val order = rememberReorder(list, move = { from, to -> sections = sections.moved(from as String, to as String) }) { keep(sections) }
+    val groups = remember(sections, s) { com.sinq.app.ui.reading.hourGroups(sections, s) }
+    val kept = sections.filter { it.id !in layout.hidden }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(undo.host) },
         topBar = {
             SinqTopBar(
-                title = hour?.name ?: "",
-                onBack = onBack,
+                title = hour?.name ?: "", onBack = onBack,
+                subtitle = kept.takeIf { it.isNotEmpty() }?.let { s.partsAndMinutes(s.numeral(it.size), s.numeral(prayingMinutes(it))) },
                 actions = {
-                    TextButton(onClick = { resetting = true }) {
-                        Text(s.resetLayout, style = MaterialTheme.typography.labelLarge)
-                    }
+                    if (layout != HourLayout()) OverflowMenu(
+                        listOf(
+                            MenuAction(s.resetLayout, Icons.Outlined.RestartAlt) {
+                                val before = layout
+                                undo.run(s.layoutReset, undo = { LayoutRepository.restore(context, hourId, before) }) { LayoutRepository.reset(context, hourId) }
+                            },
+                        ),
+                    )
                 },
             )
         },
-    ) { innerPadding ->
+        bottomBar = { PageActions { SinqPrimaryButton(onClick = { adding = true }, modifier = Modifier.weight(1f)) { Text(s.addPsalm) } } },
+    ) { inner ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
+            Modifier.fillMaxSize().padding(inner), state = list,
             contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.sm),
         ) {
-            items(ordered.size, key = { ordered[it].id }) { index ->
-                val section = ordered[index]
-                val hidden = section.id in layout.hidden
-                val added = section.number != null && section.number in layout.added
-                SectionEditRow(
-                    section = section,
-                    hidden = hidden,
-                    canMoveUp = index > 0,
-                    canMoveDown = index < ordered.size - 1,
-                    onToggleHidden = {
-                        scope.launch { LayoutRepository.toggleHidden(context, hourId, section.id) }
-                    },
-                    onMoveUp = {
-                        val list = ordered.toMutableList().apply { add(index - 1, removeAt(index)) }
-                        persistOrder(list)
-                    },
-                    onMoveDown = {
-                        val list = ordered.toMutableList().apply { add(index + 1, removeAt(index)) }
-                        persistOrder(list)
-                    },
-                    onRemove = if (added) {
-                        { removing = section.number }
-                    } else null,
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            item {
-                Spacer(Modifier.height(Spacing.md))
-                TextButton(onClick = { showPicker = true }) { Text("＋ ${s.addPsalm}") }
-            }
-        }
-    }
-
-    if (resetting || removing != null) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { resetting = false; removing = null },
-        title = { Text(if (resetting) s.resetLayout else s.remove) },
-        text = { Text(if (resetting) s.resetLayout else "${s.psalterTitle} ${removing}") },
-        confirmButton = { TextButton(onClick = { scope.launch {
-            if (resetting) LayoutRepository.reset(context, hourId)
-            else removing?.let { LayoutRepository.removePsalm(context, hourId, it) }
-            resetting = false; removing = null
-        } }) { Text(s.ok) } },
-        dismissButton = { TextButton(onClick = { resetting = false; removing = null }) { Text(s.cancel) } },
-    )
-    if (showPicker) {
-        ModalBottomSheet(onDismissRequest = { showPicker = false }, sheetState = sheetState) {
-            PsalmPicker(
-                title = s.choosePsalm,
-                existing = ordered.mapNotNull { it.number }.toSet(),
-                onPick = { number ->
-                    scope.launch {
-                        LayoutRepository.addPsalm(context, hourId, number)
-                        sheetState.hide()
-                        showPicker = false
-                    }
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun PsalmPicker(title: String, existing: Set<Int>, onPick: (Int) -> Unit) {
-    val context = LocalContext.current
-    val psalms by produceState(emptyList<Section>()) { value = ContentRepository.psalter(context) }
-    var query by remember { mutableStateOf("") }
-    val digits = query.filter { it.isDigit() }
-    val filtered = if (digits.isEmpty()) psalms
-    else psalms.filter { it.number.toString().startsWith(digits) }
-
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(Spacing.sm))
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("1 – 150") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        )
-        Spacer(Modifier.height(Spacing.sm))
-        LazyColumn(modifier = Modifier.fillMaxWidth()) {
-            items(filtered.size, key = { filtered[it].id }) { i ->
-                val p = filtered[i]
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = p.number !in existing) { p.number?.let(onPick) }
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                        p.subtitle?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
+            sections.forEachIndexed { i, section ->
+                val opens = i == 0 || groups[i] != groups[i - 1]
+                if (opens) item(key = "group_$i") {
+                    SectionHeader(groups[i], Modifier.padding(top = if (i == 0) 0.dp else Spacing.lg, bottom = Spacing.sm))
+                }
+                item(key = section.id) {
+                    Box(
+                        Modifier.reorderable(
+                            order, section.id,
+                            onUp = if (i > 0) { { keep(sections.moved(section.id, sections[i - 1].id)) } } else null,
+                            onDown = if (i < sections.lastIndex) { { keep(sections.moved(section.id, sections[i + 1].id)) } } else null,
+                        ),
+                    ) {
+                        GroupedRow(first = opens, last = i == sections.lastIndex || groups[i + 1] != groups[i]) {
+                            val number = section.number?.takeIf { it in layout.added }
+                            SwipeToRemove(enabled = number != null, onRemove = {
+                                val before = layout
+                                if (number != null) undo.run(s.removedNotice(section.title), undo = { LayoutRepository.restore(context, hourId, before) }) {
+                                    LayoutRepository.removePsalm(context, hourId, number)
+                                }
+                            }) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    DragHandle(order, section.id)
+                                    ListRow(section.title, Modifier.weight(1f).heightIn(min = 56.dp), subtitle = section.subtitle) {
+                                        SinqSwitch(
+                                            section.id !in layout.hidden,
+                                            { scope.launch { LayoutRepository.toggleHidden(context, hourId, section.id) } }, section.title,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
-                    Text(
-                        text = p.number?.toString().orEmpty() + if (p.number in existing) " ✓" else "",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
-            item { Spacer(Modifier.height(Spacing.xxl)) }
         }
+    }
+    if (adding) PsalmPicker(sections.mapNotNull { it.number }.toSet(), onDismiss = { adding = false }) { chosen ->
+        adding = false
+        scope.launch { chosen.sorted().forEach { LayoutRepository.addPsalm(context, hourId, it) } }
     }
 }
 
+/** At a hundred and twenty words a minute, which is the pace of praying aloud. */
+internal fun prayingMinutes(sections: List<Section>): Int =
+    ((sections.flatMap { it.verses }.sumOf { it.split(' ', '፡').count(String::isNotBlank) } + 60) / 120).coerceAtLeast(1)
+
+/** Any number of the hundred and fifty at once; those already in the hour are shown taken. */
 @Composable
-private fun SectionEditRow(
-    section: Section,
-    hidden: Boolean,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    onToggleHidden: () -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
-    onRemove: (() -> Unit)? = null,
-) {
-    val s = com.sinq.app.ui.strings.LocalStrings.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onToggleHidden) {
-            Icon(
-                imageVector = if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                contentDescription = if (hidden) s.showSection else s.hideSection,
-                tint = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = section.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.graphicsLayer(alpha = if (hidden) 0.5f else 1f),
-            )
-            section.subtitle?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.graphicsLayer(alpha = if (hidden) 0.5f else 1f),
-                )
+private fun PsalmPicker(existing: Set<Int>, onDismiss: () -> Unit, onAdd: (Set<Int>) -> Unit) {
+    val s = LocalStrings.current
+    var chosen by remember { mutableStateOf(emptySet<Int>()) }
+    SinqSheet(s.choosePsalm, onDismiss = onDismiss) {
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            val lines = (1..150).chunked(6)
+            items(lines.size) { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    lines[row].forEach { n ->
+                        val on = n in chosen
+                        val taken = n in existing
+                        NumberCell(
+                            label = s.numeral(n),
+                            fill = if (on) sinqColors.hero else MaterialTheme.colorScheme.onSurface.copy(alpha = if (taken) 0.02f else 0.06f),
+                            ink = if (on) sinqColors.onHero else MaterialTheme.colorScheme.onSurface.copy(alpha = if (taken) 0.35f else 1f),
+                            spoken = "${s.psalterTitle} ${s.numeral(n)}", selected = on || taken,
+                            onClick = { if (!taken) chosen = if (on) chosen - n else chosen + n },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         }
-        var open by remember { mutableStateOf(false) }
-        androidx.compose.foundation.layout.Box {
-            IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = s.moreActions) }
-            androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                androidx.compose.material3.DropdownMenuItem(text = { Text(s.moveUp) }, enabled = canMoveUp,
-                    onClick = { open = false; onMoveUp() })
-                androidx.compose.material3.DropdownMenuItem(text = { Text(s.moveDown) }, enabled = canMoveDown,
-                    onClick = { open = false; onMoveDown() })
-                if (onRemove != null) androidx.compose.material3.DropdownMenuItem(text = { Text(s.remove) },
-                    onClick = { open = false; onRemove() })
-            }
+        SinqPrimaryButton(onClick = { onAdd(chosen) }, enabled = chosen.isNotEmpty(), modifier = Modifier.fillMaxWidth().padding(top = Spacing.md)) {
+            Text(if (chosen.isEmpty()) s.noneSelected else "${s.addPsalm} · ${s.numeral(chosen.size)}")
         }
     }
 }

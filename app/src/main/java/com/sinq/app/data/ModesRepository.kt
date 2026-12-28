@@ -173,6 +173,11 @@ object ModesRepository {
         updateMode(context, BUILT_IN_ID) { builtInMode() }
     }
 
+    /** Rings at these hours and no others: the answer to “when do you pray?” at first start. */
+    suspend fun setBuiltInHours(context: Context, hourIds: Set<String>) {
+        updateMode(context, BUILT_IN_ID) { mode -> mode.copy(entries = mode.entries.map { it.copy(enabled = it.hourId in hourIds) }) }
+    }
+
     suspend fun upsertEntry(context: Context, modeId: String, entry: ReminderEntry) {
         updateMode(context, modeId) { mode ->
             val existing = mode.entries.indexOfFirst { it.id == entry.id }

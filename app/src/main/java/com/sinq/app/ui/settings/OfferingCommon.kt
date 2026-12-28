@@ -1,32 +1,37 @@
 package com.sinq.app.ui.settings
 
+import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.strings.LocalStrings
-import androidx.compose.ui.Alignment
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.Icons
+import com.sinq.app.ui.common.SectionHeader
+import com.sinq.app.ui.common.ConfirmSheet
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.Icons
+import com.sinq.app.ui.common.SoftField
+import com.sinq.app.ui.common.SinqSheet
+import com.sinq.app.ui.common.SinqPrimaryButton
+import com.sinq.app.ui.common.RowGroup
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import com.sinq.app.model.Cents
 import com.sinq.app.ui.common.ListRow
@@ -42,7 +46,6 @@ import com.sinq.app.ui.common.formatEthiopian
 import com.sinq.app.ui.strings.Strings
 import com.sinq.app.ui.theme.Spacing
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 /**
  * Money formatting and entry, shared by the አስራት ledger and the ስዕለት record.
@@ -81,181 +84,109 @@ fun parseAmount(text: String): Cents? {
     return runCatching { java.math.BigDecimal(normalized).movePointRight(2).longValueExact() }.getOrNull()
 }
 
+/** The same amount without its ".00", where it is read rather than reckoned. */
+internal fun shortCents(cents: Cents, currency: String): String = formatCents(cents, currency).replace(".00", "")
+
 /**
- * The dialog behind every "record" button: an amount, a date, and a note.
+ * What is behind every "record" button: an amount, a date, and a note.
  *
- * Save stays disabled until the amount parses, so a typo cannot be filed as
- * zero — a zero line in a ledger reads as "I gave nothing that day", which is a
+ * Save stays off until the amount parses, so a typo cannot be filed as zero —
+ * a zero line in a ledger reads as "I gave nothing that day", which is a
  * different and false claim.
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun AmountEntryDialog(
+fun AmountSheet(
     title: String,
     currency: String,
     s: Strings,
     onDismiss: () -> Unit,
-    onSave: (amount: Cents, date: LocalDate, note: String) -> Unit,
-    amountOptional: Boolean = false,
+    /** A vow of prayer or fasting is kept without a figure; its record is the date alone. */
+    withAmount: Boolean = true,
     initialAmount: Cents = 0,
     initialNote: String = "",
     initialDate: LocalDate = LocalDate.now(),
+    onDelete: (() -> Unit)? = null,
+    onSave: (amount: Cents, date: LocalDate, note: String) -> Unit,
 ) {
-    var amountText by remember {
-        mutableStateOf(if (initialAmount > 0) java.math.BigDecimal.valueOf(initialAmount, 2).toPlainString() else "")
+    var amountText by rememberSaveable {
+        mutableStateOf(if (initialAmount > 0) java.math.BigDecimal.valueOf(initialAmount, 2).toPlainString().removeSuffix(".00") else "")
     }
-    var note by remember { mutableStateOf(initialNote) }
-    var date by remember { mutableStateOf(initialDate) }
-    var pickingDate by remember { mutableStateOf(false) }
-
+    var note by rememberSaveable { mutableStateOf(initialNote) }
+    var day by rememberSaveable { mutableLongStateOf(initialDate.toEpochDay()) }
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
+    val date = LocalDate.ofEpochDay(day)
     val parsed = parseAmount(amountText)
-    val valid = if (amountOptional) amountText.isBlank() || (parsed != null && parsed > 0) else parsed != null && parsed > 0
+    val focus = remember { FocusRequester() }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
-                    singleLine = true,
-                    label = { Text(s.amountLabel) },
-                    suffix = { Text(currency) },
-                    isError = amountText.isNotBlank() && parsed == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                ListRow(
-                    title = s.dateLabel,
-                    subtitle = formatEthiopian(date, s),
-                    onClick = { pickingDate = true },
-                )
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    singleLine = true,
-                    label = { Text(s.noteLabel) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = valid,
-                onClick = { onSave(parsed ?: 0L, date, note.trim()) },
-            ) { Text(s.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
-    )
-
-    if (pickingDate) {
-        com.sinq.app.ui.common.EthiopianDatePickerDialog(
-            initial = date,
-            onDismiss = { pickingDate = false },
-            onSelect = { date = it; pickingDate = false },
-        )
-    }
-}
-
-/** One figure of a reckoning: a quiet label over the number it names. */
-@Composable
-fun FigureCell(label: String, value: String, modifier: Modifier = Modifier, emphasis: Boolean = false) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (emphasis) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (emphasis) {
-                MaterialTheme.colorScheme.secondary
-            } else {
-                MaterialTheme.colorScheme.onBackground
-            },
-        )
-    }
-}
-
-/** Two figures side by side, each taking half the width. */
-@Composable
-fun FigureRow(
-    leftLabel: String,
-    leftValue: String,
-    rightLabel: String,
-    rightValue: String,
-    rightEmphasis: Boolean = false,
-) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        FigureCell(leftLabel, leftValue, Modifier.weight(1f))
-        FigureCell(rightLabel, rightValue, Modifier.weight(1f), emphasis = rightEmphasis)
-    }
-}
-
-/**
- * What can be done to a record, behind one quiet ⋮. Deleting is rare and always
- * asked about again, so it does not need a red button under every line.
- */
-@Composable
-internal fun RecordMenu(
-    onDelete: () -> Unit,
-    onEdit: (() -> Unit)? = null,
-    enabled: Boolean = true,
-) {
-    val s = LocalStrings.current
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }, enabled = enabled) {
-            Icon(
-                Icons.Outlined.MoreVert,
-                contentDescription = s.ledgerActions,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (onEdit != null) {
-                DropdownMenuItem(
-                    text = { Text(s.editPerson) },
-                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
-                    onClick = { open = false; onEdit() },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text(s.delete, color = MaterialTheme.colorScheme.error) },
-                leadingIcon = {
-                    Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+    SinqSheet(title, onDismiss) {
+        if (withAmount) {
+            BasicTextField(
+                value = amountText,
+                onValueChange = { amountText = it },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.displaySmall.copy(
+                    color = if (amountText.isNotBlank() && parsed == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.secondary),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.lg).focusRequester(focus)
+                    .semantics { contentDescription = s.amountLabel },
+                decorationBox = { field ->
+                    Box(contentAlignment = Alignment.Center) {
+                        if (amountText.isEmpty()) Text("0", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.outline)
+                        field()
+                    }
                 },
-                onClick = { open = false; onDelete() },
             )
+            Text(
+                currency,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.md),
+            )
+            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        }
+        RowGroup(listOf { ListRow(s.dateLabel, Modifier.heightIn(min = 56.dp), subtitle = formatEthiopian(date, s), onClick = { pickingDate = true }) })
+        SoftField(note, { note = it }, s.noteLabel, Modifier.fillMaxWidth().padding(vertical = Spacing.md), leadingIcon = null)
+        SinqPrimaryButton(
+            onClick = { onSave(parsed ?: 0L, date, note.trim()) },
+            enabled = !withAmount || (parsed != null && parsed > 0),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(s.save) }
+        if (onDelete != null) TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
+            Text(s.delete, color = MaterialTheme.colorScheme.error)
         }
     }
+    if (pickingDate) com.sinq.app.ui.common.EthiopianDatePickerDialog(
+        initial = date,
+        onDismiss = { pickingDate = false },
+        onSelect = { day = it.toEpochDay(); pickingDate = false },
+    )
 }
 
-/** One dated line of a record: what it was, when, and its menu. */
+/** One dated line of a record. */
+internal class RecordLine(val id: String, val title: String, val detail: String)
+
+/** The dated lines inside a vow's or a ቀኖና's sheet, each with its own way out, asked first. */
 @Composable
-internal fun RecordLine(
-    title: String,
-    detail: String?,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
-    onEdit: (() -> Unit)? = null,
-    enabled: Boolean = true,
-) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-            if (!detail.isNullOrBlank()) {
-                Text(
-                    detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+internal fun RecordGroup(title: String, lines: List<RecordLine>, onDelete: (String) -> Unit) {
+    val s = LocalStrings.current
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    SectionHeader(title, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm))
+    RowGroup(
+        lines.map { line ->
+            {
+                ListRow(line.title, subtitle = line.detail.ifBlank { null }) {
+                    IconButton(onClick = { deleting = line.id }) {
+                        Icon(Icons.Outlined.DeleteOutline, s.delete, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(IconSize.medium))
+                    }
+                }
             }
-        }
-        RecordMenu(onDelete = onDelete, onEdit = onEdit, enabled = enabled)
+        },
+    )
+    lines.firstOrNull { it.id == deleting }?.let { line ->
+        ConfirmSheet(line.title, s.deleteEntryConfirm, s.delete, onDismiss = { deleting = null }) { onDelete(line.id) }
     }
 }

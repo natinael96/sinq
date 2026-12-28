@@ -68,6 +68,25 @@ object PassageFormat {
             citationLine(passage, format),
         ).joinToString("\n")
 
+    /**
+     * The passage in two, for a picture that cannot hold it all: between verses,
+     * or inside a lone one at the full stop nearest its middle. One part when
+     * there is nowhere to break.
+     */
+    fun halves(passage: Passage): List<Passage> {
+        val verses = passage.verses
+        if (verses.size > 1) {
+            val half = verses.sumOf { it.second.length } / 2
+            var seen = 0
+            val at = verses.indexOfFirst { seen += it.second.length; seen >= half }.coerceIn(0, verses.size - 2) + 1
+            return listOf(passage.copy(verses = verses.take(at)), passage.copy(verses = verses.drop(at)))
+        }
+        val (n, text) = verses.firstOrNull() ?: return listOf(passage)
+        val at = Regex("[።፤.;!?]+\\s+").findAll(text).map { it.range.last + 1 }.filter { it < text.length }
+            .minByOrNull { kotlin.math.abs(it - text.length / 2) } ?: return listOf(passage)
+        return listOf(passage.copy(verses = listOf(n to text.take(at).trim())), passage.copy(verses = listOf(null to text.drop(at).trim())))
+    }
+
     /** The heading the image card carries, always named however copy is set. */
     fun heading(passage: Passage): String? =
         listOfNotNull(

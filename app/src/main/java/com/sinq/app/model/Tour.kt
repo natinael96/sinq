@@ -16,6 +16,8 @@ data class TourPage(
     val title: TourText = TourText(),
     val body: TourText = TourText(),
     val route: String? = null,
+    /** A picture of the page, under assets/content/tour/. */
+    val image: String? = null,
     val actionLabel: TourText = TourText(),
 )
 

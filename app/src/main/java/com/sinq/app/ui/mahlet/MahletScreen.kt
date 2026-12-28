@@ -1,5 +1,7 @@
 package com.sinq.app.ui.mahlet
 
+import com.sinq.app.ui.common.numeral
+import com.sinq.app.ui.common.readerBars
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,10 +46,7 @@ import com.sinq.app.model.MahletPart
 import com.sinq.app.model.MahletVersion
 import com.sinq.app.ui.common.ChapterSheet
 import com.sinq.app.ui.common.CollapsibleHeader
-import com.sinq.app.ui.common.EditionMenu
-import com.sinq.app.ui.common.EditionOption
 import com.sinq.app.ui.common.Passage
-import com.sinq.app.ui.common.ReaderTitleBar
 import com.sinq.app.ui.common.SelectPill
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.reading.ReadingColumn
@@ -85,7 +84,7 @@ fun MahletScreen(
     onBack: () -> Unit,
     onOpenBook: (String, Int, Int) -> Unit = { _, _, _ -> },
 ) {
-    com.sinq.app.ui.common.ReaderAwake()
+    com.sinq.app.ui.common.ReaderAwake(always = true)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var contentsOpen by remember { mutableStateOf(false) }
@@ -151,50 +150,33 @@ fun MahletScreen(
 
     // The kind tabs, where a feast has both services, stand above the parts.
     val leading = if (orders.size > 1) 1 else 0
+    val bars = com.sinq.app.ui.common.rememberReaderBars()
+    val atEnd by remember(listState) { derivedStateOf { !listState.canScrollForward && listState.canScrollBackward } }
     val atPart by remember(parts, leading) {
         derivedStateOf { (listState.firstVisibleItemIndex - leading).coerceIn(0, parts.lastIndex.coerceAtLeast(0)) }
     }
 
+    fun goTo(part: Int) = scope.launch { listState.scrollToItem(if (part <= 0) 0 else leading + part) }
+
     Scaffold(
+        modifier = Modifier.readerBars(bars),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SinqTopBar(
+                scrollBehavior = bars.top,
+                subtitle = shown?.let { o -> o.month?.let { m -> "${s.ethMonths.getOrElse(m - 1) { "" }} ${s.numeral(o.day ?: 0)}".takeIf { o.day != null } } },
                 title = shown?.feast.orEmpty(),
                 onBack = onBack,
-                titleContent = {
-                    ReaderTitleBar(
-                        title = shown?.feast.orEmpty(),
-                        chapterLabel = parts.getOrNull(atPart)
-                            ?.let { "${s.mahletNth(atPart + 1, parts.size)}  ·  ${partLabel(it)}" },
-                        pickable = parts.size > 2,
-                        onPick = { contentsOpen = true },
-                    )
-                },
                 actions = {
-                    // The book's text and the further editions of it, read one
-                    // in place of another: none is the preferred wording, and
-                    // one may be a fragment.
-                    if (editions.isNotEmpty()) {
-                        EditionMenu(
-                            options = editionLabels(editions, s).mapIndexed { i, label ->
-                                EditionOption(i - 1, label)
-                            },
-                            selected = edition,
-                            onSelect = {
-                                edition = it; selA = -1; selB = -1
-                                scope.launch { listState.scrollToItem(0) }
-                            },
-                        )
-                    }
-                    // The screen has always obeyed the reader's text size and
-                    // never offered the control, so the only way to resize the
-                    // chant was to leave, change it in another reader and come
-                    // back. It is the longest reading in the app.
                     com.sinq.app.ui.common.ReaderToolsMenu(
-                        fontStep = fontStep,
-                        maxFontStep = SettingsRepository.FONT_STEPS_SP.lastIndex,
-                        onFontChange = { step ->
-                            scope.launch { SettingsRepository.setFontStep(context, step) }
+                        // The book's text and the further editions of it, read one
+                        // in place of another: none is the preferred wording, and
+                        // one may be a fragment.
+                        editions = if (editions.isEmpty()) emptyList() else editionLabels(editions, s).mapIndexed { i, label ->
+                            com.sinq.app.ui.common.ReaderEdition(label, i - 1 == edition) {
+                                edition = i - 1; selA = -1; selB = -1
+                                scope.launch { listState.scrollToItem(0) }
+                            }
                         },
                         onWriteNote = shown?.let { order -> onWriteNote?.let { write -> {
                             write("mahlet/${order.id}", order.feast)
@@ -232,7 +214,7 @@ fun MahletScreen(
                     current = atPart,
                     onPick = { i ->
                         contentsOpen = false
-                        scope.launch { listState.scrollToItem(leading + i) }
+                        goTo(i)
                     },
                     onDismiss = { contentsOpen = false },
                     labelFor = { partLabel(parts[it]) },
@@ -241,22 +223,17 @@ fun MahletScreen(
             ReadingColumn(innerPadding = inner, state = listState) {
                 if (orders.size > 1) {
                     item(key = "tabs") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        ) {
-                            orders.forEachIndexed { index, order ->
-                                SelectPill(
-                                    // Not ነግሥ: that is also the name of a part,
-                                    // sixty times over, so the tab and a header
-                                    // inside it would read as the same word.
-                                    label = if (order.kind == MahletKind.MAHLET) s.mahletTitle
-                                    else s.mahletKindLabel(order.kind),
-                                    selected = index == tab,
-                                    onClick = { tab = index; selA = -1; selB = -1; scope.launch { listState.scrollToItem(0) } },
-                                )
-                            }
-                        }
+                        com.sinq.app.ui.common.SwitchBar(
+                            options = orders.mapIndexed { index, order ->
+                                // Not ነግሥ: that is also the name of a part,
+                                // sixty times over, so the tab and a header
+                                // inside it would read as the same word.
+                                index to if (order.kind == MahletKind.MAHLET) s.mahletTitle else s.mahletKindLabel(order.kind)
+                            },
+                            selected = tab,
+                            onSelect = { tab = it; selA = -1; selB = -1; scope.launch { listState.scrollToItem(0) } },
+                            modifier = Modifier.padding(vertical = Spacing.sm),
+                        )
                     }
                 }
                 items(parts.size, key = { "$tab:$edition:$it" }) { index ->
@@ -288,12 +265,19 @@ fun MahletScreen(
                     )
                 }
                 item(key = "source") { shown?.let { MahletSources(it, telegramReferences(it, s)) } }
-                item { Spacer(Modifier.height(Spacing.huge)) }
             }
             com.sinq.app.ui.common.ReadingProgressBar(
                 progress = com.sinq.app.ui.common.rememberLazyListProgress(listState),
                 topPadding = inner.calculateTopPadding(),
                 modifier = Modifier.align(Alignment.TopCenter),
+            )
+            if (parts.isNotEmpty()) com.sinq.app.ui.common.ReaderBottomBar(
+                visible = selA < 0 && (bars.visible || atEnd),
+                middle = s.contentsAt(atPart + 1, parts.size),
+                onMiddle = { contentsOpen = true }.takeIf { parts.size > 2 },
+                previous = com.sinq.app.ui.common.ReaderTurn(s.previousHour) { goTo(atPart - 1) }.takeIf { atPart > 0 },
+                next = com.sinq.app.ui.common.ReaderTurn(s.nextHour) { goTo(atPart + 1) }.takeIf { atPart < parts.lastIndex },
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }

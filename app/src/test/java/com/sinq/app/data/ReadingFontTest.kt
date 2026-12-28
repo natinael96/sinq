@@ -1,6 +1,5 @@
 package com.sinq.app.data
 
-import com.sinq.app.ui.settings.FONT_CHOICES
 import com.sinq.app.ui.settings.fontLabel
 import com.sinq.app.ui.theme.readingFontFamily
 import org.junit.Assert.assertEquals
@@ -17,15 +16,6 @@ class ReadingFontTest {
         assertEquals(5, fonts.size)
         assertTrue(fonts.contains(ReadingFont.ABBA_GARIMA))
         assertEquals(ReadingFont.ABBA_GARIMA, ReadingFont.valueOf("ABBA_GARIMA"))
-    }
-
-    @Test
-    fun `font choices in settings contains all reading font options`() {
-        val mappedFonts = FONT_CHOICES.map { it.first }.toSet()
-        assertEquals(ReadingFont.values().toSet(), mappedFonts)
-        val abbaGarimaEntry = FONT_CHOICES.find { it.first == ReadingFont.ABBA_GARIMA }
-        assertNotNull(abbaGarimaEntry)
-        assertEquals("Abba Garima", abbaGarimaEntry?.second)
     }
 
     @Test

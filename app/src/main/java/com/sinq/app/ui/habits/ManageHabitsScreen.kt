@@ -1,45 +1,37 @@
 package com.sinq.app.ui.habits
 
-import androidx.compose.foundation.layout.Column
+import com.sinq.app.ui.common.reorderable
+import com.sinq.app.ui.common.rememberUndo
+import com.sinq.app.ui.common.rememberReorder
+import com.sinq.app.ui.common.rememberFlowLoad
+import com.sinq.app.ui.common.movedTo
+import com.sinq.app.ui.common.contentLoadScreen
+import com.sinq.app.ui.common.SinqSwitch
+import com.sinq.app.ui.common.SectionHeader
+import com.sinq.app.ui.common.PageActions
+import com.sinq.app.ui.common.ListRow
+import com.sinq.app.ui.common.GroupedRow
+import com.sinq.app.ui.common.DragHandle
+import com.sinq.app.ui.settings.WhenSheet
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import com.sinq.app.ui.common.SinqDestructiveButton
-import com.sinq.app.ui.common.SinqSoftButton
 import com.sinq.app.ui.common.SinqPrimaryButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,202 +42,118 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.HabitsRepository
-import com.sinq.app.model.HabitsState
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.Spacing
 import kotlinx.coroutines.launch
-import com.sinq.app.ui.theme.IconSize
-import androidx.compose.foundation.clickable
 import com.sinq.app.model.HabitSchedule
-import com.sinq.app.ui.settings.ScheduleEditorDialog
 import com.sinq.app.ui.settings.scheduleSummary
 
-/** No schedule means every day; the picker opens showing exactly that. */
+/** No schedule means every day; the sheet opens showing exactly that. */
 private val DAILY_SCHEDULE = HabitSchedule(kind = HabitSchedule.Kind.WEEKLY, days = (1..7).toSet())
 
+private const val NEW = "new"
+
+/** ልማዶች: dragged into order, switched on or off, and named and scheduled in one sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ManageHabitsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = LocalStrings.current
-    val state by HabitsRepository.state(context).collectAsState(initial = HabitsState())
-    val ids = HabitsRepository.orderedHabitIds(state, includeHidden = true)
+    val undo = rememberUndo()
+    val load = rememberFlowLoad { HabitsRepository.state(context) }
+    if (contentLoadScreen(load, s.habitsHeader, onBack)) return
+    val state = load.value ?: return
+    val stored = HabitsRepository.orderedHabitIds(state, includeHidden = true)
+    // Held here so a row follows the finger; written down when it is let go.
+    var ids by remember(stored) { mutableStateOf(stored) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val shown = ids.filterNot { it in state.hidden }
+    val hidden = ids.filter { it in state.hidden }
 
-    var renamingId by remember { mutableStateOf<String?>(null) }
-    var schedulingId by remember { mutableStateOf<String?>(null) }
-    var deletingId by remember { mutableStateOf<String?>(null) }
-    var creating by remember { mutableStateOf(false) }
-
-    fun move(from: Int, to: Int) {
-        val list = ids.toMutableList().apply { add(to, removeAt(from)) }
-        scope.launch { HabitsRepository.setOrder(context, list) }
-    }
+    val list = rememberLazyListState()
+    fun keep(next: List<String>) { ids = next; scope.launch { HabitsRepository.setOrder(context, next) } }
+    val order = rememberReorder(list, move = { from, to -> ids = ids.movedTo(from as String, to as String) }) { keep(ids) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            SinqTopBar(title = s.manageHabits, onBack = onBack)
+        snackbarHost = { SnackbarHost(undo.host) },
+        topBar = { SinqTopBar(title = s.habitsHeader, onBack = onBack) },
+        bottomBar = {
+            PageActions { SinqPrimaryButton(onClick = { editing = NEW }, modifier = Modifier.weight(1f)) { Text(s.newHabit) } }
         },
-    ) { innerPadding ->
+    ) { inner ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.sm),
+            Modifier.fillMaxSize().padding(inner), state = list,
+            contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.xs),
         ) {
-            item {
-                Text(
-                    s.manageHabitsIntro,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
-                Spacer(Modifier.height(Spacing.xs))
-                Text(
-                    s.habitDailySuggestion,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
-                Spacer(Modifier.height(Spacing.sm))
-            }
-            items(ids.size, key = { ids[it] }) { index ->
-                val id = ids[index]
-                val hidden = id in state.hidden
-                val isCustom = id.startsWith("custom_")
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            fun group(items: List<String>, movable: Boolean) = items(items.size, key = { items[it] }) { i ->
+                val id = items[i]
+                Box(
+                    if (movable) Modifier.reorderable(
+                        order, id,
+                        onUp = if (i > 0) { { keep(ids.movedTo(id, items[i - 1])) } } else null,
+                        onDown = if (i < items.lastIndex) { { keep(ids.movedTo(id, items[i + 1])) } } else null,
+                    ) else Modifier,
                 ) {
-                    IconButton(onClick = { scope.launch { HabitsRepository.setHidden(context, id, id !in state.hidden) } }) {
-                        Icon(
-                            imageVector = if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = if (hidden) s.showSection else s.hideSection,
-                            tint = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    // Name, and under it the cadence — tapping either opens the
-                    // picker, so "how often" is set where the habit lives
-                    // rather than on a page of its own.
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable(onClickLabel = s.scheduleLabel) { schedulingId = id }
-                            .padding(vertical = 10.dp),
-                    ) {
-                        Text(
-                            text = habitName(id, state, s),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.onBackground,
-                        )
-                        Text(
-                            text = state.schedules[id]
-                                ?.let { scheduleSummary(it, s, context) }
-                                ?: s.daysSummaryDaily,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    var menuOpen by remember(id) { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Outlined.MoreVert, contentDescription = s.moreActions)
-                        }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(text = { Text(s.rename) }, onClick = { menuOpen = false; renamingId = id })
-                            DropdownMenuItem(text = { Text(s.moveUp) }, enabled = index > 0,
-                                onClick = { menuOpen = false; move(index, index - 1) })
-                            DropdownMenuItem(text = { Text(s.moveDown) }, enabled = index < ids.lastIndex,
-                                onClick = { menuOpen = false; move(index, index + 1) })
-                            if (isCustom) DropdownMenuItem(text = { Text(s.remove) },
-                                onClick = { menuOpen = false; deletingId = id })
+                    GroupedRow(first = i == 0, last = i == items.lastIndex) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (movable) DragHandle(order, id)
+                            ListRow(
+                                habitName(id, state, s),
+                                Modifier.weight(1f).heightIn(min = 56.dp),
+                                subtitle = state.schedules[id]?.let { scheduleSummary(it, s, context) } ?: s.daysSummaryDaily,
+                                onClick = { editing = id },
+                            ) {
+                                SinqSwitch(id !in state.hidden, { on -> scope.launch { HabitsRepository.setHidden(context, id, !on) } }, habitName(id, state, s))
+                            }
                         }
                     }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
-            item {
-                Spacer(Modifier.height(Spacing.md))
-                SinqSoftButton(onClick = { creating = true }, leadingIcon = Icons.Outlined.Add) {
-                    Text(s.newHabit)
-                }
+            item(key = "shown") {
+                SectionHeader(s.shownInJourney, Modifier.padding(vertical = Spacing.sm), trailing = {
+                    Text(s.dragToReorder, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                })
             }
+            group(shown, movable = true)
+            if (hidden.isNotEmpty()) item(key = "hidden") { SectionHeader(s.hiddenGroup, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm)) }
+            group(hidden, movable = false)
         }
     }
 
-    deletingId?.let { id ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { deletingId = null },
-            title = { Text(s.remove) },
-            text = { Text(habitName(id, state, s)) },
-            confirmButton = { SinqDestructiveButton(onClick = {
-                scope.launch { HabitsRepository.deleteCustomHabit(context, id) }
-                deletingId = null
-            }) { Text(s.remove) } },
-            dismissButton = { TextButton(onClick = { deletingId = null }) { Text(s.cancel) } },
-        )
-    }
-    val editingId = renamingId
-    if (editingId != null) {
-        HabitNameDialog(
-            title = s.rename,
-            initial = habitName(editingId, state, s),
-            onConfirm = { name ->
-                scope.launch { HabitsRepository.renameHabit(context, editingId, name) }
-                renamingId = null
+    editing?.let { id ->
+        val existing = id.takeIf { it != NEW }
+        val named = existing?.let { habitName(it, state, s) }.orEmpty()
+        WhenSheet(
+            title = named.ifBlank { s.newHabit }, label = named, labelHint = s.habitNameLabel, labelRequired = true,
+            schedule = existing?.let { state.schedules[it] } ?: DAILY_SCHEDULE, allowOnce = false,
+            onDismiss = { editing = null },
+            extra = existing?.takeIf { it.startsWith("custom_") }?.let {
+                {
+                    TextButton(
+                        onClick = {
+                            editing = null
+                            undo.run(s.removedNotice(named), undo = { HabitsRepository.restoreCustomHabit(context, it, state) }) {
+                                HabitsRepository.deleteCustomHabit(context, it)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(s.delete, color = MaterialTheme.colorScheme.error) }
+                }
             },
-            onDismiss = { renamingId = null },
-        )
-    }
-    val cadenceId = schedulingId
-    if (cadenceId != null) {
-        ScheduleEditorDialog(
-            s = s,
-            initial = state.schedules[cadenceId] ?: DAILY_SCHEDULE,
-            onDismiss = { schedulingId = null },
-            onSave = { schedule ->
-                schedulingId = null
+        ) { ring ->
+            editing = null
+            scope.launch {
+                val target = existing ?: HabitsRepository.addCustomHabit(context, ring.label).id
+                if (existing != null && ring.label != named) HabitsRepository.renameHabit(context, target, ring.label)
                 // Every weekday chosen is the same as no schedule at all, and
                 // storing nothing keeps an untouched habit untouched.
-                val next = schedule.takeUnless {
-                    it.kind == HabitSchedule.Kind.WEEKLY && it.days.size == 7
-                }
-                scope.launch { HabitsRepository.setSchedule(context, cadenceId, next) }
-            },
-        )
+                HabitsRepository.setSchedule(
+                    context, target, ring.schedule.takeUnless { it.kind == HabitSchedule.Kind.WEEKLY && it.days.size == 7 },
+                )
+            }
+        }
     }
-    if (creating) {
-        HabitNameDialog(
-            title = s.newHabit,
-            initial = "",
-            onConfirm = { name ->
-                scope.launch { HabitsRepository.addCustomHabit(context, name) }
-                creating = false
-            },
-            onDismiss = { creating = false },
-        )
-    }
-}
-
-@Composable
-private fun HabitNameDialog(title: String, initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
-    val s = LocalStrings.current
-    var text by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                singleLine = true,
-                label = { Text(s.habitNameLabel) },
-            )
-        },
-        confirmButton = { SinqPrimaryButton(enabled = text.isNotBlank(), onClick = { onConfirm(text.trim()) }) { Text(s.save) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
-    )
 }

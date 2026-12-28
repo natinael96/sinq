@@ -1,11 +1,21 @@
 package com.sinq.app.ui.reading
 
+import androidx.compose.foundation.layout.Arrangement
+import com.sinq.app.ui.common.SelectPill
+import com.sinq.app.ui.settings.prayerLevelLabel
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.sinq.app.ui.common.ChapterSheet
+import com.sinq.app.ui.common.rememberReaderBars
+import com.sinq.app.ui.common.readerBars
+import com.sinq.app.ui.common.ReaderTurn
+import com.sinq.app.ui.common.ReaderEnding
+import com.sinq.app.ui.common.ReaderBottomBar
+import com.sinq.app.ui.common.ReaderBarRoom
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,9 +24,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,27 +40,17 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,9 +64,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,7 +81,6 @@ import com.sinq.app.model.Bookmark
 import com.sinq.app.model.Hour
 import com.sinq.app.model.HourLayout
 import com.sinq.app.model.Section
-import com.sinq.app.ui.common.ChapterStepper
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.LocalMotion
@@ -94,18 +89,13 @@ import com.sinq.app.ui.theme.Spacing
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.inReadingFont
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.first
-import java.time.LocalDate
 
 private val FONT_STEPS_SP = com.sinq.app.data.SettingsRepository.FONT_STEPS_SP
 
@@ -148,9 +138,9 @@ fun ReadingScreen(
         .collectAsState(initial = ReadingMode.VERTICAL)
     val keepScreenOn by SettingsRepository.keepScreenOn(context).collectAsState(initial = true)
     val prayerLevel by SettingsRepository.prayerLevel(context).collectAsState(initial = PrayerLevel.FULL)
-    // A reader can continue with the complete hour without changing the saved setting.
-    var showFullHour by remember(hourId) { mutableStateOf(false) }
-    val effectivePrayerLevel = if (showFullHour) PrayerLevel.FULL else prayerLevel
+    // A reader can pray more or less of this hour without changing the saved setting.
+    var levelHere by rememberSaveable(hourId) { mutableStateOf<PrayerLevel?>(null) }
+    val effectivePrayerLevel = levelHere ?: prayerLevel
     val bookmarks by UserDataRepository.bookmarks(context).collectAsState(initial = emptyList())
     // Scope to this hour: the same section id can be bookmarked from elsewhere
     // (a psalm added into an hour shares its id with the Psalter's copy).
@@ -216,8 +206,7 @@ fun ReadingScreen(
     }
     val pageWasSwiped = com.sinq.app.ui.common.rememberReadingGesture(pagerState.interactionSource, progressKey)
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState()
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val bars = rememberReaderBars()
     val bodyFontSp = FONT_STEPS_SP[fontStep.coerceIn(0, FONT_STEPS_SP.lastIndex)]
     val s = com.sinq.app.ui.strings.LocalStrings.current
     val motion = LocalMotion.current
@@ -234,14 +223,16 @@ fun ReadingScreen(
         }
     }
 
+    val atEnd by remember(listState) { derivedStateOf { !listState.canScrollForward && listState.canScrollBackward } }
+
     // The section we want kept in view; shared across both readers so the
     // position survives a mode switch.
     var anchor by remember(hourId) { mutableIntStateOf(-1) }
     var anchorOffset by remember(hourId) { mutableIntStateOf(0) }
     // Neighbours in the user's own order, so hiding an hour doesn't leave a gap.
-    val prevHour = remember(allHours, hourId) { com.sinq.app.data.PrayerSchedule.previous(allHours, hourId) }
     val nextHour = remember(allHours, hourId) { com.sinq.app.data.PrayerSchedule.next(allHours, hourId) }
 
+    val dayKey = "prayer-day:$hourId"
     // Record recent + decide the initial anchor once content is ready.
     LaunchedEffect(hour, sections.map { it.id }) {
         val h = hour ?: return@LaunchedEffect
@@ -258,8 +249,11 @@ fun ReadingScreen(
                 sections.indexOfFirst { it.id == targetId }.takeIf { it >= 0 } ?: 0
             }
             else -> {
+                // The place is kept for the day it was left on: tomorrow's prayer
+                // of this hour is a new prayer, and starts from its beginning.
                 val saved = UserDataRepository.readerPosition(context, h.id)
-                val target = UserDataRepository.resolvePosition(saved, sections.map { it.id }, UserDataRepository.savedPosition(context, h.id))
+                    ?.takeIf { UserDataRepository.readerPosition(context, dayKey)?.index == today.toEpochDay().toInt() }
+                val target = UserDataRepository.resolvePosition(saved, sections.map { it.id }, 0)
                 anchorOffset = if (saved?.sectionId == sections.getOrNull(target)?.id) saved?.offset ?: 0 else 0
                 target
             }
@@ -285,6 +279,9 @@ fun ReadingScreen(
             kotlinx.coroutines.delay(200)
             sections.getOrNull(index)?.let { section ->
                 UserDataRepository.savePosition(context, hourId, index, section.id, offset)
+                // Prayed to its end, it starts again from the top if it is opened again.
+                val left = if (atEnd) 0 else today.toEpochDay().toInt()
+                UserDataRepository.savePosition(context, dayKey, left)
             }
         }
     }
@@ -311,7 +308,7 @@ fun ReadingScreen(
         // Collapsing app bar only makes sense for vertical reading; in paged mode the
         // nested-scroll connection can swallow the pager's swipes, so leave it off.
         modifier = if (readingMode == ReadingMode.VERTICAL && !isImmersive) {
-            Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+            Modifier.readerBars(bars)
         } else {
             Modifier
         },
@@ -324,7 +321,7 @@ fun ReadingScreen(
                 SinqTopBar(
                     title = hour?.name ?: "",
                     onBack = onBack,
-                    scrollBehavior = scrollBehavior,
+                    scrollBehavior = bars.top,
                     titleContent = {
                         Box {
                             Row(
@@ -372,11 +369,6 @@ fun ReadingScreen(
                     },
                     actions = {
                         com.sinq.app.ui.common.ReaderToolsMenu(
-                            fontStep = fontStep,
-                            maxFontStep = FONT_STEPS_SP.lastIndex,
-                            onFontChange = { step -> scope.launch { SettingsRepository.setFontStep(context, step) } },
-                            secondaryActionLabel = s.showFullPsalms.takeIf { effectivePrayerLevel != PrayerLevel.FULL },
-                            onSecondaryAction = if (effectivePrayerLevel != PrayerLevel.FULL) ({ showFullHour = true }) else null,
                             onWriteNote = {
                                 val section = sections.getOrNull(contentsIndex)
                                 val h = hour
@@ -404,13 +396,6 @@ fun ReadingScreen(
                                 }
                             },
                         )
-                        IconButton(onClick = { showContents = true }) {
-                            Icon(
-                                Icons.Outlined.Menu,
-                                contentDescription = s.contents,
-                                modifier = Modifier.size(IconSize.medium),
-                            )
-                        }
                     },
                 )
             }
@@ -423,6 +408,16 @@ fun ReadingScreen(
                 title = s.contentUnavailable, body = s.customizeIntro,
                 modifier = Modifier.padding(contentPadding),
             )
+            val ending = @Composable {
+                ReaderEnding(
+                    title = s.prayedTodayTitle,
+                    body = nextHour?.let {
+                        s.nextHourAt(com.sinq.app.ui.common.PrayerDisplay.hourName(it.id, it.name, it.transliteration, s.languageMode), it.timeHint)
+                    },
+                    actionLabel = s.backHome,
+                    onAction = onBack,
+                )
+            }
             AnimatedVisibility(
                 visible = sections.isNotEmpty(),
                 enter = fadeIn(tween(motion.millis(300))),
@@ -431,13 +426,13 @@ fun ReadingScreen(
                     ReadingMode.VERTICAL -> VerticalReader(
                         sections, listState, bodyFontSp, contentPadding, bookmarkedIds,
                         ::toggleBookmark,
-                        prevHour?.let { h -> { onSwitchHour(h.id) } },
-                        nextHour?.let { h -> { onSwitchHour(h.id) } },
+                        ending = ending,
                         onToggleImmersive = { distractionFree.toggle() },
+                        onTap = bars::show,
                     )
                     ReadingMode.HORIZONTAL -> PagedReader(
                         sections, pagerState, bodyFontSp, contentPadding, bookmarkedIds,
-                        ::toggleBookmark, progressKey, weights, pageWasSwiped, recordRead,
+                        ::toggleBookmark, progressKey, weights, pageWasSwiped, recordRead, ending,
                         onToggleImmersive = { distractionFree.toggle() },
                     )
                 }
@@ -449,31 +444,58 @@ fun ReadingScreen(
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }
+            fun goTo(index: Int) {
+                scope.launch {
+                    if (readingMode == ReadingMode.VERTICAL) listState.scrollToItem(index)
+                    else pagerState.animateScrollToPage(index)
+                }
+            }
+            if (sections.isNotEmpty()) ReaderBottomBar(
+                visible = !isImmersive && (readingMode == ReadingMode.HORIZONTAL || bars.visible || atEnd),
+                middle = s.contentsAt(contentsIndex + 1, sections.size),
+                onMiddle = { showContents = true },
+                previous = sections.getOrNull(contentsIndex - 1)?.let { ReaderTurn(it.title) { goTo(contentsIndex - 1) } },
+                next = sections.getOrNull(contentsIndex + 1)?.let { ReaderTurn(it.title) { goTo(contentsIndex + 1) } },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 
     if (showContents) {
-        ModalBottomSheet(
-            onDismissRequest = { showContents = false },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            ContentsSheet(
-                sections = sections,
-                currentIndex = contentsIndex,
-                bookmarkedIds = bookmarkedIds,
-                onSelect = { index ->
-                    scope.launch {
-                        sheetState.hide()
-                        showContents = false
-                        when (readingMode) {
-                            ReadingMode.VERTICAL -> listState.animateScrollToItem(index)
-                            ReadingMode.HORIZONTAL -> pagerState.animateScrollToPage(index)
-                        }
+        val groups = remember(sections, s) { hourGroups(sections, s) }
+        ChapterSheet(
+            count = sections.size,
+            current = contentsIndex,
+            onPick = { index ->
+                showContents = false
+                scope.launch {
+                    if (readingMode == ReadingMode.VERTICAL) listState.scrollToItem(index)
+                    else pagerState.scrollToPage(index)
+                }
+            },
+            onDismiss = { showContents = false },
+            marked = (0 until contentsIndex).toSet(),
+            groupFor = { groups.getOrNull(it) },
+            header = {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    PrayerLevel.entries.forEach { level ->
+                        SelectPill(prayerLevelLabel(level, s), level == effectivePrayerLevel, { levelHere = level })
                     }
-                },
-            )
-        }
+                }
+                Text(
+                    "${s.levelForThisPrayer} · ${s.sectionsCount(sections.size)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.md),
+                )
+            },
+            labelFor = { i ->
+                sections.getOrNull(i)?.let { listOfNotNull(it.title, it.subtitle?.takeIf { sub -> sub.isNotBlank() }).joinToString(" · ") }
+            },
+        )
     }
 }
 
@@ -485,14 +507,15 @@ private fun VerticalReader(
     innerPadding: PaddingValues,
     bookmarkedIds: Set<String>,
     onToggleBookmark: (Section, Int) -> Unit,
-    onPrevious: (() -> Unit)?,
-    onNext: (() -> Unit)?,
+    ending: @Composable () -> Unit,
     onToggleImmersive: () -> Unit = {},
+    onTap: () -> Unit = {},
 ) {
     ReadingColumn(
         state = listState,
         innerPadding = innerPadding,
         onDoubleTap = onToggleImmersive,
+        onTap = onTap,
     ) {
         items(sections.size, key = { sections[it].id }) { index ->
             val section = sections[index]
@@ -506,18 +529,7 @@ private fun VerticalReader(
                 onToggleBookmark = { onToggleBookmark(section, index) },
             )
         }
-        if (onPrevious != null || onNext != null) {
-            item {
-                val s = LocalStrings.current
-                ChapterStepper(
-                    previousLabel = s.previousHour,
-                    nextLabel = s.nextHour,
-                    onPrevious = onPrevious,
-                    onNext = onNext,
-                )
-                Spacer(Modifier.height(Spacing.huge))
-            }
-        }
+        if (sections.isNotEmpty()) item(key = "ending") { ending() }
     }
 }
 
@@ -533,6 +545,7 @@ private fun PagedReader(
     weights: List<Int>,
     pageWasSwiped: Boolean,
     onProgress: (Double) -> Unit,
+    ending: @Composable () -> Unit,
     onToggleImmersive: () -> Unit = {},
 ) {
     Column(
@@ -574,26 +587,11 @@ private fun PagedReader(
                         isBookmarked = section.id in bookmarkedIds,
                         onToggleBookmark = { onToggleBookmark(section, page) },
                     )
-                    Spacer(Modifier.height(Spacing.huge))
+                    if (page == sections.lastIndex) ending()
                 }
             }
         }
-        PageIndicator(current = pagerState.currentPage + 1, total = sections.size)
     }
-}
-
-/** "፫ / ፲፪" under a paged reader — where you are, in the numerals the page uses. */
-@Composable
-internal fun PageIndicator(current: Int, total: Int) {
-    Text(
-        text = "${geezNumeral(current)} / ${geezNumeral(total)}",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = Spacing.sm),
-        textAlign = TextAlign.Center,
-    )
 }
 
 /**
@@ -610,6 +608,7 @@ internal fun ReadingColumn(
     innerPadding: PaddingValues,
     state: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     onDoubleTap: (() -> Unit)? = null,
+    onTap: () -> Unit = {},
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
     Box(
@@ -626,6 +625,7 @@ internal fun ReadingColumn(
                     if (onDoubleTap != null) {
                         Modifier.pointerInput(Unit) {
                             detectTapGestures(
+                                onTap = { onTap() },
                                 onDoubleTap = { onDoubleTap() },
                             )
                         }
@@ -635,7 +635,11 @@ internal fun ReadingColumn(
             LazyColumn(
                 state = state,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.sm),
+                contentPadding = PaddingValues(
+                    start = Spacing.screen, end = Spacing.screen, top = Spacing.sm,
+                    // The bottom bar floats over the text; its last line stops above it.
+                    bottom = ReaderBarRoom,
+                ),
                 content = content,
             )
             com.sinq.app.ui.common.ScrollIndicator(
@@ -643,144 +647,6 @@ internal fun ReadingColumn(
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
-    }
-}
-
-/**
- * The contents sheet with rich liturgical wayfinding: bookmark markers,
- * section types, and active highlight.
- */
-@Composable
-private fun ContentsSheet(
-    sections: List<Section>,
-    currentIndex: Int,
-    bookmarkedIds: Set<String>,
-    onSelect: (Int) -> Unit,
-) {
-    val s = LocalStrings.current
-    LazyColumn(
-        contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.sm),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = Spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = s.contents,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = s.sectionsCount(sections.size),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-            Spacer(Modifier.height(Spacing.xs))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            Spacer(Modifier.height(Spacing.sm))
-        }
-        items(sections.size) { index ->
-            val section = sections[index]
-            if (section.part != null && sections.getOrNull(index - 1)?.part != section.part) {
-                Spacer(Modifier.height(Spacing.md))
-                Text(
-                    text = section.part,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-                Spacer(Modifier.height(Spacing.xs))
-            }
-            val isCurrent = index == currentIndex
-            val isBookmarked = section.id in bookmarkedIds
-
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = Spacing.xxs)
-                    .clip(MaterialTheme.shapes.small)
-                    .selectable(selected = isCurrent, onClick = { onSelect(index) }),
-                shape = MaterialTheme.shapes.small,
-                color = if (isCurrent) MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
-                else MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    if (isCurrent) MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
-                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                ),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = Spacing.md, vertical = Spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = geezNumeral(index + 1),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (isCurrent) MaterialTheme.colorScheme.secondary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.width(28.dp),
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = section.title,
-                            style = MaterialTheme.typography.titleMedium.inReadingFont(),
-                            color = if (isCurrent) MaterialTheme.colorScheme.secondary
-                            else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        section.subtitle?.let { sub ->
-                            Text(
-                                text = sub,
-                                style = MaterialTheme.typography.bodySmall.inReadingFont(),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    if (section.type == "gospel") {
-                        Spacer(Modifier.width(Spacing.xs))
-                        Text(
-                            text = s.gospelTag,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = com.sinq.app.ui.theme.sinqColors.arke,
-                        )
-                    } else if (section.number != null) {
-                        Spacer(Modifier.width(Spacing.xs))
-                        Text(
-                            text = s.psalmTag(section.number),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                        )
-                    }
-                    if (isBookmarked) {
-                        Spacer(Modifier.width(Spacing.xs))
-                        Icon(
-                            Icons.Filled.Bookmark,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(IconSize.small),
-                        )
-                    }
-                    Spacer(Modifier.width(Spacing.xs))
-                    Text(
-                        text = "${geezNumeral(section.verses.size)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        item { Spacer(Modifier.height(Spacing.huge)) }
     }
 }
 

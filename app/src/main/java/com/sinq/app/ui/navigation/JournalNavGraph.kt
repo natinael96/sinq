@@ -92,7 +92,6 @@ fun NavGraphBuilder.journalGraph(
             onStartConfessionPrep = {
                 navController.navigate("confessionPrep") { launchSingleTop = true }
             },
-            onOpenPenance = { navController.navigate("penance") { launchSingleTop = true } },
             initialDate = initialDate,
         )
     }
@@ -118,6 +117,7 @@ fun NavGraphBuilder.journalGraph(
             anchorRoute = args?.getString("route"),
             anchorLabel = args?.getString("label"),
             targetDate = targetDate,
+            onOpenPenance = { navController.popBackStack(); navController.navigate("penance") { launchSingleTop = true } },
             onBack = { navController.popBackStack() },
             onOpenAnchor = { route ->
                 runCatching { navController.navigate(route) { launchSingleTop = true } }
@@ -162,6 +162,7 @@ fun NavGraphBuilder.journalGraph(
     composable("confessionPrep") {
         ConfessionPrepScreen(
             onBack = { navController.popBackStack() },
+            onOpenPenance = { navController.popBackStack(); navController.navigate("penance") { launchSingleTop = true } },
         )
     }
 }

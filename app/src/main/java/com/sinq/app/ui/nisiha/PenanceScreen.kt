@@ -1,63 +1,67 @@
 package com.sinq.app.ui.nisiha
 
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.sinq.app.ui.settings.scheduleSummary
+import com.sinq.app.ui.settings.ringText
+import com.sinq.app.ui.settings.rememberReminderSetup
+import com.sinq.app.ui.settings.nextRing
+import com.sinq.app.ui.settings.WhenSheet
+import com.sinq.app.ui.settings.ScheduleSaver
+import com.sinq.app.ui.settings.RecordLine
+import com.sinq.app.ui.settings.RecordGroup
+import com.sinq.app.ui.settings.CannotRingRow
+import com.sinq.app.ui.common.SinqStepperButton
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.horizontalScroll
+import java.time.LocalDateTime
+import com.sinq.app.ui.reading.ReadingColumn
+import com.sinq.app.ui.common.numeral
+import com.sinq.app.ui.common.SelectPill
+import com.sinq.app.ui.common.ToggleRow
+import com.sinq.app.ui.common.SoftField
+import com.sinq.app.ui.common.SinqSheet
+import com.sinq.app.ui.common.SectionHeader
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.common.PageActions
+import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.common.LeadCard
+import com.sinq.app.ui.common.ConfirmSheet
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.ui.text.input.KeyboardType
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import com.sinq.app.ui.common.SinqDestructiveButton
 import com.sinq.app.ui.common.SinqSoftButton
 import com.sinq.app.ui.common.SinqPrimaryButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import com.sinq.app.data.JournalLock
 import com.sinq.app.data.PenanceRepository
 import com.sinq.app.model.HabitSchedule
 import com.sinq.app.model.Penance
@@ -66,220 +70,202 @@ import com.sinq.app.model.PenanceProgress
 import com.sinq.app.reminders.SpecialHabit
 import com.sinq.app.reminders.SpecialHabitReminderScheduler
 import com.sinq.app.ui.common.SinqTopBar
-import com.sinq.app.ui.common.formatEthiopian
 import com.sinq.app.ui.common.formatEthiopianShort
-import com.sinq.app.ui.journal.JournalLockGate
-import com.sinq.app.ui.journal.SecureScreen
-import com.sinq.app.ui.settings.ScheduleRow
-import com.sinq.app.ui.settings.TimeRow
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.strings.Strings
 import com.sinq.app.ui.theme.Spacing
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.util.UUID
 
-/** Private penance summaries; configuration is a local draft until Save. */
+/** ቀኖና: what was given, how much of it is done, and one quick way to record more. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun PenanceScreenContent(onBack: () -> Unit) {
     val context = LocalContext.current
     val s = LocalStrings.current
-    val action = com.sinq.app.ui.common.rememberUserAction()
+    val scope = rememberCoroutineScope()
+    val setup = rememberReminderSetup()
     val load = com.sinq.app.ui.common.rememberFlowLoad { PenanceRepository.penances(context) }
     if (com.sinq.app.ui.common.contentLoadScreen(load, s.penanceTitle, onBack)) return
     val penances = load.value ?: return
-    val today by com.sinq.app.ui.common.rememberCurrentDate()
-    var editing by remember { mutableStateOf<Penance?>(null) }
-    var recording by remember { mutableStateOf<Penance?>(null) }
-    var deleting by remember { mutableStateOf<Penance?>(null) }
-    var removeRecord by remember { mutableStateOf<Pair<Penance, String>?>(null) }
-    var permissionDenied by remember { mutableStateOf(false) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        permissionDenied = !it
-    }
-    fun persist(next: List<Penance>, done: () -> Unit = {}) = action.run {
+    val now = LocalDateTime.now()
+
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var recordingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var info by rememberSaveable { mutableStateOf(false) }
+
+    fun persist(next: List<Penance>) = scope.launch {
         PenanceRepository.setPenances(context, next)
         SpecialHabitReminderScheduler.sync(context, SpecialHabit.PENANCE)
-        done()
     }
-    fun update(value: Penance, done: () -> Unit = {}) = persist(
-        if (penances.any { it.id == value.id }) penances.map { if (it.id == value.id) value else it }
-        else penances + value, done,
+    fun put(value: Penance) = persist(
+        if (penances.any { it.id == value.id }) penances.map { if (it.id == value.id) value else it } else penances + value,
     )
+    val (finished, open) = penances.partition { it.settled }
+    val byDate = open.sortedBy { value -> nextRing(value.schedule, value.minute, now).takeIf { value.enabled } ?: LocalDateTime.MAX }
+    val lead = byDate.firstOrNull()
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { SinqTopBar(s.penanceTitle, onBack) },
-    ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            item {
-                Text(s.penanceIntro, style = MaterialTheme.typography.bodyMedium)
-                Text(s.penancePrivacyNote, style = MaterialTheme.typography.bodySmall)
-                if (permissionDenied) {
-                    Text(s.notifDisabledBody, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = { com.sinq.app.ui.common.openNotificationSettings(context) }) { Text(s.openSettings) }
-                }
-                if (penances.isEmpty()) Text(s.noPenances)
-            }
-            items(penances, key = { it.id }) { penance ->
-                var history by remember(penance.id) { mutableStateOf(false) }
-                com.sinq.app.ui.common.SinqCard(contentPadding = PaddingValues(Spacing.md)) {
-                    Column {
-                        com.sinq.app.ui.common.ToggleRow(
-                            title = penance.label.ifBlank { s.penanceTitle },
-                            checked = penance.enabled,
-                            subtitle = kindName(penance.kind, s),
-                            onCheckedChange = { enabled ->
-                                if (!action.busy) {
-                                    if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
-                                        context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-                                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    update(penance.copy(enabled = enabled))
-                                }
-                            },
-                        )
-                        Text(if (penance.settled) s.penanceSettled else if (penance.quota == 0) "${s.penanceQuotaLabel} —" else
-                            "${s.penanceDone} ${penance.done} · ${s.penanceRemaining} ${penance.remaining}",
-                            style = MaterialTheme.typography.titleSmall)
-                        Text(com.sinq.app.ui.settings.scheduleSummary(penance.schedule, s, context),
-                            style = MaterialTheme.typography.bodySmall)
-                        Text("%02d:%02d".format(penance.minute / 60, penance.minute % 60))
-                        if (penance.remindsStill) penance.schedule.nextDueOnOrAfter(today)?.let {
-                            Text(s.nextDue(formatEthiopian(it, s)), style = MaterialTheme.typography.bodySmall)
-                        }
-                        androidx.compose.foundation.layout.FlowRow {
-                            TextButton(enabled = !action.busy, onClick = { recording = penance }) { Text(s.penanceLogProgress) }
-                            if (penance.progress.isNotEmpty()) TextButton(onClick = { history = !history }) {
-                                Text("${s.penanceProgressHeader} (${penance.progress.size})")
-                            }
-                            com.sinq.app.ui.settings.RecordMenu(
-                                onDelete = { deleting = penance },
-                                onEdit = { editing = penance },
-                                enabled = !action.busy,
-                            )
-                        }
-                        if (history) penance.progress.sortedByDescending { it.date }.forEach { progress ->
-                            com.sinq.app.ui.settings.RecordLine(
-                                title = progress.localDate?.let { formatEthiopianShort(it, s) } ?: progress.date,
-                                detail = listOfNotNull(
-                                    progress.amount.takeIf { it > 0 }?.toString(),
-                                    progress.note.takeIf { it.isNotBlank() },
-                                ).joinToString(" · "),
-                                onDelete = { removeRecord = penance to progress.id },
-                                enabled = !action.busy,
-                            )
-                        }
+        topBar = {
+            SinqTopBar(
+                s.penanceTitle, onBack, subtitle = s.penancePrivateShort,
+                actions = {
+                    IconButton(onClick = { info = true }) {
+                        Icon(Icons.Outlined.Info, contentDescription = s.moreActions, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
+                },
+            )
+        },
+        bottomBar = {
+            PageActions { SinqPrimaryButton(onClick = { adding = true }, modifier = Modifier.weight(1f)) { Text(s.penanceAdd) } }
+        },
+    ) { inner ->
+        ReadingColumn(innerPadding = inner) {
+            item(key = "blocked") { CannotRingRow(penances.any { it.remindsStill }, Modifier.padding(bottom = Spacing.lg)) }
+            if (penances.isEmpty()) item(key = "none") {
+                com.sinq.app.ui.common.StatePanel(s.noPenances, Modifier.padding(top = Spacing.xxl), body = s.penanceIntro, icon = Icons.Outlined.FavoriteBorder)
             }
-            item {
-                SinqSoftButton(enabled = !action.busy, onClick = {
-                    editing = Penance(UUID.randomUUID().toString(), enabled = false,
-                        schedule = HabitSchedule(kind = HabitSchedule.Kind.WEEKLY, days = (1..7).toSet()),
-                        assignedDate = today.toString())
-                }, leadingIcon = Icons.Outlined.Add) { Text(s.penanceAdd) }
-                Spacer(Modifier.height(Spacing.huge))
+            if (lead != null) item(key = "lead") {
+                LeadCard(
+                    kicker = penanceName(lead, s),
+                    title = penanceState(lead, s),
+                    body = nextRing(lead.schedule, lead.minute, now)?.takeIf { lead.enabled }?.let { s.ringsNext(ringText(it, now.toLocalDate(), s, both = false)) },
+                    progress = if (lead.quota > 0) (lead.done.toFloat() / lead.quota).coerceIn(0f, 1f) else null,
+                    button = s.penanceLogProgress,
+                    onClick = { recordingId = lead.id },
+                )
+            }
+            if (byDate.isNotEmpty()) item(key = "open") {
+                SectionHeader(s.penanceTitle, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm))
+                RowGroup(byDate.map { value -> { PenanceRow(value) { openId = value.id } } })
+            }
+            if (finished.isNotEmpty()) item(key = "finished") {
+                SectionHeader(s.fulfilledHeader, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm), trailing = {
+                    Text(s.numeral(finished.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                })
+                RowGroup(finished.map { value -> { PenanceRow(value) { openId = value.id } } })
             }
         }
     }
-    editing?.let { value ->
-        PenanceEditor(value, action.busy, onDismiss = { editing = null }, onSave = {
-            update(it) { editing = null }
-        })
+
+    if (adding) PenanceForm(
+        Penance(
+            UUID.randomUUID().toString(), kind = PenanceKind.PROSTRATIONS,
+            schedule = HabitSchedule(kind = HabitSchedule.Kind.WEEKLY, days = (1..7).toSet()), assignedDate = now.toLocalDate().toString(),
+        ),
+        onDismiss = { adding = false },
+    ) { adding = false; put(it); if (it.enabled) setup() }
+    penances.firstOrNull { it.id == editingId }?.let { value ->
+        PenanceForm(value, onDismiss = { editingId = null }, onDelete = { editingId = null; deletingId = value.id }) {
+            editingId = null
+            put(it)
+            if (it.enabled) setup()
+        }
     }
-    recording?.let { value ->
-        ProgressDialog(s, action.busy, onDismiss = { if (!action.busy) recording = null }, onSave = { amount, note ->
-            update(value.copy(progress = value.progress + PenanceProgress(UUID.randomUUID().toString(),
-                today.toString(), amount, note))) { recording = null }
-        })
+    penances.firstOrNull { it.id == openId }?.let { value ->
+        SinqSheet(penanceName(value, s), onDismiss = { openId = null }) {
+            Text(
+                "${penanceState(value, s)}\n${scheduleSummary(value.schedule, s, context)}",
+                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (value.progress.isNotEmpty()) RecordGroup(
+                s.penanceProgressHeader,
+                value.progress.sortedByDescending { it.date }.map { done ->
+                    RecordLine(
+                        done.id, done.localDate?.let { formatEthiopianShort(it, s) } ?: done.date,
+                        listOfNotNull(done.amount.takeIf { it > 0 }?.let { s.numeral(it) }, done.note.takeIf { it.isNotBlank() }).joinToString(" · "),
+                    )
+                },
+            ) { id -> put(value.copy(progress = value.progress.filterNot { it.id == id })) }
+            Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                SinqSoftButton(onClick = { openId = null; editingId = value.id }, modifier = Modifier.weight(1f)) { Text(s.editPerson) }
+                SinqPrimaryButton(onClick = { openId = null; recordingId = value.id }, modifier = Modifier.weight(1f)) { Text(s.penanceLogProgress) }
+            }
+        }
     }
-    deleting?.let { value ->
-        AlertDialog(onDismissRequest = { if (!action.busy) deleting = null },
-            title = { Text(value.label.ifBlank { s.penanceTitle }) }, text = { Text(s.deletePenanceConfirm) },
-            confirmButton = { SinqDestructiveButton(enabled = !action.busy, onClick = {
-                persist(penances.filterNot { it.id == value.id }) { deleting = null }
-            }) { Text(s.delete) } },
-            dismissButton = { TextButton(enabled = !action.busy, onClick = { deleting = null }) { Text(s.cancel) } })
+    penances.firstOrNull { it.id == recordingId }?.let { value ->
+        ProgressSheet(value, onDismiss = { recordingId = null }) { amount, note ->
+            recordingId = null
+            put(value.copy(progress = value.progress + PenanceProgress(UUID.randomUUID().toString(), now.toLocalDate().toString(), amount, note)))
+        }
     }
-    removeRecord?.let { (value, id) ->
-        AlertDialog(onDismissRequest = { if (!action.busy) removeRecord = null },
-            title = { Text(s.delete) }, text = { Text(s.deleteEntryConfirm) },
-            confirmButton = { SinqDestructiveButton(enabled = !action.busy, onClick = {
-                update(value.copy(progress = value.progress.filterNot { it.id == id })) { removeRecord = null }
-            }) { Text(s.delete) } },
-            dismissButton = { TextButton(enabled = !action.busy, onClick = { removeRecord = null }) { Text(s.cancel) } })
+    penances.firstOrNull { it.id == deletingId }?.let { value ->
+        ConfirmSheet(penanceName(value, s), s.deletePenanceConfirm, s.delete, onDismiss = { deletingId = null }) {
+            persist(penances.filterNot { it.id == value.id })
+        }
+    }
+    if (info) SinqSheet(s.penanceTitle, onDismiss = { info = false }) {
+        Text("${s.penanceIntro}\n\n${s.penancePrivacyNote}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private fun penanceName(value: Penance, s: Strings): String = value.label.ifBlank { kindName(value.kind, s) }
+
+private fun penanceState(value: Penance, s: Strings): String = when {
+    value.settled -> listOfNotNull(s.penanceSettled, value.progress.maxByOrNull { it.date }?.localDate?.let { formatEthiopianShort(it, s) }).joinToString(" · ")
+    value.quota > 0 -> s.countOf(if (value.done == 0) "0" else s.numeral(value.done), s.numeral(value.quota))
+    else -> s.amountOpen
+}
+
 @Composable
-private fun PenanceEditor(value: Penance, busy: Boolean, onDismiss: () -> Unit, onSave: (Penance) -> Unit) {
+private fun PenanceRow(value: Penance, onOpen: () -> Unit) {
     val s = LocalStrings.current
-    var draft by remember(value.id) { mutableStateOf(value) }
-    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = Spacing.screen)
-                .padding(bottom = Spacing.lg)
-                .imePadding()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Text(
-                s.penanceTitle,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(Spacing.md))
-            OutlinedTextField(
-                value = draft.label,
-                onValueChange = { draft = draft.copy(label = it) },
-                enabled = !busy,
-                label = { Text(s.penanceNameLabel) },
-                placeholder = { Text(s.penanceNameHint) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-            ) {
-                PenanceKind.entries.forEach { kind ->
-                    FilterChip(
-                        selected = draft.kind == kind,
-                        enabled = !busy,
-                        onClick = { draft = draft.copy(kind = kind) },
-                        label = { Text(kindName(kind, s)) },
-                    )
-                }
-            }
-            Spacer(Modifier.height(Spacing.sm))
-            OutlinedTextField(
-                value = if (draft.quota > 0) draft.quota.toString() else "",
-                onValueChange = { input ->
-                    val digits = input.filter { it.isDigit() }
-                    draft = draft.copy(quota = digits.toIntOrNull() ?: 0)
-                },
-                enabled = !busy,
-                label = { Text(s.penanceQuotaLabel) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            ScheduleRow(draft.schedule, s, { if (!busy) draft = draft.copy(schedule = it) })
-            TimeRow(draft.minute, s, { if (!busy) draft = draft.copy(minute = it) })
-            Spacer(Modifier.height(Spacing.lg))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End),
-            ) {
-                TextButton(enabled = !busy, onClick = onDismiss) { Text(s.cancel) }
-                SinqPrimaryButton(enabled = !busy, onClick = { onSave(draft) }) { Text(s.save) }
-            }
+    NavRow(
+        penanceName(value, s), onOpen, Modifier.heightIn(min = 56.dp), subtitle = penanceState(value, s),
+        leadingIcon = if (value.settled) Icons.Outlined.CheckCircle else Icons.Outlined.FavoriteBorder,
+    )
+}
+
+/** What was given, how much, and when to be reminded of it, on one sheet. */
+@Composable
+private fun PenanceForm(value: Penance, onDismiss: () -> Unit, onDelete: (() -> Unit)? = null, onSave: (Penance) -> Unit) {
+    val s = LocalStrings.current
+    var kind by rememberSaveable { mutableStateOf(value.kind) }
+    var label by rememberSaveable { mutableStateOf(value.label) }
+    var quota by rememberSaveable { mutableStateOf(if (value.quota > 0) value.quota.toString() else "") }
+    var enabled by rememberSaveable { mutableStateOf(value.enabled) }
+    var schedule by rememberSaveable(stateSaver = ScheduleSaver) { mutableStateOf(value.schedule) }
+    var minute by rememberSaveable { mutableIntStateOf(value.minute) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    SinqSheet(if (onDelete == null) s.penanceAdd else s.editPerson, onDismiss = onDismiss) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            PenanceKind.entries.forEach { SelectPill(kindName(it, s), kind == it, { kind = it }) }
         }
+        SoftField(
+            quota, { typed -> quota = typed.filter(Char::isDigit).take(6) }, s.penanceQuotaLabel,
+            Modifier.fillMaxWidth().padding(top = Spacing.md), leadingIcon = null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        SoftField(label, { label = it }, s.penanceNameLabel, Modifier.fillMaxWidth().padding(vertical = Spacing.sm), leadingIcon = null)
+        RowGroup(
+            listOfNotNull(
+                { ToggleRow(s.remindMe, enabled, { enabled = it }) },
+                if (enabled) {
+                    {
+                        NavRow(
+                            s.whenTitle, { picking = true }, Modifier.heightIn(min = 56.dp),
+                            subtitle = "${scheduleSummary(schedule, s, LocalContext.current)} · ${com.sinq.app.ui.common.clockTime(minute, s.isAmharic)}",
+                        )
+                    }
+                } else null,
+            ),
+            Modifier.padding(bottom = Spacing.md),
+        )
+        SinqPrimaryButton(
+            onClick = {
+                onSave(value.copy(kind = kind, label = label.trim(), quota = quota.toIntOrNull() ?: 0, enabled = enabled, schedule = schedule, minute = minute))
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(s.save) }
+        if (onDelete != null) TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) { Text(s.delete, color = MaterialTheme.colorScheme.error) }
+    }
+    if (picking) WhenSheet(s.whenTitle, schedule = schedule, minute = minute, onDismiss = { picking = false }) {
+        picking = false
+        schedule = it.schedule
+        minute = it.minute
     }
 }
 
@@ -291,52 +277,32 @@ private fun kindName(kind: PenanceKind, s: Strings): String = when (kind) {
     PenanceKind.OTHER -> s.penanceKindOther
 }
 
-/** One session performed today: a count and, if wanted, a word about it. */
+/** What was done today, counted in ones and tens. A ቀኖና without a measure is recorded by the day alone. */
 @Composable
-private fun ProgressDialog(
-    s: Strings,
-    busy: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (Int, String) -> Unit,
-) {
-    var amountText by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    val parsed = amountText.trim().toIntOrNull()?.takeIf { it > 0 }
-    // An unmeasured penance is recorded by the date alone, so blank is allowed.
-    val valid = amountText.isBlank() || parsed != null
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(s.penanceLogProgress) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
-                    singleLine = true,
-                    label = { Text(s.penanceQuotaLabel) },
-                    isError = !valid,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    singleLine = true,
-                    label = { Text(s.noteLabel) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            SinqPrimaryButton(enabled = valid && !busy, onClick = { onSave(parsed ?: 0, note.trim()) }) {
-                Text(s.save)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
-    )
+private fun ProgressSheet(value: Penance, onDismiss: () -> Unit, onSave: (Int, String) -> Unit) {
+    val s = LocalStrings.current
+    var amount by rememberSaveable { mutableIntStateOf(0) }
+    var note by rememberSaveable { mutableStateOf("") }
+    SinqSheet(penanceName(value, s), onDismiss = onDismiss) {
+        Row(Modifier.fillMaxWidth().padding(vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            SinqStepperButton(Icons.Outlined.Remove, s.less, { amount-- }, enabled = amount > 0)
+            Text(
+                if (amount == 0) "0" else s.numeral(amount),
+                style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            SinqStepperButton(Icons.Outlined.Add, s.more, { amount++ })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            SinqSoftButton(onClick = { amount++ }, modifier = Modifier.weight(1f)) { Text("+${s.numeral(1)}") }
+            SinqSoftButton(onClick = { amount += 10 }, modifier = Modifier.weight(1f)) { Text("+${s.numeral(10)}") }
+            if (value.remaining > 0) SinqSoftButton(onClick = { amount = value.remaining }, modifier = Modifier.weight(1f)) { Text(s.penanceAll) }
+        }
+        SoftField(note, { note = it }, s.noteLabel, Modifier.fillMaxWidth().padding(vertical = Spacing.md), leadingIcon = null)
+        SinqPrimaryButton(
+            onClick = { onSave(amount, note.trim()) }, enabled = amount > 0 || value.quota == 0, modifier = Modifier.fillMaxWidth(),
+        ) { Text(s.penanceLogProgress) }
+    }
 }
 
 @Composable

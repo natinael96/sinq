@@ -99,6 +99,15 @@ object MahletRepository {
         return (tsige + onDay + movable).sortedBy { MahletKind.rank(it.kind) }
     }
 
+    /** The first day from [from] that appoints an order, and what it appoints; null within [days] of none. */
+    suspend fun nextFrom(context: Context, from: LocalDate, days: Int = 60): Pair<LocalDate, List<MahletOrder>>? {
+        for (i in 0L until days) {
+            val day = from.plusDays(i)
+            ordersOn(context, day).takeIf { it.isNotEmpty() }?.let { return day to it }
+        }
+        return null
+    }
+
     /** Which months actually hold orders, in the year's order, undated last. */
     suspend fun months(context: Context): List<MahletMonth> =
         index(context).months.sortedBy { if (it.month == 0) 99 else it.month }

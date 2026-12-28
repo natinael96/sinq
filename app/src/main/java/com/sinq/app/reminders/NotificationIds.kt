@@ -36,6 +36,8 @@ object NotificationIds {
     const val BREATH = 7005
     /** The daily quote on the lock screen. */
     const val DAILY_QUOTE = 7006
+    /** The evening before a fast begins. */
+    const val FAST_EVE = 7007
 
     // ── Families: one notification per hour or per habit ─────────────────
     // Each takes BASE + bounded(key), so each occupies exactly its own

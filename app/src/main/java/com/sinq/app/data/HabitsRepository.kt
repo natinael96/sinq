@@ -212,6 +212,18 @@ object HabitsRepository {
         )
     }
 
+    /** Puts a removed habit back as it stood in [before]: its name, place, days and visibility. */
+    suspend fun restoreCustomHabit(context: Context, id: String, before: HabitsState) = update(context) { now ->
+        val habit = before.custom.firstOrNull { it.id == id }
+        if (habit == null || now.custom.any { it.id == id }) now
+        else now.copy(
+            custom = now.custom.toMutableList().apply { add(before.custom.indexOf(habit).coerceAtMost(size), habit) },
+            order = before.order.filter { it == id || it in now.order },
+            hidden = if (id in before.hidden) now.hidden + id else now.hidden,
+            names = before.names[id]?.let { now.names + (id to it) } ?: now.names,
+        )
+    }
+
     suspend fun setHidden(context: Context, id: String, hidden: Boolean) = update(context) {
         it.copy(hidden = if (hidden) it.hidden + id else it.hidden - id)
     }

@@ -83,6 +83,7 @@ object ScriptureRepository {
                         chapters = b["chapters"]!!.jsonPrimitive.int,
                         testament = canonical?.text("testament") ?: "old",
                         section = canonical?.text("section").orEmpty(),
+                        abbr = b.text("abbr").orEmpty(),
                     )
                 }
             }.onFailure { Log.e(TAG, "Failed to load unified Bible catalog", it) }

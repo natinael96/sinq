@@ -8,12 +8,16 @@ import com.sinq.app.data.SettingsRepository
 
 private val awakeOwners = java.util.WeakHashMap<android.view.Window, Int>()
 
-/** Honor the reading preference consistently, including overlapping reader transitions. */
+/**
+ * Honor the reading preference consistently, including overlapping reader transitions.
+ * [always] is for a chant, which is sung from the page with both hands busy.
+ */
 @Composable
-fun ReaderAwake() {
+fun ReaderAwake(always: Boolean = false) {
     val context = LocalContext.current
     val window = LocalActivity.current?.window ?: return
-    val enabled by SettingsRepository.keepScreenOn(context).collectAsState(initial = false)
+    val chosen by SettingsRepository.keepScreenOn(context).collectAsState(initial = false)
+    val enabled = always || chosen
     DisposableEffect(window, enabled) {
         if (enabled) {
             awakeOwners[window] = (awakeOwners[window] ?: 0) + 1

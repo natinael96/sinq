@@ -1,5 +1,6 @@
 package com.sinq.app.ui.common
 
+import androidx.core.net.toUri
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -83,3 +84,20 @@ object Sharing {
             .getOrDefault(false)
     }
 }
+
+private const val SUPPORT_EMAIL = "natinael.96@gmail.com"
+
+/** Opens the phone's own mail app on a letter to us; nothing is sent from here. */
+fun writeToUs(context: Context, subject: String = "Sinq Feedback", body: String? = null) {
+    val intent = Intent(Intent.ACTION_SENDTO).apply {
+        data = "mailto:$SUPPORT_EMAIL".toUri()
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        body?.let { putExtra(Intent.EXTRA_TEXT, it) }
+    }
+    runCatching { context.startActivity(intent) }
+        .onFailure { Toast.makeText(context, com.sinq.app.R.string.external_link_unavailable, Toast.LENGTH_LONG).show() }
+}
+
+/** The same letter with the place already written in, for the reader to check and send. */
+fun reportMistake(context: Context, place: String, s: Strings) =
+    writeToUs(context, "Sinq: ${s.reportMistake}", s.reportMistakeBody(place))

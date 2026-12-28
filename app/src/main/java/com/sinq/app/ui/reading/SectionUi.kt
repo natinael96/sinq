@@ -8,10 +8,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +30,6 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.FormatColorReset
 import androidx.compose.material3.HorizontalDivider
@@ -44,23 +40,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.HighlightRepository
 import com.sinq.app.model.Section
@@ -74,7 +64,6 @@ import com.sinq.app.ui.theme.scaledReadingSp
 import com.sinq.app.ui.theme.inReadingFont
 import com.sinq.app.ui.theme.readingBodyStyle
 import com.sinq.app.ui.theme.sinqColors
-import kotlinx.coroutines.launch
 import com.sinq.app.ui.common.Passage
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.HistoryEdu
@@ -505,7 +494,7 @@ private fun highlightSwatch(key: String?, tint: androidx.compose.ui.graphics.Col
     else tint.copy(alpha = 1f)
 
 /**
- * The verse's cross references, as chips that open where they point.
+ * The verse's cross references, as rows that open where they point.
  *
  * Citations only, in the Church's own numerals — the target's text is a second
  * tap, not a preview, so the sheet stays short enough to leave the verse it
@@ -518,32 +507,17 @@ private fun CrossRefSheet(
     onOpen: (String) -> Unit,
 ) {
     val s = LocalStrings.current
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(s.crossRefsTitle) },
-        text = {
-            androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            ) {
-                refs.forEach { ref ->
-                    androidx.compose.material3.SuggestionChip(
-                        onClick = { onOpen(ref.route) },
-                        label = {
-                            Text(
-                                com.sinq.app.data.Citation.of(ref.bookName, ref.chapter, ref.verse, ref.verse),
-                                maxLines = 1,
-                            )
-                        },
+    com.sinq.app.ui.common.SinqSheet(s.crossRefsTitle, onDismiss) {
+        com.sinq.app.ui.common.RowGroup(
+            refs.map { ref ->
+                {
+                    com.sinq.app.ui.common.NavRow(
+                        com.sinq.app.data.Citation.of(ref.bookName, ref.chapter, ref.verse, ref.verse), { onOpen(ref.route) },
                     )
                 }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) { Text(s.dismiss) }
-        },
-    )
+            },
+        )
+    }
 }
 
 /** One action in the bar. */

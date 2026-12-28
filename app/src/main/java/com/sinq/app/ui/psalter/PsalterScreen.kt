@@ -1,60 +1,40 @@
 package com.sinq.app.ui.psalter
 
-import com.sinq.app.ui.common.EditionOption
+import com.sinq.app.ui.common.numeral
+import com.sinq.app.ui.common.NumberedRow
+import com.sinq.app.ui.common.GroupedRow
+import com.sinq.app.ui.common.rememberReaderBars
+import com.sinq.app.ui.common.readerBars
+import com.sinq.app.ui.common.ReaderTurn
+import com.sinq.app.ui.common.ReaderEdition
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -70,18 +50,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.sinq.app.data.ContentRepository
 import com.sinq.app.data.ReadingMode
 import com.sinq.app.data.SettingsRepository
 import com.sinq.app.data.ScriptureRepository
 import com.sinq.app.data.UserDataRepository
 import com.sinq.app.model.Bookmark
 import com.sinq.app.model.Section
-import com.sinq.app.search.AmharicSearch
-import com.sinq.app.ui.reading.SelectionBar
 import com.sinq.app.ui.reading.SectionView
 import com.sinq.app.ui.reading.geezNumeral
 import com.sinq.app.ui.strings.LocalStrings
@@ -89,13 +65,9 @@ import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.common.rememberCurrentDate
 import com.sinq.app.ui.common.StatePanel
 import com.sinq.app.ui.reading.ReadingColumn
-import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
-import com.sinq.app.ui.theme.inReadingFont
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
-import java.time.LocalDate
-import androidx.compose.runtime.snapshotFlow
 import com.sinq.app.data.HabitsRepository
 import kotlinx.coroutines.flow.first
 
@@ -235,13 +207,16 @@ fun PsalterScreen(
             else range?.let { r -> currentPsalms.filter { it.number in r } } ?: emptyList()
         }
     }
-    // The vertical list has a range-header item before the psalms in daily mode.
-    fun headerCount() = if (daily && range != null) 1 else 0
+    // The vertical list has the today/whole switch before the psalms.
+    fun headerCount() = 1
 
     var showContents by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val pagerState = rememberPagerState(pageCount = { shown.size })
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val bars = rememberReaderBars()
+    val atEnd by remember(listState) { derivedStateOf { !listState.canScrollForward && listState.canScrollBackward } }
+    val planState by com.sinq.app.data.ReadingPlanRepository.state(context)
+        .collectAsState(initial = com.sinq.app.model.ReadingPlanState())
     val motion = com.sinq.app.ui.theme.LocalMotion.current
     val distractionFree = com.sinq.app.ui.common.rememberDistractionFreeState()
     val isImmersive = distractionFree.isImmersive
@@ -294,7 +269,7 @@ fun PsalterScreen(
                 context, if (daily) PSALTER_TODAY else PSALTER_WHOLE, it.index, it.sectionId, it.offset,
             )
             if (!daily) {
-                UserDataRepository.savePosition(context, UserDataRepository.LAST_SCRIPTURE, it.index, "psalms")
+                UserDataRepository.saveLastScripture(context, "psalms", it.index)
             }
         },
     )
@@ -318,6 +293,19 @@ fun PsalterScreen(
                 }
             }
         }
+    }
+
+    val atPsalm by remember(readingMode, listState, pagerState) {
+        derivedStateOf {
+            val index = if (readingMode == ReadingMode.VERTICAL) listState.firstVisibleItemIndex - headerCount() else pagerState.currentPage
+            index.coerceIn(0, (shown.size - 1).coerceAtLeast(0))
+        }
+    }
+    // Reaching the last of the day's psalms is having read them.
+    val dayRead = daily && placed && shown.isNotEmpty() &&
+        if (readingMode == ReadingMode.VERTICAL) atEnd else pagerState.settledPage == shown.lastIndex
+    LaunchedEffect(dayRead, today) {
+        if (dayRead) com.sinq.app.data.HabitsRepository.markDone(context, today.toString(), "bible")
     }
 
     // Taking the screen over is for having nothing to show — the first open,
@@ -351,7 +339,29 @@ fun PsalterScreen(
         }
     }
 
+    fun show(today: Boolean) {
+        if (daily == today) return
+        daily = today
+        // The other list has a place of its own to land on.
+        placed = false
+        anchor = -1
+    }
+    fun goTo(index: Int) {
+        scope.launch {
+            if (readingMode == ReadingMode.VERTICAL) listState.scrollToItem(index + headerCount())
+            else pagerState.scrollToPage(index)
+        }
+    }
+    val portion = @Composable {
+        com.sinq.app.ui.common.SwitchBar(
+            options = listOf(true to s.dailyPsalms, false to s.wholePsalter),
+            selected = daily,
+            onSelect = ::show,
+        )
+    }
+
     Scaffold(
+        modifier = if (readingMode == ReadingMode.VERTICAL && !isImmersive) Modifier.readerBars(bars) else Modifier,
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             AnimatedVisibility(
@@ -365,61 +375,34 @@ fun PsalterScreen(
                     // psalms am I looking at" without a second glance.
                     subtitle = if (daily && range != null) s.psalmRange(range.first, range.last) else null,
                     onBack = onBack,
+                    scrollBehavior = bars.top,
                     actions = {
-                        com.sinq.app.ui.common.EditionMenu(
-                            options = listOf(
-                                EditionOption(PsalterMode.AMHARIC, s.wudaseLangAmharic),
-                                EditionOption(PsalterMode.GEEZ, s.wudaseLangGeez),
-                                EditionOption(PsalterMode.ENGLISH, "English"),
-                                EditionOption(
-                                    PsalterMode.PARALLEL_AMH_GEEZ,
-                                    "${s.wudaseLangAmharic} + ${s.wudaseLangGeez}",
-                                    short = "አማ + ግእዝ",
-                                ),
-                            ),
-                            selected = psalterMode,
-                            onSelect = { mode ->
-                                chosenMode = mode
-                                scope.launch { SettingsRepository.setReaderEdition(context, "psalter", mode.name) }
-                            },
-                        )
+                        fun edition(mode: PsalterMode, label: String) = ReaderEdition(label, mode == psalterMode) {
+                            chosenMode = mode
+                            scope.launch { SettingsRepository.setReaderEdition(context, "psalter", mode.name) }
+                        }
                         com.sinq.app.ui.common.ReaderToolsMenu(
-                            fontStep = fontStep,
-                            maxFontStep = FONT_STEPS_SP.lastIndex,
-                            onFontChange = { step -> scope.launch { SettingsRepository.setFontStep(context, step) } },
+                            editions = listOf(
+                                edition(PsalterMode.AMHARIC, s.wudaseLangAmharic),
+                                edition(PsalterMode.GEEZ, s.wudaseLangGeez),
+                                edition(PsalterMode.ENGLISH, "English"),
+                                edition(PsalterMode.PARALLEL_AMH_GEEZ, "${s.wudaseLangAmharic} + ${s.wudaseLangGeez}"),
+                            ),
                             onWriteNote = {
-                                // Which psalm is actually on screen, derived the
-                                // same way the layout toggle derives it.
-                                val index = if (readingMode == ReadingMode.VERTICAL) {
-                                    (listState.firstVisibleItemIndex - headerCount()).coerceAtLeast(0)
-                                } else {
-                                    pagerState.currentPage
-                                }
                                 val langCode = when (psalterMode) {
                                     PsalterMode.GEEZ -> "gez"
                                     PsalterMode.ENGLISH -> "en"
                                     else -> "am"
                                 }
                                 onWriteNote(
-                                    "psalter?section=${((shown.getOrNull(index)?.number ?: 1) - 1)}&lang=$langCode",
-                                    shown.getOrNull(index)?.title ?: s.psalterTitle,
+                                    "psalter?section=${((shown.getOrNull(atPsalm)?.number ?: 1) - 1)}&lang=$langCode",
+                                    shown.getOrNull(atPsalm)?.title ?: s.psalterTitle,
                                 )
-                            },
-                            secondaryActionLabel = if (daily) s.wholePsalter else s.dailyPsalms,
-                            onSecondaryAction = {
-                                daily = !daily
-                                // The other list has a place of its own to land on.
-                                placed = false
-                                anchor = -1
                             },
                             readingMode = readingMode,
                             onToggleReadingMode = {
                                 // Preserve the visible Psalm when changing layout.
-                                anchor = if (readingMode == ReadingMode.VERTICAL) {
-                                    (listState.firstVisibleItemIndex - headerCount()).coerceAtLeast(0)
-                                } else {
-                                    pagerState.currentPage
-                                }
+                                anchor = atPsalm
                                 scope.launch {
                                     SettingsRepository.setReadingMode(
                                         context,
@@ -429,13 +412,6 @@ fun PsalterScreen(
                                 }
                             },
                         )
-                        IconButton(onClick = { showContents = true }) {
-                            Icon(
-                                Icons.Outlined.Menu,
-                                contentDescription = s.contents,
-                                modifier = Modifier.size(IconSize.medium),
-                            )
-                        }
                     },
                 )
             }
@@ -471,7 +447,8 @@ fun PsalterScreen(
                     geez = geez,
                     modifier = Modifier.fillMaxSize().padding(contentPadding),
                     onOpen = onOpenBook,
-                    onWholePsalter = { daily = false; placed = false },
+                    portion = portion,
+                    onWholePsalter = { show(false) },
                 )
             } else when (readingMode) {
                 ReadingMode.VERTICAL -> {
@@ -479,14 +456,20 @@ fun PsalterScreen(
                         state = listState,
                         innerPadding = contentPadding,
                         onDoubleTap = { distractionFree.toggle() },
+                        onTap = bars::show,
                     ) {
-                        if (daily && range != null) {
-                            item {
-                                Text(
-                                    s.psalmRange(range.first, range.last),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.secondary,
-                                )
+                        item(key = "portion") {
+                            Column(Modifier.padding(vertical = Spacing.sm)) {
+                                portion()
+                                if (daily && range != null) {
+                                    Text(
+                                        s.psalmRange(range.first, range.last),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
+                                    )
+                                }
                             }
                         }
                         items(shown.size, key = { shown[it].id }) { i ->
@@ -499,7 +482,7 @@ fun PsalterScreen(
                                 parallelSection = if (isParallel) parallelMap[section.number] else null,
                             )
                         }
-                        item { Spacer(Modifier.height(Spacing.huge)) }
+                        if (daily) item(key = "ending") { DayEnding(onBack) }
                     }
                 }
                 ReadingMode.HORIZONTAL -> {
@@ -508,6 +491,7 @@ fun PsalterScreen(
                             .fillMaxSize()
                             .padding(contentPadding),
                     ) {
+                        Box(Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs)) { portion() }
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier.weight(1f),
@@ -528,95 +512,50 @@ fun PsalterScreen(
                                         onToggleBookmark = { toggleBookmark(section) },
                                         parallelSection = if (isParallel) parallelMap[section.number] else null,
                                     )
-                                    Spacer(Modifier.height(Spacing.huge))
+                                    if (daily && page == shown.lastIndex) DayEnding(onBack)
                                 }
                             }
-                        }
-                        if (shown.isNotEmpty()) {
-                            com.sinq.app.ui.reading.PageIndicator(
-                                current = pagerState.currentPage + 1,
-                                total = shown.size,
-                            )
                         }
                     }
                 }
             }
+            if (shown.isNotEmpty()) com.sinq.app.ui.common.ReaderBottomBar(
+                visible = !isImmersive && (readingMode == ReadingMode.HORIZONTAL || bars.visible || atEnd),
+                middle = "${s.contents} · ${s.numeral(shown.getOrNull(atPsalm)?.number ?: 1)}",
+                onMiddle = { showContents = true },
+                previous = shown.getOrNull(atPsalm - 1)?.let { p -> ReaderTurn(s.psalmTag(p.number ?: 1)) { goTo(atPsalm - 1) } },
+                next = shown.getOrNull(atPsalm + 1)?.let { p -> ReaderTurn(s.psalmTag(p.number ?: 1)) { goTo(atPsalm + 1) } },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 
     if (showContents) {
-        ModalBottomSheet(
-            onDismissRequest = { showContents = false },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            PsalterContents(
-                psalms = shown,
-                onSelect = { index ->
-
-                    scope.launch {
-                        sheetState.hide()
-                        showContents = false
-                        when (readingMode) {
-                            ReadingMode.VERTICAL -> listState.animateScrollToItem(index + headerCount())
-                            ReadingMode.HORIZONTAL -> pagerState.animateScrollToPage(index)
-                        }
-                    }
-                },
-            )
-        }
+        val read = remember(planState) { planState.readChapters }
+        com.sinq.app.ui.common.ChapterSheet(
+            count = shown.size,
+            current = atPsalm,
+            onPick = { showContents = false; goTo(it) },
+            onDismiss = { showContents = false },
+            marked = remember(shown, read) {
+                shown.indices.filter {
+                    com.sinq.app.data.ReadingPlanRepository.chapterKey("psalms", shown[it].number ?: 0) in read
+                }.toSet()
+            },
+            numberFor = { shown.getOrNull(it)?.number ?: 1 },
+            header = {
+                portion()
+                Spacer(Modifier.height(Spacing.md))
+            },
+        )
     }
 }
 
-/** Contents sheet with search: by psalm number or (homophone-tolerant) text. */
+/** The last of the day's psalms: the portion is finished. */
 @Composable
-private fun PsalterContents(psalms: List<Section>, onSelect: (Int) -> Unit) {
+private fun DayEnding(onHome: () -> Unit) {
     val s = LocalStrings.current
-    var query by remember { mutableStateOf("") }
-    val indexed = remember(psalms) { psalms.withIndex().toList() }
-    val filtered = remember(indexed, query) {
-        val q = query.trim()
-        if (q.isEmpty()) indexed
-        else {
-            val digits = q.filter { it.isDigit() }
-            val folded = AmharicSearch.fold(q)
-            indexed.filter { (_, p) ->
-                (digits.isNotEmpty() && p.number.toString().startsWith(digits)) ||
-                    (digits.isEmpty() && AmharicSearch.fold("${p.title} ${p.subtitle ?: ""}").contains(folded))
-            }
-        }
-    }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-        Text(s.contents, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(Spacing.sm))
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text(s.searchHint) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-        )
-        Spacer(Modifier.height(Spacing.sm))
-        LazyColumn(Modifier.fillMaxWidth()) {
-            items(filtered.size, key = { filtered[it].value.id }) { i ->
-                val (index, p) = filtered[i]
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(index) }
-                        .padding(vertical = 10.dp),
-                ) {
-                    Text(p.title, style = MaterialTheme.typography.titleMedium.inReadingFont(), color = MaterialTheme.colorScheme.onSurface)
-                    p.subtitle?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            item { Spacer(Modifier.height(Spacing.huge)) }
-        }
-    }
+    com.sinq.app.ui.common.ReaderEnding(s.psalterDayDone, null, s.backHome, onHome)
 }
 
 /**
@@ -628,6 +567,7 @@ private fun PsalterContents(psalms: List<Section>, onSelect: (Int) -> Unit) {
 private fun SundayCanticles(
     geez: Boolean,
     modifier: Modifier,
+    portion: @Composable () -> Unit,
     onOpen: (bookId: String, chapter: Int) -> Unit,
     onWholePsalter: () -> Unit,
 ) {
@@ -662,187 +602,29 @@ private fun SundayCanticles(
     }
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(
-            horizontal = Spacing.screen,
-            vertical = Spacing.md,
-        ),
+        contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
     ) {
         item(key = "head") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = Spacing.md)
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = MaterialTheme.shapes.medium,
-                    )
-                    .padding(Spacing.md),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f),
-                                shape = CircleShape,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.AutoStories,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    Text(
-                        text = s.sundayCanticlesTitle,
-                        style = MaterialTheme.typography.titleMedium.inReadingFont(),
-                        color = MaterialTheme.colorScheme.secondary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Spacer(Modifier.height(Spacing.xs))
-                Text(
-                    text = s.sundayCanticlesBody,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 18.sp,
-                )
-            }
+            portion()
+            Spacer(Modifier.height(Spacing.lg))
+            com.sinq.app.ui.common.SectionHeader(s.sundayCanticlesTitle)
+            Text(
+                text = s.sundayCanticlesBody,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.xxs, bottom = Spacing.md),
+            )
         }
         itemsIndexed(found.chapters, key = { _, ch -> ch.number }) { index, chapter ->
-            CanticleItemRow(
-                chapterNumber = chapter.number,
-                rawTitle = chapter.title,
-                onClick = { onOpen(found.id, chapter.number) },
-            )
-            if (index < found.chapters.lastIndex) {
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+            GroupedRow(first = index == 0, last = index == found.chapters.lastIndex) {
+                NumberedRow(
+                    number = geezNumeral(chapter.number),
+                    title = chapter.title.substringBefore("(").trim(),
+                    subtitle = chapter.title.substringAfter("(", "").removeSuffix(")").trim().ifBlank { null },
+                    onClick = { onOpen(found.id, chapter.number) },
                 )
             }
         }
-        item(key = "whole") {
-            Spacer(Modifier.height(Spacing.md))
-            Surface(
-                onClick = onWholePsalter,
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.LibraryMusic,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(Spacing.sm))
-                    Text(
-                        text = s.wholePsalter,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-            Spacer(Modifier.height(Spacing.lg))
-        }
-    }
-}
-
-@Composable
-private fun CanticleItemRow(
-    chapterNumber: Int,
-    rawTitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val (title, reference) = remember(rawTitle) {
-        if (rawTitle.contains("(") && rawTitle.endsWith(")")) {
-            val main = rawTitle.substringBefore("(").trim()
-            val ref = rawTitle.substringAfter("(").removeSuffix(")").trim()
-            main to ref
-        } else {
-            rawTitle to null
-        }
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
-            .padding(horizontal = Spacing.xs, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .background(
-                    color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-                    shape = MaterialTheme.shapes.small,
-                )
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f),
-                    shape = MaterialTheme.shapes.small,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = geezNumeral(chapterNumber),
-                style = MaterialTheme.typography.titleMedium.inReadingFont(),
-                color = MaterialTheme.colorScheme.secondary,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-
-        Spacer(Modifier.width(Spacing.md))
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.inReadingFont(),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (reference != null) {
-                Text(
-                    text = reference,
-                    style = MaterialTheme.typography.bodySmall.inReadingFont(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        Spacer(Modifier.width(Spacing.sm))
-
-        Icon(
-            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
     }
 }
 

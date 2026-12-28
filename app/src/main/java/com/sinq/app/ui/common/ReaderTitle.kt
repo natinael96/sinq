@@ -1,5 +1,32 @@
 package com.sinq.app.ui.common
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
+import com.sinq.app.search.AmharicSearch
+import com.sinq.app.ui.strings.LocalStrings
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -111,15 +138,26 @@ fun ReaderTitleBar(
     }
 }
 
+/** Whether the contents entry numbered [number] and named [label] answers [query]. */
+internal fun contentsMatch(query: String, number: Int, label: String?): Boolean {
+    val q = query.trim()
+    if (q.isEmpty()) return true
+    if (q.all { it.isDigit() }) return number.toString().startsWith(q)
+    if (q.all { it in '፩'..'፼' }) return geezNumeral(number).startsWith(q)
+    return label != null && AmharicSearch.fold(q) in AmharicSearch.fold(label)
+}
+
+/** Contents this short are seen at a glance and need no search. */
+private const val SEARCH_ABOVE = 20
+
 /**
- * The chapters, as a list rather than a grid of numerals.
+ * What a reading holds, and the way to any part of it. The same sheet in every
+ * reader, in two forms: numbers alone make a grid, names make a list.
  *
- * A grid asks the reader to scan ፻፳፯-shaped glyphs, which are composed rather
- * than positional and read slower than digits do. A list gives each chapter a
- * whole row, and where the book titles its chapters — ሥርዓተ ቅዳሴ names all
- * twenty-three — says the name, because that is what someone is looking for.
- * [labelFor] returns null where a book has no titles and the numeral stands
- * alone. The list opens on the chapter being read.
+ * It opens at the part being read. [labelFor] returns null where a part has no
+ * name; [numberFor] is for a reading that does not begin at one, as a day's
+ * psalms do not. [marked] have been read. [groupFor] heads each run of parts
+ * that share it, and [header] stands above them all.
  */
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -128,46 +166,191 @@ fun ChapterSheet(
     current: Int,
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit,
+    marked: Set<Int> = emptySet(),
+    numberFor: (Int) -> Int = { it + 1 },
+    groupFor: (Int) -> String? = { null },
+    header: (@Composable () -> Unit)? = null,
     labelFor: (Int) -> String? = { null },
 ) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(current) { listState.scrollToItem((current - 2).coerceAtLeast(0)) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.TopCenter,
+    val s = LocalStrings.current
+    var query by rememberSaveable { mutableStateOf("") }
+    val shown = remember(count, query) { (0 until count).filter { contentsMatch(query, numberFor(it), labelFor(it)) } }
+    val named = remember(count) { (0 until count).any { !labelFor(it).isNullOrBlank() } }
+    val room = LocalConfiguration.current.screenHeightDp.dp * 0.6f
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            Modifier.widthIn(max = 640.dp).fillMaxWidth().align(Alignment.CenterHorizontally)
+                .padding(horizontal = Spacing.screen),
         ) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = 420.dp)) {
-                items(count) { i ->
-                    val selected = i == current
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .selectable(selected = selected, onClick = { onPick(i) })
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
-                                else Color.Transparent,
-                            )
-                            .padding(horizontal = Spacing.screen, vertical = Spacing.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            geezNumeral(i + 1),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.width(48.dp),
-                        )
-                        Text(
-                            labelFor(i).orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium.inReadingFont(),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+            Text(s.contents, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(Spacing.md))
+            header?.invoke()
+            if (count > SEARCH_ABOVE) {
+                SoftField(query, { query = it }, s.contentsFind, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(Spacing.md))
+            }
+            if (shown.isEmpty()) {
+                Text(s.noResults, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (named) {
+                val at = (shown.indexOf(current) - 2).coerceAtLeast(0)
+                LazyColumn(
+                    state = rememberLazyListState(at),
+                    modifier = Modifier.heightIn(max = room),
+                    contentPadding = PaddingValues(bottom = Spacing.xxl),
+                ) {
+                    itemsIndexed(shown, key = { _, it -> it }) { n, i ->
+                        val group = groupFor(i)
+                        if (group != null && (n == 0 || groupFor(shown[n - 1]) != group)) {
+                            SectionHeader(group, Modifier.padding(top = Spacing.md, bottom = Spacing.xs))
+                        }
+                        ContentsRow(geezNumeral(numberFor(i)), labelFor(i).orEmpty(), i == current, i in marked) { onPick(i) }
                     }
                 }
-                item { Spacer(Modifier.height(Spacing.huge)) }
+            } else {
+                NumberGrid(shown.map(numberFor), shown.indexOf(current), room, { shown[it] in marked }) { onPick(shown[it]) }
             }
         }
     }
+}
+
+@Composable
+private fun ContentsRow(number: String, label: String, current: Boolean, read: Boolean, onClick: () -> Unit) {
+    val s = LocalStrings.current
+    val gold = MaterialTheme.colorScheme.secondary
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (current) gold.copy(alpha = 0.16f) else Color.Transparent)
+            .selectable(selected = current, onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(number, style = MaterialTheme.typography.labelLarge, color = gold, modifier = Modifier.widthIn(min = 44.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium.inReadingFont(),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (read) {
+            Icon(Icons.Outlined.Check, contentDescription = s.readingDone, tint = gold, modifier = Modifier.size(IconSize.small))
+        }
+    }
+}
+
+/**
+ * Numbers in rows of [columns], each its own 48dp square. [current] is tinted
+ * strongly, the ones [marked] says are read lightly; both are spoken as well.
+ */
+@Composable
+fun NumberGrid(
+    numbers: List<Int>,
+    current: Int,
+    maxHeight: Dp,
+    marked: (Int) -> Boolean,
+    columns: Int = 6,
+    onPick: (Int) -> Unit,
+) {
+    val s = LocalStrings.current
+    val gold = MaterialTheme.colorScheme.secondary
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns),
+        state = rememberLazyGridState((current - 2 * columns).coerceAtLeast(0) / columns * columns),
+        modifier = Modifier.heightIn(max = maxHeight),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        contentPadding = PaddingValues(bottom = Spacing.xxl),
+    ) {
+        items(numbers.size, key = { numbers[it] }) { i ->
+            val read = marked(i)
+            NumberCell(
+                label = geezNumeral(numbers[i]),
+                fill = when {
+                    i == current -> gold
+                    read -> gold.copy(alpha = 0.22f)
+                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                },
+                ink = if (i == current) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface,
+                spoken = if (read) "${geezNumeral(numbers[i])}፣ ${s.readingDone}" else geezNumeral(numbers[i]),
+                selected = i == current,
+                onClick = { onPick(i) },
+            )
+        }
+    }
+}
+
+/** One square of a grid of numbers: a chapter, a psalm, a day. */
+@Composable
+fun NumberCell(
+    label: String,
+    fill: Color,
+    ink: Color,
+    spoken: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(fill)
+            .selectable(selected = selected, onClick = onClick)
+            .semantics { contentDescription = spoken }
+            .padding(horizontal = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1)
+    }
+}
+
+/** A field with no line around it: a search in a sheet, a name to add. */
+@Composable
+fun SoftField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = Icons.Outlined.Search,
+    singleLine: Boolean = true,
+    isError: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val fill = groupedCardColor()
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        placeholder = { Text(placeholder) },
+        leadingIcon = leadingIcon?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(IconSize.medium)) } },
+        trailingIcon = trailing,
+        singleLine = singleLine,
+        isError = isError,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        visualTransformation = visualTransformation,
+        shape = MaterialTheme.shapes.large,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = fill,
+            unfocusedContainerColor = fill,
+            disabledContainerColor = fill,
+            errorContainerColor = fill,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent,
+        ),
+    )
 }

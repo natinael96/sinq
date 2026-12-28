@@ -1,36 +1,27 @@
 package com.sinq.app.ui.mahlet
 
+import com.sinq.app.ui.common.numeral
+import com.sinq.app.ui.common.CollapsibleHeader
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.common.ListRow
+import com.sinq.app.ui.common.GroupedRow
+import androidx.compose.material.icons.outlined.LocalFlorist
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import com.sinq.app.data.MahletRepository
 import com.sinq.app.model.MahletOrder
 import com.sinq.app.model.MahletSeason
@@ -38,12 +29,8 @@ import com.sinq.app.ui.common.EthiopianDate
 import com.sinq.app.ui.common.SectionHeader
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.reading.ReadingColumn
-import com.sinq.app.ui.reading.geezNumeral
 import com.sinq.app.ui.strings.LocalStrings
-import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
-import com.sinq.app.ui.theme.inReadingFont
-import com.sinq.app.ui.theme.sinqColors
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -90,59 +77,88 @@ fun MahletSeasonScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
         orders - sundays.toSet() - undated.toSet()
     }
 
+    val now = EthiopianDate.from(LocalDate.now()).let { it.month * 100 + it.day }
+    fun MahletOrder.at() = (month ?: 0) * 100 + (day ?: 0)
+    val nextId = sundays.firstOrNull { it.at() >= now }?.id
+    var restOpen by rememberSaveable { mutableStateOf(false) }
+    // From ኅዳር ፯ the season is over, and the next is the coming year's.
+    val begins = when {
+        now < 126 -> today.year
+        now > 306 -> today.year + 1
+        else -> null
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            SinqTopBar(
-                title = s.mahletTsige,
-                subtitle = s.mahletTsigeSubtitle(orders.size),
-                onBack = onBack,
-            )
-        },
+        topBar = { SinqTopBar(title = s.mahletTsige, subtitle = s.numeral(today.year), onBack = onBack) },
     ) { inner ->
         ReadingColumn(innerPadding = inner) {
-            if (sundays.isNotEmpty()) {
-                item(key = "hs") {
-                    Spacer(Modifier.height(Spacing.sm))
-                    SectionHeader(s.mahletTsigeThisYear(today.year))
+            begins?.let { year ->
+                item(key = "begins") {
                     Text(
-                        s.mahletTsigeThisYearBody,
-                        style = MaterialTheme.typography.labelSmall,
+                        s.seasonBegins("${s.ethMonths[0]} ${s.numeral(26)} ${s.numeral(year)}"),
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = Spacing.xs),
+                        modifier = Modifier.padding(vertical = Spacing.md),
                     )
-                }
-                items(sundays.size, key = { sundays[it].id }) { i ->
-                    SeasonOrderRow(sundays[i], appointed = true, onOpen = onOpen)
                 }
             }
-            if (rest.isNotEmpty()) {
-                item(key = "hr") {
-                    Spacer(Modifier.height(Spacing.lg))
-                    SectionHeader(s.mahletTsigeOtherYears)
-                    Text(
-                        s.mahletTsigeOtherYearsBody,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = Spacing.xs),
-                    )
+            if (sundays.isNotEmpty()) {
+                item(key = "hs") {
+                    SectionHeader(s.mahletTsigeThisYear(today.year), Modifier.padding(top = Spacing.sm, bottom = Spacing.sm))
                 }
-                items(rest.size, key = { rest[it].id }) { i ->
-                    SeasonOrderRow(rest[i], appointed = false, onOpen = onOpen)
+                items(sundays.size, key = { sundays[it].id }) { i ->
+                    val order = sundays[i]
+                    GroupedRow(first = i == 0, last = i == sundays.lastIndex) {
+                        ListRow(
+                            title = order.date(s),
+                            subtitle = when {
+                                order.id == nextId -> s.nextOne
+                                order.at() < now -> s.passedOne
+                                else -> null
+                            },
+                            leadingIcon = if (order.at() < now) Icons.Outlined.CheckCircle else Icons.Outlined.LocalFlorist,
+                            leadingTint = if (order.id == nextId) null else MaterialTheme.colorScheme.onSurfaceVariant,
+                            onClick = { onOpen(order.id) },
+                        )
+                    }
                 }
             }
             if (undated.isNotEmpty()) {
                 item(key = "hu") {
-                    Spacer(Modifier.height(Spacing.lg))
-                    SectionHeader(s.mahletUndated)
-                }
-                items(undated.size, key = { undated[it].id }) { i ->
-                    SeasonOrderRow(undated[i], appointed = false, onOpen = onOpen)
+                    SectionHeader(s.mahletUndated, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm))
+                    RowGroup(undated.map { order -> { NavRow(order.feast, { onOpen(order.id) }) } })
                 }
             }
-            item { Spacer(Modifier.height(Spacing.huge)) }
+            if (rest.isNotEmpty()) {
+                item(key = "hr") {
+                    CollapsibleHeader(
+                        s.seasonOtherDays, restOpen, { restOpen = !restOpen },
+                        Modifier.padding(top = Spacing.lg), badge = s.numeral(rest.size),
+                    )
+                    if (restOpen) Text(
+                        s.mahletTsigeOtherYearsBody,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = Spacing.sm),
+                    )
+                }
+                if (restOpen) items(rest.size, key = { rest[it].id }) { i ->
+                    GroupedRow(first = i == 0, last = i == rest.lastIndex) { NavRow(rest[i].date(s), { onOpen(rest[i].id) }) }
+                }
+            }
         }
     }
+}
+
+/**
+ * The day, said once. The books title these "አመ ፰ ለጥቅምት (ጥቅምት ፰ እሑድ ሲውል)";
+ * what follows a dash is the feast kept that day, and it stays.
+ */
+private fun MahletOrder.date(s: com.sinq.app.ui.strings.Strings): String {
+    val month = month?.let { s.ethMonths.getOrNull(it - 1) } ?: return feast
+    val named = feast.substringAfter(" - ", "").trim()
+    return listOf("$month ${s.numeral(day ?: return feast)}", named).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
 /**
@@ -161,65 +177,3 @@ private val SEASON_MONTHS = listOf(1, 2, 3, 0)
 /** The Gregorian date an Ethiopian day falls on, or null if the year has no such day. */
 private fun gregorianOf(year: Int, month: Int, day: Int): LocalDate? =
     runCatching { EthiopianDate(year, month, day).toGregorian() }.getOrNull()
-
-/** One dated order: its day, its feast, and whether the year appoints it. */
-@Composable
-private fun SeasonOrderRow(order: MahletOrder, appointed: Boolean, onOpen: (String) -> Unit) {
-    val s = LocalStrings.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .then(
-                if (appointed) Modifier
-                    .padding(vertical = Spacing.xxs)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.surface)
-                else Modifier,
-            )
-            .clickable { onOpen(order.id) }
-            .padding(horizontal = if (appointed) Spacing.md else 0.dp, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            order.day?.let { geezNumeral(it) }.orEmpty(),
-            style = MaterialTheme.typography.titleMedium.inReadingFont(),
-            color = if (appointed) sinqColors.arke else MaterialTheme.colorScheme.secondary,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            modifier = Modifier.width(32.dp),
-        )
-        Spacer(Modifier.width(Spacing.md))
-        Column(Modifier.weight(1f)) {
-            // The feast, not the month. Thirty-three of these rows read
-            // "ጥቅምት · ፲፯ ክፍል" and nothing else, told apart only by the numeral
-            // in the day column — a wall rather than a list.
-            Text(
-                order.feast.ifBlank {
-                    order.month?.let { s.ethMonths.getOrNull(it - 1) }.orEmpty()
-                },
-                style = MaterialTheme.typography.titleSmall.inReadingFont(),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(Spacing.xxs))
-            Text(
-                listOfNotNull(
-                    order.month?.let { s.ethMonths.getOrNull(it - 1) },
-                    s.mahletParts(order.parts.size),
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(
-            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(IconSize.medium),
-        )
-    }
-}

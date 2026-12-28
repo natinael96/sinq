@@ -1,21 +1,42 @@
 package com.sinq.app.ui.journal
 
+import com.sinq.app.ui.common.SoftField
+import com.sinq.app.ui.common.SinqSheet
+import com.sinq.app.ui.theme.IconSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.sinq.app.ui.common.SinqPrimaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +57,71 @@ import kotlinx.coroutines.launch
 /** The shortest passphrase worth calling one. */
 internal const val MIN_PASSPHRASE = 4
 
+/** One passphrase field: hidden until asked for, its fault named beneath it. */
+@Composable
+private fun PassphraseField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    error: String?,
+    modifier: Modifier = Modifier,
+    onDone: () -> Unit = {},
+) {
+    val s = LocalStrings.current
+    var shown by remember { mutableStateOf(false) }
+    Column {
+        SoftField(
+            value, onChange, label, modifier.fillMaxWidth(), leadingIcon = null, isError = error != null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onDone() }),
+            visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+            trailing = {
+                IconButton(onClick = { shown = !shown }) {
+                    Icon(
+                        if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        if (shown) s.hidePassphrase else s.showPassphrase,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+        )
+        if (error != null) Text(
+            error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(start = Spacing.md, top = Spacing.xs).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
+
+/** The field and the check behind it, wherever the existing passphrase is asked for. */
+@Composable
+private fun PassphraseCheck(act: String, modifier: Modifier = Modifier, onVerified: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val s = LocalStrings.current
+    val focus = remember { FocusRequester() }
+    var passphrase by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    var verifying by remember { mutableStateOf(false) }
+    fun check() {
+        if (passphrase.isEmpty() || verifying) return
+        scope.launch {
+            verifying = true
+            try { if (JournalLock.verify(context, passphrase)) onVerified() else wrong = true }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { wrong = true }
+            finally { verifying = false }
+        }
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+        PassphraseField(
+            passphrase, { passphrase = it; wrong = false }, s.passphraseLabel, if (wrong) s.passphraseWrong else null,
+            Modifier.focusRequester(focus), onDone = ::check,
+        )
+        SinqPrimaryButton(onClick = ::check, enabled = passphrase.isNotEmpty() && !verifying, modifier = Modifier.fillMaxWidth()) { Text(act) }
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
+
 /**
  * Stands in front of the journal until the passphrase is given.
  *
@@ -45,109 +131,60 @@ internal const val MIN_PASSPHRASE = 4
  */
 @Composable
 fun JournalLockGate(s: Strings, onUnlocked: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var passphrase by remember { mutableStateOf("") }
-    var wrong by remember { mutableStateOf(false) }
-    var verifying by remember { mutableStateOf(false) }
-
     Column(
-        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Spacing.screen),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Spacing.screen),
+        verticalArrangement = Arrangement.Bottom,
     ) {
-        Text(s.journalLockTitle, style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(Spacing.sm))
+        Icon(Icons.Outlined.Lock, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(IconSize.large))
         Text(
-            s.journalLockPrompt,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            s.journalLockPrompt, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(top = Spacing.md, bottom = Spacing.xl),
         )
-        Spacer(Modifier.height(Spacing.lg))
-        OutlinedTextField(
-            value = passphrase,
-            onValueChange = { passphrase = it; wrong = false },
-            singleLine = true,
-            label = { Text(s.passphraseLabel) },
-            isError = wrong,
-            supportingText = if (wrong) ({ Text(s.passphraseWrong) }) else null,
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(Spacing.md))
-        Button(
-            onClick = {
-                scope.launch {
-                    verifying = true
-                    try { if (JournalLock.verify(context, passphrase)) onUnlocked() else wrong = true }
-                    catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                    catch (_: Exception) { wrong = true }
-                    finally { verifying = false }
-                }
-            },
-            enabled = passphrase.isNotEmpty() && !verifying,
-        ) { Text(s.unlockAction) }
+        PassphraseCheck(s.unlockAction, onVerified = onUnlocked)
     }
 }
 
 /**
- * Set, change, or clear the passphrase.
+ * Set or change the passphrase.
  *
- * The no-recovery warning is shown at the moment of setting, not buried in a
- * help page: this is the only point where the person can still decide to pick
- * something they will remember.
+ * The no-recovery warning comes before the fields, not in a help page: this is
+ * the only point where the person can still decide to pick something they will
+ * remember.
  */
 @Composable
-fun PassphraseDialog(
-    s: Strings = LocalStrings.current,
-    onDismiss: () -> Unit,
-    onSet: (String) -> Unit,
-) {
+fun PassphraseSheet(onDismiss: () -> Unit, onSet: (String) -> Unit) {
+    val s = LocalStrings.current
     var passphrase by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
-    val tooShort = passphrase.isNotEmpty() && passphrase.length < MIN_PASSPHRASE
-    val mismatch = confirm.isNotEmpty() && confirm != passphrase
-    val valid = passphrase.length >= MIN_PASSPHRASE && confirm == passphrase
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(s.journalSetPassphrase) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    value = passphrase,
-                    onValueChange = { passphrase = it },
-                    singleLine = true,
-                    label = { Text(s.passphraseLabel) },
-                    isError = tooShort,
-                    supportingText = if (tooShort) ({ Text(s.passphraseTooShort) }) else null,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                OutlinedTextField(
-                    value = confirm,
-                    onValueChange = { confirm = it },
-                    singleLine = true,
-                    label = { Text(s.passphraseConfirmLabel) },
-                    isError = mismatch,
-                    supportingText = if (mismatch) ({ Text(s.passphraseMismatch) }) else null,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(Spacing.md))
+    var understood by remember { mutableStateOf(false) }
+    SinqSheet(s.journalSetPassphrase, onDismiss = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Text(s.passphraseNoRecovery, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            PassphraseField(
+                passphrase, { passphrase = it }, s.passphraseLabel,
+                s.passphraseTooShort.takeIf { passphrase.isNotEmpty() && passphrase.length < MIN_PASSPHRASE },
+            )
+            PassphraseField(
+                confirm, { confirm = it }, s.passphraseConfirmLabel,
+                s.passphraseMismatch.takeIf { confirm.isNotEmpty() && confirm != passphrase },
+            )
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(understood, role = Role.Checkbox) { understood = it },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(understood, onCheckedChange = null)
                 Text(
-                    s.passphraseNoRecovery,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+                    s.passphraseUnderstood, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = Spacing.md),
                 )
             }
-        },
-        confirmButton = {
-            SinqPrimaryButton(enabled = valid, onClick = { onSet(passphrase) }) { Text(s.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
-    )
+            SinqPrimaryButton(
+                onClick = { onSet(passphrase) },
+                enabled = understood && passphrase.length >= MIN_PASSPHRASE && confirm == passphrase,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(s.save) }
+        }
+    }
 }
 
 /**
@@ -155,54 +192,13 @@ fun PassphraseDialog(
  * something outside it — today, only the export.
  */
 @Composable
-fun PassphrasePrompt(
-    title: String,
-    body: String? = null,
-    s: Strings = LocalStrings.current,
-    onDismiss: () -> Unit,
-    onVerified: () -> Unit,
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var passphrase by remember { mutableStateOf("") }
-    var wrong by remember { mutableStateOf(false) }
-    var verifying by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                body?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(Spacing.sm))
-                }
-                OutlinedTextField(
-                    value = passphrase,
-                    onValueChange = { passphrase = it; wrong = false },
-                    singleLine = true,
-                    label = { Text(s.passphraseLabel) },
-                    isError = wrong,
-                    supportingText = if (wrong) ({ Text(s.passphraseWrong) }) else null,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            SinqPrimaryButton(
-                enabled = passphrase.isNotEmpty() && !verifying,
-                onClick = {
-                    scope.launch {
-                        verifying = true
-                        try { if (JournalLock.verify(context, passphrase)) onVerified() else wrong = true }
-                        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                        catch (_: Exception) { wrong = true }
-                        finally { verifying = false }
-                    }
-                },
-            ) { Text(s.continueAction) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
-    )
+fun PassphrasePrompt(title: String, body: String? = null, onDismiss: () -> Unit, onVerified: () -> Unit) {
+    val s = LocalStrings.current
+    SinqSheet(title, onDismiss = onDismiss) {
+        if (body != null) Text(
+            body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = Spacing.lg),
+        )
+        PassphraseCheck(s.continueAction, onVerified = onVerified)
+    }
 }

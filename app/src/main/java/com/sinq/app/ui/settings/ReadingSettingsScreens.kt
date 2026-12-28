@@ -2,77 +2,76 @@
 
 package com.sinq.app.ui.settings
 
-import androidx.compose.runtime.mutableIntStateOf
+import com.sinq.app.ui.theme.sinqColors
+import com.sinq.app.ui.theme.readingFontFamily
+import com.sinq.app.ui.theme.readingBodyStyle
+import com.sinq.app.ui.theme.inReadingFont
+import com.sinq.app.ui.theme.LocalReadingTextAlign
+import com.sinq.app.ui.theme.LocalReadingLineSpacing
+import com.sinq.app.ui.theme.LocalReadingFont
+import com.sinq.app.ui.strings.LocalStrings
+import com.sinq.app.ui.reading.ReadingColumn
+import com.sinq.app.ui.common.rememberUndo
+import com.sinq.app.ui.common.numeral
+import com.sinq.app.ui.common.SwitchBar
+import com.sinq.app.ui.common.SoftField
+import com.sinq.app.ui.common.SinqTopBar
+import com.sinq.app.ui.common.SinqSheet
+import com.sinq.app.ui.common.Sharing
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.common.PassageFormat
+import com.sinq.app.ui.common.Passage
+import com.sinq.app.ui.common.OverflowMenu
+import com.sinq.app.ui.common.MenuAction
+import com.sinq.app.ui.common.ListRow
+import com.sinq.app.ui.common.FontRow
+import com.sinq.app.ui.common.CopyFormat
+import com.sinq.app.ui.common.CollapsibleHeader
+import com.sinq.app.data.UserDataRepository
+import com.sinq.app.data.ScriptureRepository
+import com.sinq.app.data.ReadingMode
+import com.sinq.app.data.ReadingLineSpacing
+import com.sinq.app.data.ReadingFont
+import com.sinq.app.data.ReadingAlignment
+import com.sinq.app.data.MisbakLanguage
+import com.sinq.app.data.HighlightRepository
+import com.sinq.app.data.Citation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.produceState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Remove
 import com.sinq.app.ui.common.SinqPrimaryButton
 import com.sinq.app.ui.common.SinqStepperButton
-import androidx.compose.material.icons.outlined.FormatAlignCenter
-import androidx.compose.material.icons.outlined.FormatAlignJustify
-import androidx.compose.material.icons.automirrored.outlined.FormatAlignLeft
-import androidx.compose.material.icons.automirrored.outlined.FormatAlignRight
-import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.outlined.Church
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.FormatQuote
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.runtime.CompositionLocalProvider
 import com.sinq.app.ui.common.SinqCard
-import com.sinq.app.ui.common.SinqDivider
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,398 +81,199 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import com.sinq.app.data.SettingsRepository
-import com.sinq.app.data.PrayerLevel
-import com.sinq.app.data.ThemeChoice
-import com.sinq.app.data.HomeHorizonMode
-import com.sinq.app.ui.common.AgpeyaBottomBar
 import com.sinq.app.ui.common.NavRow
 import com.sinq.app.ui.common.SectionHeader
-import com.sinq.app.ui.common.Tab
 import com.sinq.app.ui.common.ToggleRow
-import com.sinq.app.ui.theme.LocalMotion
-import com.sinq.app.ui.theme.Motion
 import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Surface
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 
 
 
+/** ንባብ: a page that does not move while the choices under it change what it shows. */
 @Composable
-internal fun ReadingFontPicker(
-    selected: com.sinq.app.data.ReadingFont,
-    onSelect: (com.sinq.app.data.ReadingFont) -> Unit,
-) {
-    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        FONT_CHOICES.forEach { (choice, name) ->
-            val isSel = choice == selected
-            androidx.compose.material3.Surface(
-                modifier = Modifier.fillMaxWidth().selectable(selected = isSel, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { onSelect(choice) }),
-                shape = MaterialTheme.shapes.medium,
-                color = if (isSel) MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
-                else MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    if (isSel) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,
-                ),
+fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCopyFormat: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val undo = rememberUndo()
+    val s = LocalStrings.current
+    val font by SettingsRepository.readingFont(context).collectAsState(initial = ReadingFont.ABYSSINICA)
+    val steps = SettingsRepository.FONT_STEPS_SP
+    val step by SettingsRepository.fontStep(context).collectAsState(initial = SettingsRepository.DEFAULT_FONT_STEP)
+    val followSystem by SettingsRepository.followSystemFontScale(context).collectAsState(initial = false)
+    val twoPane by SettingsRepository.twoPaneReading(context).collectAsState(initial = true)
+    val spacing by SettingsRepository.readingLineSpacing(context).collectAsState(initial = ReadingLineSpacing.NORMAL)
+    val alignment by SettingsRepository.readingAlignment(context).collectAsState(initial = ReadingAlignment.LEFT)
+    val keepOn by SettingsRepository.keepScreenOn(context).collectAsState(initial = true)
+    val mode by SettingsRepository.readingMode(context).collectAsState(initial = ReadingMode.VERTICAL)
+    val misbak by SettingsRepository.misbakLanguage(context).collectAsState(initial = MisbakLanguage.GEEZ)
+    val dots by SettingsRepository.sinksarPunctuation(context).collectAsState(initial = true)
+    val size = steps[step.coerceIn(steps.indices)]
+    var more by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf<String?>(null) }
+    fun set(action: suspend () -> Unit) { scope.launch { action() } }
+
+    val spacings = listOf(
+        ReadingLineSpacing.COMPACT to s.lineCompact,
+        ReadingLineSpacing.NORMAL to s.lineNormal,
+        ReadingLineSpacing.RELAXED to s.lineRelaxed,
+    )
+    val alignments = listOf(
+        ReadingAlignment.LEFT to s.alignLeft,
+        ReadingAlignment.JUSTIFIED to s.alignJustified,
+        ReadingAlignment.CENTER to s.alignCenter,
+        ReadingAlignment.RIGHT to s.alignRight,
+    )
+    val sample = @Composable { gap: ReadingLineSpacing, align: ReadingAlignment, sp: Int, modifier: Modifier ->
+        CompositionLocalProvider(
+            LocalReadingFont provides readingFontFamily(font),
+            LocalReadingLineSpacing provides gap.multiplier,
+            LocalReadingTextAlign provides align.textAlign(),
+        ) {
+            Text(
+                s.readingPreviewText,
+                style = readingBodyStyle(sp),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+                modifier = modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(undo.host) },
+        topBar = {
+            SinqTopBar(
+                s.settingsGroupReading, onBack,
+                actions = {
+                    OverflowMenu(
+                        listOf(
+                            MenuAction(s.resetReader, Icons.Outlined.RestartAlt) {
+                                var restore: suspend () -> Unit = {}
+                                undo.run(s.resetReaderDone, undo = { restore() }) { restore = SettingsRepository.resetReadingPresentation(context) }
+                            },
+                        ),
+                    )
+                },
+            )
+        },
+    ) { inner ->
+        Column(Modifier.fillMaxSize().padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
+            SinqCard(
+                Modifier.widthIn(max = 640.dp).padding(horizontal = Spacing.screen, vertical = Spacing.xs),
+                contentPadding = PaddingValues(Spacing.lg),
+            ) { sample(spacing, alignment, size, Modifier) }
+            LazyColumn(
+                Modifier.weight(1f).widthIn(max = 640.dp),
+                contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xxl),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = name,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = FONT_SAMPLE,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontFamily = com.sinq.app.ui.theme.readingFontFamily(choice),
-                                fontSize = 17.sp,
-                                lineHeight = 26.sp,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (isSel) {
-                        Icon(
-                            Icons.Outlined.Check,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                        )
-                    }
+                item(key = "type") {
+                    SectionHeader(s.typographyHeader, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm))
+                    RowGroup(
+                        listOf(
+                            { NavRow(s.readingFontTitle, onOpenFonts, subtitle = fontLabel(font)) },
+                            {
+                                ListRow(s.fontSizeLabel) {
+                                    SinqStepperButton(Icons.Outlined.Remove, s.textSmaller, { set { SettingsRepository.setFontStep(context, step - 1) } }, enabled = step > 0)
+                                    Text(s.numeral(size), style = MaterialTheme.typography.titleMedium)
+                                    SinqStepperButton(Icons.Outlined.Add, s.textLarger, { set { SettingsRepository.setFontStep(context, step + 1) } }, enabled = step < steps.lastIndex)
+                                }
+                            },
+                            { ValueRow(s.lineSpacingLabel, spacings.first { it.first == spacing }.second) { choosing = "spacing" } },
+                        ),
+                    )
+                    SectionHeader(s.whileReading, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm))
+                    RowGroup(
+                        listOf(
+                            {
+                                ToggleRow(s.pageByPage, mode == ReadingMode.HORIZONTAL, {
+                                    set { SettingsRepository.setReadingMode(context, if (it) ReadingMode.HORIZONTAL else ReadingMode.VERTICAL) }
+                                })
+                            },
+                            { ToggleRow(s.keepScreenOn, keepOn, { set { SettingsRepository.setKeepScreenOn(context, it) } }) },
+                        ),
+                    )
+                    RowGroup(
+                        listOf { NavRow(s.copyFormatTitle, onOpenCopyFormat, subtitle = s.copyFormatSubtitle, leadingIcon = Icons.Outlined.ContentCopy) },
+                        Modifier.padding(top = Spacing.xl),
+                    )
+                    CollapsibleHeader(s.moreChoices, more, { more = !more }, Modifier.padding(top = Spacing.lg))
+                    if (more) RowGroup(
+                        listOf(
+                            { ValueRow(s.textAlignmentLabel, alignments.first { it.first == alignment }.second) { choosing = "alignment" } },
+                            {
+                                ToggleRow(s.followSystemFontScaleTitle, followSystem, { set { SettingsRepository.setFollowSystemFontScale(context, it) } }, subtitle = s.followSystemFontScaleSubtitle)
+                            },
+                            {
+                                ToggleRow(s.twoPaneReadingTitle, twoPane, { set { SettingsRepository.setTwoPaneReading(context, it) } }, subtitle = s.twoPaneReadingSubtitle)
+                            },
+                            {
+                                ToggleRow(s.sinksarPunctuation, dots, { set { SettingsRepository.setSinksarPunctuation(context, it) } }, subtitle = s.sinksarPunctuationDesc)
+                            },
+                            {
+                                Column(Modifier.padding(vertical = Spacing.md)) {
+                                    Text(s.misbakLanguageTitle, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                                    SwitchBar(
+                                        options = listOf(MisbakLanguage.GEEZ to s.wudaseLangGeez, MisbakLanguage.AMHARIC to s.wudaseLangAmharic),
+                                        selected = misbak,
+                                        onSelect = { set { SettingsRepository.setMisbakLanguage(context, it) } },
+                                        modifier = Modifier.padding(top = Spacing.sm),
+                                    )
+                                }
+                            },
+                        ),
+                    )
                 }
             }
         }
     }
+
+    // Each choice is shown doing what it does, on the same words.
+    @Composable
+    fun Choice(label: String, chosen: Boolean, picture: @Composable () -> Unit, onPick: () -> Unit) = Column(
+        Modifier.fillMaxWidth().selectable(selected = chosen, onClick = onPick).padding(vertical = Spacing.md),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.weight(1f))
+            if (chosen) Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(IconSize.medium))
+        }
+        picture()
+    }
+    if (choosing == "spacing") SinqSheet(s.lineSpacingLabel, onDismiss = { choosing = null }) {
+        RowGroup(
+            spacings.map { (value, label) ->
+                { Choice(label, value == spacing, { sample(value, alignment, 16, Modifier) }) { set { SettingsRepository.setReadingLineSpacing(context, value) } } }
+            },
+        )
+    }
+    if (choosing == "alignment") SinqSheet(s.textAlignmentLabel, onDismiss = { choosing = null }) {
+        RowGroup(
+            alignments.map { (value, label) ->
+                { Choice(label, value == alignment, { sample(spacing, value, 16, Modifier) }) { set { SettingsRepository.setReadingAlignment(context, value) } } }
+            },
+        )
+    }
 }
 
-/**
- * Backup and restore of the things the user can't recover: Journey history,
- * bookmarks, highlights, personal lists, custom hours, modes and settings. Written through the system file picker — the app has
- * no network access, so a backup is simply a file the user keeps.
- *
- * Import shows what the file holds and how much of it is new here BEFORE
- * anything is written, because a restore is not something to discover after
- * the fact.
- */
+private fun ReadingAlignment.textAlign(): TextAlign = when (this) {
+    ReadingAlignment.JUSTIFIED -> TextAlign.Justify
+    ReadingAlignment.LEFT -> TextAlign.Left
+    ReadingAlignment.RIGHT -> TextAlign.Right
+    ReadingAlignment.CENTER -> TextAlign.Center
+}
 
+/** A setting whose present value stands at the end of its row; a tap opens the choices. */
 @Composable
-fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCopyFormat: () -> Unit) {
-    val context = LocalContext.current
-    val action = com.sinq.app.ui.common.rememberUserAction()
-    val s = com.sinq.app.ui.strings.LocalStrings.current
-    val font by SettingsRepository.readingFont(context).collectAsState(initial = com.sinq.app.data.ReadingFont.ABYSSINICA)
-    val step by SettingsRepository.fontStep(context).collectAsState(initial = SettingsRepository.DEFAULT_FONT_STEP)
-    val followSystemFontScale by SettingsRepository.followSystemFontScale(context).collectAsState(initial = false)
-    val twoPaneReading by SettingsRepository.twoPaneReading(context).collectAsState(initial = true)
-    val lineSpacing by SettingsRepository.readingLineSpacing(context)
-        .collectAsState(initial = com.sinq.app.data.ReadingLineSpacing.NORMAL)
-    val readingAlignment by SettingsRepository.readingAlignment(context)
-        .collectAsState(initial = com.sinq.app.data.ReadingAlignment.LEFT)
-    val keepOn by SettingsRepository.keepScreenOn(context).collectAsState(initial = true)
-    val readingMode by SettingsRepository.readingMode(context)
-        .collectAsState(initial = com.sinq.app.data.ReadingMode.VERTICAL)
-    val misbak by SettingsRepository.misbakLanguage(context)
-        .collectAsState(initial = com.sinq.app.data.MisbakLanguage.GEEZ)
-    val sinksarpunctuation by SettingsRepository.sinksarPunctuation(context).collectAsState(initial = true)
-    val size = SettingsRepository.FONT_STEPS_SP[step.coerceIn(0, SettingsRepository.FONT_STEPS_SP.lastIndex)]
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { com.sinq.app.ui.common.SinqTopBar(s.settingsGroupReading, onBack) },
-    ) { inner ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(inner),
-            contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
-        ) {
-            item {
-                // Sacred Dynamic Manuscript Live Preview
-                CompositionLocalProvider(
-                    com.sinq.app.ui.theme.LocalReadingFont provides com.sinq.app.ui.theme.readingFontFamily(font),
-                    com.sinq.app.ui.theme.LocalReadingLineSpacing provides lineSpacing.multiplier,
-                    com.sinq.app.ui.theme.LocalReadingTextAlign provides when (readingAlignment) {
-                        com.sinq.app.data.ReadingAlignment.JUSTIFIED -> androidx.compose.ui.text.style.TextAlign.Justify
-                        com.sinq.app.data.ReadingAlignment.LEFT -> androidx.compose.ui.text.style.TextAlign.Left
-                        com.sinq.app.data.ReadingAlignment.RIGHT -> androidx.compose.ui.text.style.TextAlign.Right
-                        com.sinq.app.data.ReadingAlignment.CENTER -> androidx.compose.ui.text.style.TextAlign.Center
-                    },
-                ) {
-                    androidx.compose.material3.Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(Spacing.lg)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("☩ ", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
-                                    Text(
-                                        s.readingPreview,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                    )
-                                }
-                                Text(
-                                    "${com.sinq.app.ui.settings.fontLabel(font)} · ${size}sp",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(Modifier.height(Spacing.sm))
-                            Text(
-                                s.readingPreviewText,
-                                style = com.sinq.app.ui.theme.readingBodyStyle(size),
-                                color = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(Spacing.lg))
-
-                // Group 1: Typography & Formatting
-                SectionHeader(s.typographyHeader)
-                SinqCard(
-                    contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
-                ) {
-                    NavRow(
-                        title = s.readingFontTitle,
-                        onClick = onOpenFonts,
-                        subtitle = com.sinq.app.ui.settings.fontLabel(font),
-                        leadingIcon = Icons.Outlined.TextFields,
-                    )
-                    SinqDivider(modifier = Modifier.padding(vertical = Spacing.xs))
-
-                    // Font size stepper
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.xs),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(s.fontSizeLabel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                            Text("${size}sp", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SinqStepperButton(
-                                icon = Icons.Outlined.Remove,
-                                contentDescription = null,
-                                onClick = { action.run { SettingsRepository.setFontStep(context, step - 1) } },
-                                enabled = step > 0,
-                            )
-                            Spacer(Modifier.width(Spacing.md))
-                            SinqStepperButton(
-                                icon = Icons.Outlined.Add,
-                                contentDescription = null,
-                                onClick = { action.run { SettingsRepository.setFontStep(context, step + 1) } },
-                                enabled = step < SettingsRepository.FONT_STEPS_SP.lastIndex,
-                            )
-                        }
-                    }
-                    SinqDivider(modifier = Modifier.padding(vertical = Spacing.xs))
-
-                    ToggleRow(
-                        s.followSystemFontScaleTitle,
-                        followSystemFontScale,
-                        { action.run { SettingsRepository.setFollowSystemFontScale(context, it) } },
-                        subtitle = s.followSystemFontScaleSubtitle,
-                    )
-                    SinqDivider(modifier = Modifier.padding(vertical = Spacing.xs))
-
-                    ToggleRow(
-                        s.twoPaneReadingTitle,
-                        twoPaneReading,
-                        { action.run { SettingsRepository.setTwoPaneReading(context, it) } },
-                        subtitle = s.twoPaneReadingSubtitle,
-                    )
-                    SinqDivider(modifier = Modifier.padding(vertical = Spacing.xs))
-
-                    // Line spacing
-                    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
-                        Text(s.lineSpacingLabel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                        Spacer(Modifier.height(Spacing.xs))
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            val choices = listOf(
-                                com.sinq.app.data.ReadingLineSpacing.COMPACT to s.lineCompact,
-                                com.sinq.app.data.ReadingLineSpacing.NORMAL to s.lineNormal,
-                                com.sinq.app.data.ReadingLineSpacing.RELAXED to s.lineRelaxed,
-                            )
-                            choices.forEachIndexed { index, (choice, label) ->
-                                SegmentedButton(
-                                    selected = lineSpacing == choice,
-                                    onClick = { action.run { SettingsRepository.setReadingLineSpacing(context, choice) } },
-                                    shape = SegmentedButtonDefaults.itemShape(index, choices.size),
-                                    icon = {},
-                                ) { Text(label, maxLines = 1) }
-                            }
-                        }
-                    }
-                    SinqDivider(modifier = Modifier.padding(vertical = Spacing.xs))
-
-                    // Text Alignment
-                    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
-                        Text(s.textAlignmentLabel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                        Spacer(Modifier.height(Spacing.xs))
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            val choices = listOf(
-                                Triple(com.sinq.app.data.ReadingAlignment.JUSTIFIED, Icons.Outlined.FormatAlignJustify, s.alignJustified),
-                                Triple(com.sinq.app.data.ReadingAlignment.LEFT, Icons.AutoMirrored.Outlined.FormatAlignLeft, s.alignLeft),
-                                Triple(com.sinq.app.data.ReadingAlignment.RIGHT, Icons.AutoMirrored.Outlined.FormatAlignRight, s.alignRight),
-                                Triple(com.sinq.app.data.ReadingAlignment.CENTER, Icons.Outlined.FormatAlignCenter, s.alignCenter),
-                            )
-                            choices.forEachIndexed { index, (choice, icon, description) ->
-                                SegmentedButton(
-                                    selected = readingAlignment == choice,
-                                    onClick = { action.run { SettingsRepository.setReadingAlignment(context, choice) } },
-                                    shape = SegmentedButtonDefaults.itemShape(index, choices.size),
-                                    icon = {},
-                                ) {
-                                    Icon(icon, contentDescription = description)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(Spacing.lg))
-
-                // Group 2: Reading Behavior & Display
-                SectionHeader(s.readingBehaviourHeader)
-                SinqCard(
-                    contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
-                        Text(
-                            s.pageStyleTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            val modes = listOf(
-                                com.sinq.app.data.ReadingMode.VERTICAL to s.readingModeVertical,
-                                com.sinq.app.data.ReadingMode.HORIZONTAL to s.readingModeHorizontal,
-                            )
-                            modes.forEachIndexed { index, (mode, label) ->
-                                SegmentedButton(
-                                    selected = readingMode == mode,
-                                    onClick = { action.run { SettingsRepository.setReadingMode(context, mode) } },
-                                    shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                                    icon = {},
-                                ) { Text(label, maxLines = 1) }
-                            }
-                        }
-                    }
-                    SinqDivider(modifier = Modifier.padding(vertical = Spacing.xs))
-
-                    ToggleRow(
-                        s.keepScreenOn,
-                        keepOn,
-                        { action.run { SettingsRepository.setKeepScreenOn(context, it) } },
-                        subtitle = s.keepScreenOnDesc,
-                    )
-                    SinqDivider(modifier = Modifier.padding(vertical = Spacing.xs))
-
-                    ToggleRow(
-                        s.sinksarPunctuation,
-                        sinksarpunctuation,
-                        { action.run { SettingsRepository.setSinksarPunctuation(context, it) } },
-                        subtitle = s.sinksarPunctuationDesc,
-                    )
-                    SinqDivider(modifier = Modifier.padding(vertical = Spacing.xs))
-
-                    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
-                        Text(
-                            s.misbakLanguageTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            val langs = listOf(
-                                com.sinq.app.data.MisbakLanguage.GEEZ to s.wudaseLangGeez,
-                                com.sinq.app.data.MisbakLanguage.AMHARIC to s.wudaseLangAmharic,
-                            )
-                            langs.forEachIndexed { index, (lang, label) ->
-                                SegmentedButton(
-                                    selected = misbak == lang,
-                                    onClick = { action.run { SettingsRepository.setMisbakLanguage(context, lang) } },
-                                    shape = SegmentedButtonDefaults.itemShape(index, langs.size),
-                                    icon = {},
-                                ) { Text(label, maxLines = 1) }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(Spacing.lg))
-
-                // Group 3: Sharing
-                SectionHeader(s.sharingHeader)
-                SinqCard(
-                    contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs),
-                ) {
-                    NavRow(
-                        title = s.copyFormatTitle,
-                        subtitle = s.copyFormatSubtitle,
-                        onClick = onOpenCopyFormat,
-                        leadingIcon = Icons.Outlined.ContentCopy,
-                    )
-                }
-
-                Spacer(Modifier.height(Spacing.lg))
-
-                // Reset button with icon
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    TextButton(
-                        enabled = !action.busy,
-                        onClick = { action.run { SettingsRepository.resetReadingPresentation(context) } },
-                    ) {
-                        Icon(
-                            Icons.Outlined.RestartAlt,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.secondary,
-                        )
-                        Spacer(Modifier.width(Spacing.xs))
-                        Text(
-                            s.resetReader,
-                            color = MaterialTheme.colorScheme.secondary,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(Spacing.xl))
-            }
-        }
+internal fun ValueRow(title: String, value: String, modifier: Modifier = Modifier, subtitle: String? = null, onClick: () -> Unit) {
+    ListRow(title, modifier.heightIn(min = 56.dp), subtitle = subtitle, onClick = onClick) {
+        Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
     }
 }
 
@@ -481,159 +281,149 @@ fun ReadingSettingsScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenCop
  * ቅዳና አጋራ — what travels with a verse when it leaves.
  *
  * Olive Tree and Logos both make this the reader's choice and remember it. A
- * live sample sits at the top, so the switches are read against the thing they
- * change rather than against their own labels.
+ * live sample stands above the switches, taken from what was last read, so
+ * they are read against the thing they change rather than their own labels.
  */
 @Composable
 fun CopyFormatScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val s = com.sinq.app.ui.strings.LocalStrings.current
-    val format by SettingsRepository.copyFormat(context)
-        .collectAsState(initial = com.sinq.app.ui.common.CopyFormat())
+    val s = LocalStrings.current
+    val format by SettingsRepository.copyFormat(context).collectAsState(initial = CopyFormat())
     val names by SettingsRepository.highlightNames(context).collectAsState(initial = emptyMap())
-    var editing by remember { mutableStateOf<String?>(null) }
-
-    val sample = com.sinq.app.ui.common.Passage(
-        verses = listOf(38 to "ወደ ቤትም ሲገቡ ማርታ የምትባል አንዲት ሴት በቤቷ ተቀበለችው።"),
-        citation = "የሉቃስ ወንጌል ፲፥፴፰",
-        edition = s.amharicEdition,
-    )
+    var naming by rememberSaveable { mutableStateOf(false) }
+    val sample by produceState(
+        Passage(
+            verses = listOf(38 to "ወደ ቤትም ሲገቡ ማርታ የምትባል አንዲት ሴት በቤቷ ተቀበለችው።"),
+            citation = "የሉቃስ ወንጌል ፲፥፴፰",
+            edition = s.amharicEdition,
+        ),
+    ) { lastReadPassage(context, s)?.let { value = it } }
+    fun set(next: CopyFormat) { scope.launch { SettingsRepository.setCopyFormat(context, next) } }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { com.sinq.app.ui.common.SinqTopBar(s.copyFormatTitle, onBack) },
+        topBar = { SinqTopBar(s.copyFormatTitle, onBack) },
     ) { inner ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(inner),
-            contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
-        ) {
-            item {
-                SinqCard(contentPadding = PaddingValues(16.dp), accented = true) {
-                    Text(
-                        com.sinq.app.ui.common.PassageFormat.text(sample, format),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Spacer(Modifier.height(Spacing.lg))
-                SectionHeader(s.copyOptionsHeader)
-                SinqCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
-                    ToggleRow(
-                        s.copyVerseNumbers,
-                        format.verseNumbers,
-                        { scope.launch { SettingsRepository.setCopyFormat(context, format.copy(verseNumbers = it)) } },
-                    )
-                    SinqDivider()
-                    ToggleRow(
-                        s.copyReference,
-                        format.reference,
-                        { scope.launch { SettingsRepository.setCopyFormat(context, format.copy(reference = it)) } },
-                    )
-                    SinqDivider()
-                    ToggleRow(
-                        s.copyEdition,
-                        format.edition,
-                        { scope.launch { SettingsRepository.setCopyFormat(context, format.copy(edition = it)) } },
-                        subtitle = s.amharicEdition,
-                    )
-                    SinqDivider()
-                    ToggleRow(
-                        s.copyAppAttribution,
-                        format.appAttribution,
-                        { scope.launch { SettingsRepository.setCopyFormat(context, format.copy(appAttribution = it)) } },
-                        subtitle = s.copyAppAttributionSubtitle,
-                    )
-                }
+        Column(Modifier.fillMaxSize().padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
+            SinqCard(
+                Modifier.widthIn(max = 640.dp).padding(horizontal = Spacing.screen, vertical = Spacing.xs),
+                onClick = { Sharing.copy(context, PassageFormat.text(sample, format), s) },
+                contentPadding = PaddingValues(Spacing.lg),
+            ) {
                 Text(
-                    s.copySignatureNote,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                    PassageFormat.text(sample, format),
+                    style = MaterialTheme.typography.bodyLarge.inReadingFont(),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.height(Spacing.lg))
-                SectionHeader(s.highlightNamesTitle)
-                SinqCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
-                    val colorKeys = com.sinq.app.data.HighlightRepository.COLOR_KEYS
-                    colorKeys.forEachIndexed { index, key ->
-                        if (index > 0) SinqDivider()
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                Modifier.size(24.dp).background(
-                                    com.sinq.app.ui.theme.sinqColors.highlight(key),
-                                    CircleShape,
-                                )
-                            )
-                            Spacer(Modifier.width(Spacing.md))
+                Text(
+                    s.tapToCopy,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.padding(top = Spacing.sm),
+                )
+            }
+            LazyColumn(
+                Modifier.weight(1f).widthIn(max = 640.dp),
+                contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xxl),
+            ) {
+                item {
+                    SectionHeader(s.goesWithVerse, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm))
+                    RowGroup(
+                        listOf(
+                            { ToggleRow(s.copyVerseNumbers, format.verseNumbers, { set(format.copy(verseNumbers = it)) }) },
+                            { ToggleRow(s.copyReference, format.reference, { set(format.copy(reference = it)) }) },
+                            { ToggleRow(s.copyEdition, format.edition, { set(format.copy(edition = it)) }, subtitle = s.amharicEdition) },
+                            { ToggleRow(s.copyAppAttribution, format.appAttribution, { set(format.copy(appAttribution = it)) }, subtitle = s.copyAppAttributionSubtitle) },
+                        ),
+                    )
+                    Text(
+                        s.copySignatureNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.sm),
+                    )
+                    RowGroup(
+                        listOf {
                             NavRow(
-                                title = names[key]?.takeIf { it.isNotBlank() } ?: s.highlightColor(key),
-                                subtitle = s.highlightColor(key),
-                                onClick = { editing = key },
-                                modifier = Modifier.weight(1f),
+                                s.highlightNamesTitle, { naming = true },
+                                subtitle = HighlightRepository.COLOR_KEYS.joinToString("፣ ") { key -> names[key]?.takeIf { it.isNotBlank() } ?: s.highlightColor(key) },
+                                leadingIcon = Icons.Outlined.Palette,
                             )
-                        }
-                    }
+                        },
+                        Modifier.padding(top = Spacing.md),
+                    )
                 }
-                Spacer(Modifier.height(Spacing.xl))
             }
         }
     }
+    if (naming) HighlightNamesSheet { naming = false }
+}
 
-    val editKey = editing
-    if (editKey != null) {
-        var text by remember(editKey) { mutableStateOf(names[editKey].orEmpty()) }
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            title = { Text(s.highlightColor(editKey)) },
-            text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    label = { Text(s.highlightNameFor) },
+/** The verse the reader was last at, set as it would be shared. */
+private suspend fun lastReadPassage(context: android.content.Context, s: com.sinq.app.ui.strings.Strings): Passage? = runCatching {
+    val at = UserDataRepository.readerPosition(context, UserDataRepository.LAST_SCRIPTURE) ?: return null
+    if (at.sectionId == "psalms") {
+        val text = ScriptureRepository.psalms(context, geez = false).find { it.number == at.index }?.verses?.firstOrNull() ?: return null
+        return Passage(verses = listOf(1 to text), citation = Citation.of(s.psalmName, at.index, 1, 1), edition = s.amharicEdition)
+    }
+    val verse = at.offset.coerceAtLeast(1)
+    val text = ScriptureRepository.passage(context, at.sectionId, at.index, verse, verse)?.firstOrNull()?.text ?: return null
+    val name = ScriptureRepository.bookNames(context)[at.sectionId] ?: return null
+    Passage(verses = listOf(verse to text), citation = Citation.of(name, at.index, verse, verse), edition = s.amharicEdition)
+}.getOrNull()
+
+/** What each highlight colour is called. Written as it is typed; empty goes back to the colour's own name. */
+@Composable
+internal fun HighlightNamesSheet(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val s = LocalStrings.current
+    val stored by SettingsRepository.highlightNames(context).collectAsState(initial = null)
+    SinqSheet(s.highlightNamesTitle, onDismiss = onDismiss) {
+        val names = stored ?: return@SinqSheet
+        HighlightRepository.COLOR_KEYS.forEach { key ->
+            var text by rememberSaveable(key) { mutableStateOf(names[key].orEmpty()) }
+            Row(Modifier.fillMaxWidth().padding(bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(24.dp).background(sinqColors.highlight(key).copy(alpha = 1f), CircleShape))
+                Spacer(Modifier.width(Spacing.md))
+                SoftField(
+                    text,
+                    { text = it; scope.launch { SettingsRepository.setHighlightName(context, key, it) } },
+                    s.highlightColor(key), Modifier.weight(1f), leadingIcon = null,
                 )
-            },
-            confirmButton = {
-                SinqPrimaryButton(onClick = {
-                    scope.launch { SettingsRepository.setHighlightName(context, editKey, text) }
-                    editing = null
-                }) { Text(s.save) }
-            },
-            dismissButton = { Row {
-                TextButton(onClick = { scope.launch { SettingsRepository.setHighlightName(context, editKey, ""); editing = null } }) { Text(s.resetLayout) }
-                TextButton(onClick = { editing = null }) { Text(s.cancel) }
-            } },
-        )
+            }
+        }
+        SinqPrimaryButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(s.doneLabel) }
     }
 }
 
-/** Prayer content and structure, without notification behavior. */
-
+/** የንባብ ፊደል: the sample is the row, and a tap changes it at once. */
 @Composable
 fun ReadingFontScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val s = com.sinq.app.ui.strings.LocalStrings.current
-    val selected by SettingsRepository.readingFont(context).collectAsState(initial = com.sinq.app.data.ReadingFont.ABYSSINICA)
+    val s = LocalStrings.current
+    val selected by SettingsRepository.readingFont(context).collectAsState(initial = ReadingFont.ABYSSINICA)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { com.sinq.app.ui.common.SinqTopBar(s.readingFontTitle, onBack) },
+        topBar = { SinqTopBar(s.readingFontTitle, onBack) },
     ) { inner ->
-        Column(Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.md)) {
-            ReadingFontPicker(selected) { scope.launch { SettingsRepository.setReadingFont(context, it) } }
+        ReadingColumn(innerPadding = inner) {
+            item {
+                RowGroup(
+                    ReadingFont.entries.map { font ->
+                        { FontRow(font, font == selected) { scope.launch { SettingsRepository.setReadingFont(context, font) } } }
+                    },
+                    Modifier.padding(top = Spacing.xs),
+                )
+                Text(
+                    s.fontReadingOnly,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(Spacing.md),
+                )
+            }
         }
     }
 }
-
-/**
- * The day as it will actually be experienced.
- *
- * Six notification channels and two lists of custom reminders each arm
- * themselves behind their own switch, and until now no screen showed the
- * result — so a reminder set inside quiet hours was armed, silent, and
- * indistinguishable from one that worked. Every row here is derived from
- * settings that already exist; nothing on this page arms anything new.
- */

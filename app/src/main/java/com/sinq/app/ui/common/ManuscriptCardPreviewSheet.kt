@@ -1,64 +1,33 @@
 package com.sinq.app.ui.common
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CropSquare
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.StayCurrentPortrait
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sinq.app.ui.strings.LocalStrings
-import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
 
 /**
- * Live interactive preview sheet for sharing liturgical verse manuscript cards.
- * Provides a live WYSIWYG preview of the card with an English aspect-ratio
- * toggle: "Square (1:1)" vs "Story (9:16)".
+ * Sharing a passage: the picture as it will leave, on one of three grounds, or
+ * the words alone. A passage too long for one picture is shown, and shared, as two.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ManuscriptCardPreviewSheet(
     passage: Passage,
@@ -67,158 +36,57 @@ fun ManuscriptCardPreviewSheet(
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var selectedRatio by remember { mutableStateOf(CardAspectRatio.SQUARE) }
-
-    val bitmap: Bitmap = remember(passage, format, selectedRatio) {
-        ManuscriptCardGenerator.renderBitmap(passage, format, selectedRatio)
+    var look by rememberSaveable { mutableStateOf(CardLook.GREEN) }
+    var ratio by rememberSaveable { mutableStateOf(CardAspectRatio.SQUARE) }
+    val parts = remember(passage, format, ratio) { ManuscriptCardGenerator.parts(passage, format, ratio) }
+    val pictures = remember(parts, look) {
+        parts.map { ManuscriptCardGenerator.renderBitmap(it, format, ratio, look).asImageBitmap() }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.screen)
-                .padding(bottom = Spacing.huge),
-            horizontalAlignment = Alignment.CenterHorizontally,
+    SinqSheet(s.shareAction, onDismiss) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Header: Title & Close
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Outlined.AutoStories,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(IconSize.medium),
-                    )
-                    Spacer(Modifier.width(Spacing.sm))
-                    Text(
-                        text = s.shareCardAction,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        Icons.Outlined.Close,
-                        contentDescription = s.dismiss,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(Spacing.sm))
-
-            // Aspect Ratio Selector: Square (1:1) vs Story (9:16)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(vertical = Spacing.xs),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        CardAspectRatio.entries.forEach { ratio ->
-                            val isSelected = ratio == selectedRatio
-                            val bg = if (isSelected) MaterialTheme.colorScheme.secondary else androidx.compose.ui.graphics.Color.Transparent
-                            val fg = if (isSelected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-                            val icon = if (ratio == CardAspectRatio.SQUARE) Icons.Outlined.CropSquare else Icons.Outlined.StayCurrentPortrait
-
-                            Row(
-                                modifier = Modifier
-                                    .clip(MaterialTheme.shapes.small)
-                                    .background(bg)
-                                    .clickable { selectedRatio = ratio }
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(
-                                    icon,
-                                    contentDescription = null,
-                                    tint = fg,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = ratio.label,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    ),
-                                    color = fg,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(Spacing.md))
-
-            // Live Card Preview Frame
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 340.dp),
-                contentAlignment = Alignment.Center,
-            ) {
+            pictures.forEach { picture ->
                 Image(
-                    bitmap = bitmap.asImageBitmap(),
-                    contentDescription = s.shareCardAction,
-                    modifier = Modifier
-                        .heightIn(max = 340.dp)
-                        .aspectRatio(
-                            if (selectedRatio == CardAspectRatio.STORY) 9f / 16f else 1f,
-                            matchHeightConstraintsFirst = true,
-                        )
-                        .shadow(8.dp, MaterialTheme.shapes.small)
-                        .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f), MaterialTheme.shapes.small)
-                        .clip(MaterialTheme.shapes.small),
+                    picture, contentDescription = PassageFormat.heading(passage),
+                    modifier = Modifier.weight(1f, fill = false).heightIn(max = 340.dp)
+                        .aspectRatio(picture.width.toFloat() / picture.height, matchHeightConstraintsFirst = pictures.size == 1)
+                        .clip(MaterialTheme.shapes.medium),
                 )
             }
-
-            Spacer(Modifier.height(Spacing.lg))
-
-            // Action: Share Image Button
-            Button(
-                onClick = {
-                    ManuscriptCardGenerator.shareCard(context, passage, format, selectedRatio, s)
+        }
+        if (parts.size > 1) Text(
+            s.shareSplit, Modifier.padding(top = Spacing.sm),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            listOf(CardLook.GREEN to s.lookGreen, CardLook.PARCHMENT to s.lookParchment, CardLook.BLACK to s.lookBlack).forEach { (value, name) ->
+                SelectPill(name, look == value, { look = value }, Modifier.weight(1f))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            listOf(CardAspectRatio.SQUARE to s.shapeSquare, CardAspectRatio.STORY to s.shapeTall).forEach { (value, name) ->
+                SelectPill(name, ratio == value, { ratio = value }, Modifier.weight(1f))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.xl), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            SinqSoftButton(
+                {
+                    Sharing.share(context, PassageFormat.text(passage, format), PassageFormat.heading(passage), s)
                     onDismiss()
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight()
-                    .heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondary,
-                    contentColor = MaterialTheme.colorScheme.onSecondary,
-                ),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Icon(
-                    Icons.Outlined.Share,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(Spacing.sm))
-                Text(
-                    text = s.shareCardAction,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                )
-            }
+                Modifier.weight(1f),
+            ) { Text(s.asText) }
+            SinqPrimaryButton(
+                {
+                    ManuscriptCardGenerator.shareCards(context, parts, format, ratio, look, s)
+                    onDismiss()
+                },
+                Modifier.weight(1f),
+            ) { Text(if (parts.size > 1) s.sharePictures else s.sharePicture) }
         }
     }
 }

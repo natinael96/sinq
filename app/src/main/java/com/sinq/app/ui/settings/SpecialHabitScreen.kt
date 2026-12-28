@@ -1,67 +1,34 @@
 package com.sinq.app.ui.settings
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Lock
+import java.time.LocalDateTime
+import com.sinq.app.ui.reading.ReadingColumn
+import com.sinq.app.ui.common.rememberUndo
+import com.sinq.app.ui.common.SwipeToRemove
+import com.sinq.app.ui.common.SectionHeader
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.common.PageActions
+import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.common.GroupedRow
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import com.sinq.app.ui.common.SinqDestructiveButton
-import com.sinq.app.ui.common.SinqSoftButton
 import com.sinq.app.ui.common.SinqPrimaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.sinq.app.data.SettingsRepository
 import com.sinq.app.model.HabitSchedule
 import com.sinq.app.model.SpecialReminder
@@ -69,19 +36,16 @@ import com.sinq.app.reminders.SpecialHabit
 import com.sinq.app.reminders.SpecialHabitReminderScheduler
 import com.sinq.app.ui.common.ListRow
 import com.sinq.app.ui.common.SinqTopBar
-import com.sinq.app.ui.common.formatEthiopian
 import com.sinq.app.ui.strings.LocalStrings
-import com.sinq.app.ui.strings.Strings
 import com.sinq.app.ui.theme.Spacing
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.util.UUID
 
 /**
- * The dedicated page for one scheduled intention — ምጽዋት or ንስሐ. It now holds a
- * LIST of reminders: each has its own name, cadence, time, and on/off switch,
- * and shows when it will next fire. The intentions stay what they are —
- * reminders, not habits — so nothing here is recorded or shown as done.
+ * The page for one scheduled intention — ምጽዋት, ንስሐ or አስራት — and its list of
+ * reminders, each with a name, its days, its time and a switch, saying when it
+ * next rings. The intentions stay what they are — reminders, not habits — so
+ * nothing here is recorded or shown as done.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -92,16 +56,13 @@ fun SpecialHabitScreen(
     onOpenPenance: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val action = com.sinq.app.ui.common.rememberUserAction()
-    var draftJson by rememberSaveable { mutableStateOf<String?>(null) }
-    val draft = remember(draftJson) { draftJson?.let { kotlinx.serialization.json.Json.decodeFromString(SpecialReminder.serializer(), it) } }
-    fun setDraft(value: SpecialReminder?) {
-        draftJson = value?.let { kotlinx.serialization.json.Json.encodeToString(SpecialReminder.serializer(), it) }
-    }
-    var deleting by remember { mutableStateOf<SpecialReminder?>(null) }
     val s = LocalStrings.current
+    val undo = rememberUndo()
+    val scope = rememberCoroutineScope()
+    val setup = rememberReminderSetup()
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val remindersLoad = com.sinq.app.ui.common.rememberFlowLoad(habit) { when (habit) {
+    val load = com.sinq.app.ui.common.rememberFlowLoad(habit) { when (habit) {
         SpecialHabit.ALMS -> SettingsRepository.almsReminders(context)
         SpecialHabit.REPENTANCE -> SettingsRepository.repentanceReminders(context)
         // ስዕለት and ቀኖና never route here — each carries a record of its own, so
@@ -109,62 +70,21 @@ fun SpecialHabitScreen(
         SpecialHabit.TITHE, SpecialHabit.VOW, SpecialHabit.PENANCE ->
             SettingsRepository.titheReminders(context)
     } }
-    if (com.sinq.app.ui.common.contentLoadScreen(remindersLoad, s.remindersSettingsTitle, onBack)) return
-    val reminders = remindersLoad.value ?: return
+    if (com.sinq.app.ui.common.contentLoadScreen(load, s.remindersSettingsTitle, onBack)) return
+    val reminders = load.value ?: return
+    val now = LocalDateTime.now()
 
-    val today by com.sinq.app.ui.common.rememberCurrentDate()
-    var permissionDenied by rememberSaveable { mutableStateOf(false) }
-    // Notification-only nudges, so switching one on asks for POST_NOTIFICATIONS.
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted -> permissionDenied = !granted }
-    fun ensureNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    suspend fun persist(next: List<SpecialReminder>) {
+        when (habit) {
+            SpecialHabit.ALMS -> SettingsRepository.setAlmsReminders(context, next)
+            SpecialHabit.REPENTANCE -> SettingsRepository.setRepentanceReminders(context, next)
+            SpecialHabit.TITHE, SpecialHabit.VOW, SpecialHabit.PENANCE -> SettingsRepository.setTitheReminders(context, next)
         }
+        SpecialHabitReminderScheduler.sync(context, habit)
     }
-
-    // Draft edits stay local until Save; one write then rebuilds the schedule.
-    fun persist(newList: List<SpecialReminder>, onSaved: () -> Unit = {}) {
-        action.run {
-            when (habit) {
-                SpecialHabit.ALMS -> SettingsRepository.setAlmsReminders(context, newList)
-                SpecialHabit.REPENTANCE -> SettingsRepository.setRepentanceReminders(context, newList)
-                SpecialHabit.TITHE, SpecialHabit.VOW, SpecialHabit.PENANCE ->
-                    SettingsRepository.setTitheReminders(context, newList)
-            }
-            SpecialHabitReminderScheduler.sync(context, habit)
-            onSaved()
-        }
-    }
-
-    fun update(entry: SpecialReminder, onSaved: () -> Unit = {}) =
-        persist(if (reminders.any { it.id == entry.id }) reminders.map { if (it.id == entry.id) entry else it }
-            else reminders + entry, onSaved)
-    fun add() {
-
-        val defaults = when (habit) {
-            SpecialHabit.ALMS ->
-                HabitSchedule.DEFAULT_ALMS to SettingsRepository.DEFAULT_ALMS_REMINDER_MIN
-            SpecialHabit.REPENTANCE ->
-                HabitSchedule.DEFAULT_REPENTANCE to SettingsRepository.DEFAULT_REPENTANCE_REMINDER_MIN
-            // A tithe is reckoned by the month, so a new one starts monthly
-            // rather than on a weekday.
-            SpecialHabit.TITHE, SpecialHabit.VOW, SpecialHabit.PENANCE ->
-                HabitSchedule(kind = HabitSchedule.Kind.MONTHLY, monthDay = 1) to
-                    SettingsRepository.DEFAULT_TITHE_REMINDER_MIN
-        }
-        setDraft(
-            SpecialReminder(
-                id = UUID.randomUUID().toString(),
-                schedule = defaults.first,
-                minute = defaults.second,
-                enabled = false,
-            ),
-        )
+    fun put(entry: SpecialReminder) = scope.launch {
+        persist(if (reminders.any { it.id == entry.id }) reminders.map { if (it.id == entry.id) entry else it } else reminders + entry)
+        if (entry.enabled) setup()
     }
 
     val title = when (habit) {
@@ -172,162 +92,82 @@ fun SpecialHabitScreen(
         SpecialHabit.REPENTANCE -> s.settingsRepentReminder
         SpecialHabit.TITHE, SpecialHabit.VOW, SpecialHabit.PENANCE -> s.titheRemindersRow
     }
-    val description = when (habit) {
-        SpecialHabit.ALMS -> s.settingsAlmsReminderDesc
-        SpecialHabit.REPENTANCE -> s.settingsRepentReminderDesc
-        SpecialHabit.TITHE, SpecialHabit.VOW, SpecialHabit.PENANCE -> s.settingsTitheDesc
-    }
-    val nameHint = when (habit) {
+    val hint = when (habit) {
         SpecialHabit.ALMS -> s.reminderNameHintAlms
         SpecialHabit.REPENTANCE -> s.reminderNameHintRepent
         SpecialHabit.TITHE, SpecialHabit.VOW, SpecialHabit.PENANCE -> s.reminderNameHintTithe
     }
+    // The likeliest one, offered whole while there is none.
+    val suggested = when (habit) {
+        SpecialHabit.ALMS -> SpecialReminder(NEW, s.suggestAlms, HabitSchedule.DEFAULT_ALMS, SettingsRepository.DEFAULT_ALMS_REMINDER_MIN)
+        SpecialHabit.REPENTANCE -> SpecialReminder(NEW, s.suggestRepent, HabitSchedule.DEFAULT_REPENTANCE, SettingsRepository.DEFAULT_REPENTANCE_REMINDER_MIN)
+        // A tithe is reckoned by the month, so it starts monthly rather than on a weekday.
+        SpecialHabit.TITHE, SpecialHabit.VOW, SpecialHabit.PENANCE -> SpecialReminder(
+            NEW, s.suggestTithe, HabitSchedule(kind = HabitSchedule.Kind.MONTHLY, monthDay = 1), SettingsRepository.DEFAULT_TITHE_REMINDER_MIN,
+        )
+    }
+    @Composable
+    fun ReminderRow(entry: SpecialReminder, onTap: () -> Unit, onSwitch: (Boolean) -> Unit) = ListRow(
+        title = entry.label.ifBlank { title },
+        subtitle = nextRing(entry.schedule, entry.minute, now)?.takeIf { entry.enabled }
+            ?.let { s.ringsNext(ringText(it, now.toLocalDate(), s, both = false)) }
+            ?: "${scheduleSummary(entry.schedule, s, context)} · ${com.sinq.app.ui.common.clockTime(entry.minute, s.isAmharic)}",
+        onClick = onTap,
+        modifier = Modifier.heightIn(min = 56.dp),
+    ) { com.sinq.app.ui.common.SinqSwitch(entry.enabled, onSwitch, entry.label.ifBlank { title }) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(undo.host) },
         topBar = { SinqTopBar(title = title, onBack = onBack) },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.screen, vertical = Spacing.md),
-        ) {
-            Text(
-                description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(Spacing.lg))
-            if (permissionDenied) {
-                Text(s.notifDisabledBody, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { com.sinq.app.ui.common.openNotificationSettings(context) }) { Text(s.openSettings) }
-            }
-
-            if (reminders.isEmpty()) {
-                Text(
-                    s.noSpecialReminders,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(Spacing.md))
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    reminders.forEach { entry ->
-                        Card {
-                            Column(Modifier.padding(Spacing.md)) {
-                                com.sinq.app.ui.common.ToggleRow(
-                                    title = entry.label.ifBlank { title },
-                                    checked = entry.enabled,
-                                    onCheckedChange = { enabled ->
-                                        if (!action.busy) {
-                                            if (enabled) ensureNotificationPermission()
-                                            update(entry.copy(enabled = enabled))
-                                        }
-                                    },
-                                    subtitle = scheduleSummary(entry.schedule, s, context),
-                                )
-                                Text("%02d:%02d".format(entry.minute / 60, entry.minute % 60), style = MaterialTheme.typography.bodyMedium)
-                                if (entry.enabled) entry.schedule.nextDueOnOrAfter(today)?.let { due ->
-                                    Text(s.nextDue(formatEthiopian(due, s)), style = MaterialTheme.typography.labelMedium)
-                                }
-                                FlowRow {
-                                    TextButton(enabled = !action.busy, onClick = { setDraft(entry) }) { Text(s.editPerson) }
-                                    SinqDestructiveButton(enabled = !action.busy, onClick = { deleting = entry }) { Text(s.delete) }
-                                }
-                            }
+        bottomBar = {
+            PageActions { SinqPrimaryButton(onClick = { editing = NEW }, modifier = Modifier.weight(1f)) { Text(s.addSpecialReminder) } }
+        },
+    ) { inner ->
+        ReadingColumn(innerPadding = inner) {
+            item(key = "blocked") { CannotRingRow(reminders.any { it.enabled }, Modifier.padding(bottom = Spacing.lg)) }
+            if (reminders.isEmpty()) item(key = "suggested") {
+                RowGroup(
+                    listOf {
+                        ReminderRow(suggested.copy(enabled = false), onTap = { editing = NEW }) {
+                            put(suggested.copy(id = UUID.randomUUID().toString()))
                         }
-                    }
-                }
-                Spacer(Modifier.height(Spacing.md))
-            }
-
-            SinqSoftButton(enabled = !action.busy, onClick = { add() }, leadingIcon = Icons.Outlined.Add) {
-                Text(s.addSpecialReminder)
-            }
-
-            // The ንስሐ page also opens the preparation that reminding is FOR:
-            // the examination, and the ቀኖና carried home from it.
-            if (habit == SpecialHabit.REPENTANCE) {
-                Spacer(Modifier.height(Spacing.lg))
-                onOpenConfessionPrep?.let {
-                    com.sinq.app.ui.common.NavRow(
-                        title = s.confessionPrepTitle,
-                        onClick = it,
-                        subtitle = s.confessionPrepDesc,
-                    )
-                }
-                onOpenPenance?.let {
-                    com.sinq.app.ui.common.NavRow(
-                        title = s.settingsPenanceTitle,
-                        onClick = it,
-                        subtitle = s.settingsPenanceDesc,
-                    )
-                }
-            }
-            Spacer(Modifier.height(Spacing.huge))
-        }
-    }
-    draft?.let { value ->
-        ModalBottomSheet(
-            onDismissRequest = { if (!action.busy) setDraft(null) },
-        ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = Spacing.screen)
-                    .padding(bottom = Spacing.lg)
-                    .imePadding()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Text(
-                    text = if (reminders.any { it.id == value.id }) s.editPerson else s.addSpecialReminder,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    },
                 )
-                Spacer(Modifier.height(Spacing.md))
-                OutlinedTextField(
-                    value = value.label,
-                    onValueChange = { setDraft(value.copy(label = it)) },
-                    label = { Text(s.reminderNameLabel) },
-                    placeholder = { Text(nameHint) },
-                    singleLine = true,
-                    enabled = !action.busy,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                ScheduleRow(value.schedule, s, { setDraft(value.copy(schedule = it)) })
-                TimeRow(value.minute, s, { setDraft(value.copy(minute = it)) })
-                Spacer(Modifier.height(Spacing.lg))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End),
-                ) {
-                    TextButton(enabled = !action.busy, onClick = { setDraft(null) }) {
-                        Text(s.cancel)
-                    }
-                    SinqPrimaryButton(enabled = !action.busy, onClick = {
-                        update(value) { setDraft(null) }
+            }
+            items(reminders.size, key = { reminders[it].id }) { i ->
+                val entry = reminders[i]
+                GroupedRow(first = i == 0, last = i == reminders.lastIndex) {
+                    SwipeToRemove(onRemove = {
+                        undo.run(s.removedNotice(entry.label.ifBlank { title }), undo = { persist(reminders) }) { persist(reminders - entry) }
                     }) {
-                        Text(s.save)
+                        ReminderRow(entry, onTap = { editing = entry.id }) { put(entry.copy(enabled = it)) }
                     }
                 }
             }
+            // The ንስሐ page also opens what the reminding is FOR: the
+            // examination, and the ቀኖና carried home from it.
+            if (habit == SpecialHabit.REPENTANCE) item(key = "related") {
+                SectionHeader(s.relatedHeader, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm))
+                RowGroup(
+                    listOfNotNull(
+                        onOpenConfessionPrep?.let { open -> { NavRow(s.confessionPrepTitle, open, subtitle = s.confessionPrepDesc, leadingIcon = Icons.Outlined.Lock) } },
+                        onOpenPenance?.let { open -> { NavRow(s.settingsPenanceTitle, open, leadingIcon = Icons.Outlined.FavoriteBorder) } },
+                    ),
+                )
+            }
         }
     }
-    deleting?.let { entry ->
-        AlertDialog(
-            onDismissRequest = { if (!action.busy) deleting = null },
-            title = { Text(s.delete) },
-            text = { Text(entry.label.ifBlank { title }) },
-            confirmButton = {
-                SinqDestructiveButton(enabled = !action.busy, onClick = {
-                    persist(reminders.filterNot { it.id == entry.id }) { deleting = null }
-                }) { Text(s.delete) }
-            },
-            dismissButton = { TextButton(enabled = !action.busy, onClick = { deleting = null }) { Text(s.cancel) } },
-        )
+    editing?.let { id ->
+        val entry = reminders.firstOrNull { it.id == id } ?: suggested.copy(id = UUID.randomUUID().toString(), label = "")
+        WhenSheet(
+            title = s.whenTitle, label = entry.label, labelHint = hint, schedule = entry.schedule, minute = entry.minute,
+            onDismiss = { editing = null },
+        ) {
+            editing = null
+            put(entry.copy(label = it.label, schedule = it.schedule, minute = it.minute, enabled = true))
+        }
     }
 }
+
+private const val NEW = "new"

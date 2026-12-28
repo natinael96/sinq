@@ -4,9 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
@@ -31,6 +29,13 @@ enum class CardAspectRatio(val label: String, val width: Int, val height: Int) {
     STORY("Story (9:16)", 1080, 1920);
 }
 
+/** The three grounds a passage can be shared on. */
+enum class CardLook(val ground: Int, val ink: Int, val rubric: Int, val border: Int, val muted: Int) {
+    GREEN(0xFF0E3B31.toInt(), 0xFFFAF7EF.toInt(), 0xFFE0BC65.toInt(), 0xFFA88D4C.toInt(), 0xFFC3D0CA.toInt()),
+    PARCHMENT(0xFFFAF7EF.toInt(), 0xFF1C1B1F.toInt(), 0xFF931A1D.toInt(), 0xFFD6C7A1.toInt(), 0xFF5C5749.toInt()),
+    BLACK(0xFF000000.toInt(), 0xFFEDE7D9.toInt(), 0xFFE0BC65.toInt(), 0xFF5F5230.toInt(), 0xFFA9A293.toInt()),
+}
+
 object ManuscriptCardGenerator {
 
     private const val TAG = "ManuscriptCardGenerator"
@@ -38,69 +43,74 @@ object ManuscriptCardGenerator {
     private const val MIN_CARD_HEIGHT = 1080
     private const val PADDING = 72
 
-    // Manuscript Palette
-    private const val COLOR_PARCHMENT = 0xFFFAF7EF.toInt()
-    private const val COLOR_INK = 0xFF1C1B1F.toInt()
-    private const val COLOR_RUBRIC = 0xFF931A1D.toInt()
-    private const val COLOR_GOLD_BORDER = 0xFFD6C7A1.toInt()
-    private const val COLOR_MUTED = 0xFF5C5749.toInt()
+    private const val FOOTER = 140
+
+    private fun bodyLayout(passage: Passage, format: CopyFormat, ratio: CardAspectRatio, ink: Int): StaticLayout {
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ink
+            textSize = if (ratio == CardAspectRatio.STORY) 46f else 42f
+            typeface = Typeface.DEFAULT
+            textAlign = Paint.Align.LEFT
+        }
+        val text = PassageFormat.body(passage, format).ifBlank { "..." }
+        return StaticLayout.Builder.obtain(text, 0, text.length, paint, ratio.width - PADDING * 2)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setLineSpacing(16f, 1.3f)
+            .setIncludePad(false)
+            .build()
+    }
+
+    private fun headerHeight(passage: Passage) = if (PassageFormat.heading(passage).isNullOrBlank()) 40 else 130
+
+    /** The passage as it will be drawn: whole, or in two when one picture cannot hold it. */
+    fun parts(passage: Passage, format: CopyFormat, ratio: CardAspectRatio): List<Passage> {
+        val room = ratio.height - PADDING * 2 - FOOTER - headerHeight(passage)
+        return if (bodyLayout(passage, format, ratio, 0).height <= room) listOf(passage) else PassageFormat.halves(passage)
+    }
 
     fun renderBitmap(
         passage: Passage,
         format: CopyFormat,
         ratio: CardAspectRatio = CardAspectRatio.SQUARE,
+        look: CardLook = CardLook.PARCHMENT,
     ): Bitmap {
         val cardWidth = ratio.width
-        val contentWidth = cardWidth - (PADDING * 2)
 
         // 1. Text paints
         val rubricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = COLOR_RUBRIC
+            color = look.rubric
             textSize = if (ratio == CardAspectRatio.STORY) 42f else 38f
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
         }
 
-        val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = COLOR_INK
-            textSize = if (ratio == CardAspectRatio.STORY) 46f else 42f
-            typeface = Typeface.DEFAULT
-            textAlign = Paint.Align.LEFT
-        }
-
         val referencePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = COLOR_MUTED
+            color = look.muted
             textSize = 32f
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.LEFT
         }
 
         val watermarkPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = COLOR_RUBRIC
+            color = look.rubric
             textSize = 32f
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.RIGHT
         }
 
         val headingText = PassageFormat.heading(passage) ?: ""
-        val bodyText = PassageFormat.body(passage, format).ifBlank { "..." }
         val referenceText = PassageFormat.cardReference(passage)
         val attributionText = PassageFormat.cardAttribution(format)
 
-        val bodyLayout = StaticLayout.Builder.obtain(
-            bodyText, 0, bodyText.length, bodyPaint, contentWidth
-        ).setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setLineSpacing(16f, 1.3f)
-            .setIncludePad(false)
-            .build()
+        val bodyLayout = bodyLayout(passage, format, ratio, look.ink)
 
-        val headerHeight = if (headingText.isNotBlank()) 130 else 40
-        val footerHeight = 140
+        val headerHeight = headerHeight(passage)
+        val footerHeight = FOOTER
         val totalBlockHeight = headerHeight + bodyLayout.height + footerHeight
 
         val cardHeight = when (ratio) {
             CardAspectRatio.SQUARE -> maxOf(MIN_CARD_HEIGHT, totalBlockHeight + (PADDING * 2))
-            CardAspectRatio.STORY -> ratio.height
+            CardAspectRatio.STORY -> maxOf(ratio.height, totalBlockHeight + (PADDING * 2))
         }
 
         val startY = when (ratio) {
@@ -117,12 +127,12 @@ object ManuscriptCardGenerator {
         val bitmap = Bitmap.createBitmap(cardWidth, cardHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        // Draw parchment background
-        canvas.drawColor(COLOR_PARCHMENT)
+        // Draw the ground
+        canvas.drawColor(look.ground)
 
         // Draw double gold fillet framing
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = COLOR_GOLD_BORDER
+            color = look.border
             style = Paint.Style.STROKE
         }
 
@@ -136,7 +146,7 @@ object ManuscriptCardGenerator {
 
         // Draw ornamental corner rosettes (፨)
         val rosettePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = COLOR_RUBRIC
+            color = look.rubric
             textSize = 34f
             textAlign = Paint.Align.CENTER
         }
@@ -180,43 +190,38 @@ object ManuscriptCardGenerator {
     }
 
     /**
-     * Renders the card, writes to local cache, and triggers the Android share sheet.
+     * Draws [passages] one card each, writes them to the local cache, and opens the Android share sheet.
      */
-    fun shareCard(
+    fun shareCards(
         context: Context,
-        passage: Passage,
+        passages: List<Passage>,
         format: CopyFormat,
-        ratio: CardAspectRatio = CardAspectRatio.SQUARE,
-        strings: Strings? = null,
+        ratio: CardAspectRatio,
+        look: CardLook,
+        strings: Strings,
     ): Boolean {
         return runCatching {
-            val bitmap = renderBitmap(passage, format, ratio)
             val shareDir = File(context.cacheDir, "shares").apply { mkdirs() }
-            val imageFile = File(shareDir, "manuscript_card.png")
-
-            FileOutputStream(imageFile).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            val uris = passages.mapIndexed { i, passage ->
+                val imageFile = File(shareDir, if (i == 0) "manuscript_card.png" else "manuscript_card_${i + 1}.png")
+                FileOutputStream(imageFile).use { out ->
+                    renderBitmap(passage, format, ratio, look).compress(Bitmap.CompressFormat.PNG, 100, out)
+                }
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", imageFile)
             }
-
-            val contentUri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                imageFile,
-            )
-
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            val shareIntent = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
                 type = "image/png"
-                putExtra(Intent.EXTRA_STREAM, contentUri)
+                if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris.first())
+                else putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                val subject = PassageFormat.heading(passage) ?: "ስንቅ"
-                putExtra(Intent.EXTRA_SUBJECT, subject)
+                putExtra(Intent.EXTRA_SUBJECT, PassageFormat.heading(passages.first()) ?: "ስንቅ")
             }
 
-            context.startActivity(Intent.createChooser(shareIntent, strings?.shareCardAction ?: "Share Card"))
+            context.startActivity(Intent.createChooser(shareIntent, strings.sharePicture))
             true
         }.onFailure {
             Log.e(TAG, "Failed to share manuscript card", it)
-            strings?.let { s -> Toast.makeText(context, s.shareFailed, Toast.LENGTH_SHORT).show() }
+            Toast.makeText(context, strings.shareFailed, Toast.LENGTH_SHORT).show()
         }.getOrDefault(false)
     }
 }

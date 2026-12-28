@@ -1,25 +1,25 @@
 package com.sinq.app.ui.library
 
+import androidx.compose.material.icons.outlined.Info
+import com.sinq.app.ui.common.SinqSheet
+import com.sinq.app.ui.common.LeadCard
+import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.common.RowGroup
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import com.sinq.app.data.UserDataRepository
 import androidx.compose.runtime.getValue
 import com.sinq.app.ui.common.numeral
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,23 +27,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.sinq.app.ui.common.SectionHeader
-import com.sinq.app.ui.common.SinqCard
 import com.sinq.app.ui.common.SinqTopBar
-import com.sinq.app.ui.reading.geezNumeral
 import com.sinq.app.ui.strings.LocalStrings
-import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
 import com.sinq.app.ui.theme.inReadingFont
 
@@ -63,6 +53,7 @@ fun ScriptureHubScreen(
     onOpenNewTestament: () -> Unit,
     onOpenPsalms: () -> Unit,
     onContinue: (bookKey: String) -> Unit = {},
+    onOpenChapter: (bookKey: String, chapter: Int) -> Unit = { _, _ -> },
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -71,11 +62,13 @@ fun ScriptureHubScreen(
     // Counted from the bundle, exactly as the two lists behind these cards count.
     val otCount = books.count { inTestament(it, "old") }
     val ntCount = books.count { inTestament(it, "new") }
-    val last by androidx.compose.runtime.produceState<com.sinq.app.data.UserDataRepository.ReaderPosition?>(null) {
-        value = com.sinq.app.data.UserDataRepository.readerPosition(
-            context, com.sinq.app.data.UserDataRepository.LAST_SCRIPTURE,
-        )
-    }
+    val places by UserDataRepository.positions(context).collectAsState(initial = null)
+    val recent by UserDataRepository.recentChapters(context).collectAsState(initial = emptyList())
+    val last = places?.get(UserDataRepository.LAST_SCRIPTURE)
+    var canonOpen by rememberSaveable { mutableStateOf(false) }
+    fun nameOf(key: String): String? = if (key == "psalms") s.psalterTitle
+    else books.firstOrNull { it.key == key }?.let { if (s.isAmharic) it.nameAm else it.nameEn }
+    fun chaptersOf(key: String): Int = if (key == "psalms") 150 else books.firstOrNull { it.key == key }?.chapters ?: 0
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -103,198 +96,65 @@ fun ScriptureHubScreen(
             contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            last?.let { place ->
-                val name = if (place.sectionId == "psalms") s.psalterTitle
-                else books.firstOrNull { it.key == place.sectionId }?.let { if (s.isAmharic) it.nameAm else it.nameEn }
-                if (name != null) item(key = "continue") {
-                    SinqCard(accented = true, contentPadding = PaddingValues(horizontal = Spacing.lg)) {
-                        com.sinq.app.ui.common.NavRow(
-                            title = s.continueReading,
-                            subtitle = "$name ${s.numeral(place.index)}",
-                            onClick = { onContinue(place.sectionId) },
-                        )
-                    }
-                }
-            }
-            item {
-                SectionHeader(
-                    text = s.bibleTitle,
-                    modifier = Modifier.padding(bottom = Spacing.xs),
+            // Where the reading was left; on a first visit, a place to begin.
+            if (places != null && books.isNotEmpty()) item(key = "continue") {
+                val name = last?.let { nameOf(it.sectionId) }
+                val key = if (name != null) last.sectionId else "matthew"
+                val chapter = if (name != null) last.index.coerceAtLeast(1) else 1
+                val of = chaptersOf(key).coerceAtLeast(chapter)
+                LeadCard(
+                    kicker = if (name != null) s.continueReading else s.firstReadTitle,
+                    title = name ?: nameOf(key).orEmpty(),
+                    body = if (key == "psalms") s.psalmTag(chapter) else s.chapterOf(chapter, of),
+                    progress = if (name != null) chapter / of.toFloat() else null,
+                    button = if (name != null) s.continueReading else s.startReading,
+                    onClick = { onContinue(key) },
                 )
             }
-
-            // ── ብሉይ ኪዳን (Old Testament) ──────────────────────────────────────────
-            item {
-                ScriptureCodexCard(
-                    icon = Icons.AutoMirrored.Outlined.MenuBook,
-                    countGe = geezNumeral(otCount),
-                    countLabel = s.scriptureBooksCount(otCount),
-                    title = s.oldTestamentLabel,
-                    subtitle = s.oldTestamentDesc,
-                    editionTag = s.amharicEdition,
-                    onClick = onOpenOldTestament,
-                )
-            }
-
-            // ── ሐዲስ ኪዳን (New Testament) ──────────────────────────────────────────
-            item {
-                ScriptureCodexCard(
-                    icon = Icons.AutoMirrored.Outlined.MenuBook,
-                    countGe = geezNumeral(ntCount),
-                    countLabel = s.scriptureBooksCount(ntCount),
-                    title = s.newTestamentLabel,
-                    subtitle = s.newTestamentDesc,
-                    editionTag = s.amharicEdition,
-                    onClick = onOpenNewTestament,
-                )
-            }
-
-            item {
-                Spacer(Modifier.height(Spacing.sm))
-                SectionHeader(
-                    text = s.psalterHubHeader,
-                    modifier = Modifier.padding(bottom = Spacing.xs),
-                )
-            }
-
-            // ── መዝሙረ ዳዊት (150 Psalms + 15 Canticles) ──────────────────────
-            item {
-                ScriptureCodexCard(
-                    icon = Icons.AutoMirrored.Outlined.MenuBook,
-                    countGe = "፻፶",
-                    countLabel = s.psalmsCount,
-                    title = s.psalterTitle,
-                    subtitle = s.psalterHubDesc,
-                    editionTag = "${s.amharicEdition} · ${s.geezEdition}",
-                    onClick = onOpenPsalms,
-                )
-            }
-
-            // ── Canonical Tradition Summary Note ─────────────────────────────
-            item {
-                Spacer(Modifier.height(Spacing.sm))
-                if (books.isNotEmpty()) CanonNoticeCard(s.canonNote(books.size))
-                Spacer(Modifier.height(Spacing.xl))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScriptureCodexCard(
-    icon: ImageVector,
-    countGe: String,
-    countLabel: String,
-    title: String,
-    subtitle: String,
-    editionTag: String,
-    onClick: () -> Unit,
-) {
-    SinqCard(
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Ge'ez Numeral Codex Emblem
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f))
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
-                        shape = MaterialTheme.shapes.medium,
+            item(key = "books") {
+                val icon = Icons.AutoMirrored.Outlined.MenuBook
+                RowGroup(
+                    listOf(
+                        { NavRow(s.oldTestamentLabel, onOpenOldTestament, subtitle = "${s.oldTestamentDesc} · ${s.scriptureBooksCount(otCount)}", leadingIcon = icon) },
+                        { NavRow(s.newTestamentLabel, onOpenNewTestament, subtitle = "${s.newTestamentDesc} · ${s.scriptureBooksCount(ntCount)}", leadingIcon = icon) },
+                        { NavRow(s.psalterTitle, onOpenPsalms, subtitle = s.psalterHubDesc, leadingIcon = icon) },
                     ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = countGe,
-                    style = MaterialTheme.typography.titleMedium.inReadingFont(),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.secondary,
+                    Modifier.padding(top = Spacing.sm),
                 )
             }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium.inReadingFont(),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f, fill = false),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.width(Spacing.xs))
-                    Text(
-                        text = countLabel,
-                        style = MaterialTheme.typography.labelSmall.inReadingFont(),
-                        color = MaterialTheme.colorScheme.secondary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-
-                Spacer(Modifier.height(2.dp))
-
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall.inReadingFont(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                )
-
-                Spacer(Modifier.height(4.dp))
-
-                Text(
-                    text = editionTag,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
+            // The chapter the card above already leads to is not said twice.
+            val earlier = recent.filterNot { it.book == last?.sectionId && it.chapter == last.index }
+                .mapNotNull { r -> nameOf(r.book)?.let { it to r } }.take(3)
+            if (earlier.isNotEmpty()) item(key = "recent") {
+                SectionHeader(s.recentlyRead, Modifier.padding(top = Spacing.md, bottom = Spacing.sm))
+                val today = java.time.LocalDate.now().toEpochDay()
+                RowGroup(
+                    earlier.map { (name, r) ->
+                        {
+                            NavRow(
+                                title = "$name ${s.numeral(r.chapter)}",
+                                subtitle = when (today - r.epochDay) {
+                                    0L -> s.todayLabel
+                                    1L -> s.yesterdayLabel
+                                    else -> com.sinq.app.ui.common.formatEthiopianShort(java.time.LocalDate.ofEpochDay(r.epochDay), s)
+                                },
+                                onClick = { onOpenChapter(r.book, r.chapter) },
+                            )
+                        }
+                    },
                 )
             }
-
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(IconSize.small),
-            )
+            if (books.isNotEmpty()) item(key = "canon") {
+                RowGroup(listOf { NavRow(s.canonRowTitle, { canonOpen = true }, leadingIcon = Icons.Outlined.Info) }, Modifier.padding(top = Spacing.sm))
+            }
         }
     }
-}
-
-@Composable
-private fun CanonNoticeCard(note: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-    ) {
-        Row(
-            modifier = Modifier.padding(Spacing.md),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Text(
-                text = "✝",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.secondary,
-            )
-            Text(
-                text = note,
-                style = MaterialTheme.typography.bodySmall.inReadingFont(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = MaterialTheme.typography.bodySmall.lineHeight * 1.25f,
-            )
-        }
+    if (canonOpen) SinqSheet(s.canonRowTitle, onDismiss = { canonOpen = false }) {
+        Text(
+            s.canonNote(books.size),
+            style = MaterialTheme.typography.bodyLarge.inReadingFont(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = Spacing.md),
+        )
     }
 }

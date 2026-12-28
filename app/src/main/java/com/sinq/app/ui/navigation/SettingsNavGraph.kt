@@ -1,12 +1,15 @@
 package com.sinq.app.ui.navigation
 
+import com.sinq.app.ui.settings.LicenseScreen
+import com.sinq.app.ui.intro.WhatsNewTour
+import com.sinq.app.ui.intro.TutorialSlides
+import com.sinq.app.ui.intro.HelpScreen
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.sinq.app.ui.common.Tab
 import com.sinq.app.ui.customize.CustomizeHourScreen
 import com.sinq.app.ui.hours.ManageHoursScreen
-import com.sinq.app.ui.intro.TutorialScreen
 import com.sinq.app.ui.modes.ModeEditorScreen
 import com.sinq.app.ui.modes.ModesScreen
 import com.sinq.app.ui.settings.AboutScreen
@@ -63,7 +66,6 @@ fun NavGraphBuilder.settingsGraph(
             onOpenPenance = { navController.navigate("penance") { launchSingleTop = true } },
             onOpenMarks = { navController.navigate("bookmarks") { launchSingleTop = true } },
             onOpenPrayerList = { navController.navigate("prayerlist") { launchSingleTop = true } },
-            onOpenFasting = { navController.navigate("fasting") { launchSingleTop = true } },
         )
     }
     composable("modes") {
@@ -94,19 +96,23 @@ fun NavGraphBuilder.settingsGraph(
         val hourId = backStackEntry.arguments?.getString("hourId") ?: return@composable
         CustomizeHourScreen(hourId = hourId, onBack = { navController.popBackStack() })
     }
-    composable("whatsNew") {
-        ChangelogScreen(onBack = { navController.popBackStack() })
+    // A tab is not a page to go to: it is where the pager has to turn.
+    val openPage: (String) -> Unit = { route ->
+        val tab = Tab.entries.firstOrNull { it.route == route }
+        if (tab != null) {
+            navController.popBackStack(Tab.HOME.route, inclusive = false)
+            goToTab(tab)
+        } else navController.navigate(route) { launchSingleTop = true }
     }
+    composable("whatsNew") { WhatsNewTour(onBack = { navController.popBackStack() }, onOpenRoute = openPage) }
     composable("tutorial") {
-        TutorialScreen(
-            onDone = { navController.popBackStack() },
-            onOpenRoute = { route ->
-                navController.popBackStack()
-                if (route == Tab.JOURNEY.route) goToTab(Tab.JOURNEY)
-                else navController.navigate(route) { launchSingleTop = true }
-            },
+        HelpScreen(
+            onBack = { navController.popBackStack() },
+            onOpenRoute = openPage,
+            onOpenSlides = { navController.navigate("tutorial/slides") { launchSingleTop = true } },
         )
     }
+    composable("tutorial/slides") { TutorialSlides(onBack = { navController.popBackStack() }) }
     composable("changelog") {
         ChangelogScreen(
             onBack = { navController.popBackStack() },
@@ -120,6 +126,12 @@ fun NavGraphBuilder.settingsGraph(
         )
     }
     composable("licenses") {
-        LicensesScreen(onBack = { navController.popBackStack() })
+        LicensesScreen(
+            onBack = { navController.popBackStack() },
+            onOpen = { id -> navController.navigate("licenses/$id") { launchSingleTop = true } },
+        )
+    }
+    composable("licenses/{id}") { entry ->
+        LicenseScreen(id = entry.arguments?.getString("id").orEmpty(), onBack = { navController.popBackStack() })
     }
 }
