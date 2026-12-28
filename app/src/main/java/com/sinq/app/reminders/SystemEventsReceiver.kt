@@ -61,6 +61,7 @@ class SystemEventsReceiver : BroadcastReceiver() {
                             }
                             runCatching { SpecialHabitReminderScheduler.syncAll(context) }
                             runCatching { ChecklistReminderScheduler.rearmAll(context) }
+                            runCatching { FastEveScheduler.sync(context, SettingsRepository.fastEveReminder(context).first()) }
                             runCatching {
                                 BreathPrayerScheduler.sync(
                                     context,

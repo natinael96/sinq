@@ -77,6 +77,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".reminders.FastEveReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".reminders.ChecklistReminderReceiver"
             android:exported="false" />
 

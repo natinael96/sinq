@@ -1,34 +1,39 @@
 package com.sinq.app.ui.reading
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.outlined.Image
+import com.sinq.app.ui.common.SinqPrimaryButton
+import com.sinq.app.ui.common.ChapterSheet
+import com.sinq.app.ui.common.SectionHeader
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.ReadingPlanRepository
 import com.sinq.app.data.ScriptureRepository
@@ -51,7 +55,6 @@ import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.library.canonSectionKey
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.Spacing
-import com.sinq.app.ui.theme.sinqColors
 
 /** One book on the map: what it is, how long, and how much of it has been read. */
 internal data class ReadingMapBook(
@@ -60,6 +63,8 @@ internal data class ReadingMapBook(
     val chapters: Int,
     val sectionKey: String,
     val readChapterNumbers: Set<Int>,
+    /** What fits a small square. */
+    val short: String = name,
 ) {
     val read: Int get() = readChapterNumbers.size
     val nextUnread: Int? get() = (1..chapters).firstOrNull { it !in readChapterNumbers }
@@ -75,12 +80,14 @@ internal data class ReadingMapBook(
 internal suspend fun readingMapBooks(context: Context, read: Set<String>): List<ReadingMapBook> {
     val books = runCatching { ScriptureRepository.books(context) }.getOrDefault(emptyList())
     if (books.isEmpty()) return emptyList()
-    val all = books.map { b ->
+    // The catalogue may carry the Psalter too; it is added below, once, with its own reader.
+    val all = books.filter { it.key != PSALMS_SLUG }.map { b ->
         ReadingMapBook(
             slug = b.key,
             name = b.nameAm,
             chapters = b.chapters,
             sectionKey = canonSectionKey(b),
+            short = shortBookName(b.nameAm, b.abbr),
             readChapterNumbers = (1..b.chapters).filterTo(mutableSetOf()) {
                 ReadingPlanRepository.chapterKey(b.key, it) in read
             },
@@ -93,6 +100,7 @@ internal suspend fun readingMapBooks(context: Context, read: Set<String>): List<
         name = "መዝሙረ ዳዊት",
         chapters = PSALTER_CHAPTERS,
         sectionKey = "PoetryWisdom",
+        short = "ዳዊት",
         readChapterNumbers = (1..PSALTER_CHAPTERS).filterTo(mutableSetOf()) {
             ReadingPlanRepository.chapterKey(PSALMS_SLUG, it) in read
         },
@@ -101,6 +109,30 @@ internal suspend fun readingMapBooks(context: Context, read: Set<String>): List<
 }
 
 private const val PSALTER_CHAPTERS = 150
+
+/**
+ * A book in four or five letters: ዘፍጥ, ፩ሳሙ, ሱቱኤ.
+ *
+ * The bundle's own abbreviations serve where they are whole. For the books it
+ * cuts at "መጽሐፈ መ" the name is read past that first word instead, and the
+ * ordinal at its end is written as a numeral at its front.
+ */
+internal fun shortBookName(name: String, abbr: String): String {
+    fun geez(text: String) = text.replace("1", "፩").replace("2", "፪").replace("3", "፫")
+    if (abbr.isNotBlank() && ' ' !in abbr && '.' !in abbr) return geez(abbr)
+    val words = name.split(" ").filter { it.isNotBlank() }
+    val order = when (words.lastOrNull()) {
+        "ቀዳማዊ" -> "፩"
+        "ካልዕ", "ካልእ" -> "፪"
+        "ሣልስ" -> "፫"
+        else -> ""
+    }
+    val own = words.drop(1).let { if (order.isEmpty()) it else it.dropLast(1) }
+    // ዕዝራ ሱቱኤል is told from ዕዝራ by its second name.
+    val word = (if (own.size == 2 && own[0] == "ዕዝራ") own[1] else own.firstOrNull()) ?: name
+    val lead = if (words.first() in setOf("ተረፈ", "ሰቆቃወ")) "${words.first().take(1)}." else ""
+    return order + lead + word.take(if (order.isEmpty() && lead.isEmpty()) 4 else 3)
+}
 
 /** The Church's own order of the groups, which is the order they are drawn in. */
 private val SECTION_ORDER = listOf(
@@ -130,22 +162,47 @@ fun ReadingMapScreen(onBack: () -> Unit, onOpenRoute: (String) -> Unit) {
     }
     val books = booksLoad.value.orEmpty()
     if (com.sinq.app.ui.common.contentLoadScreen(booksLoad, s.readingMapTitle, onBack, books.isEmpty())) return
-    var open by remember { mutableStateOf<ReadingMapBook?>(null) }
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    // Five across, and fewer once the letters are large enough to need the room.
+    val columns = when (androidx.compose.ui.platform.LocalDensity.current.fontScale) {
+        in 0f..1.3f -> 5
+        in 1.3f..1.7f -> 4
+        else -> 3
+    }
 
     val read = books.sumOf { it.read }
     val total = books.sumOf { it.chapters }
     val done = books.count { it.read >= it.chapters && it.chapters > 0 }
+    val line = "${s.readingChaptersOf(geezCount(read), geezNumeral(total))} · ${s.readingBooksDone(geezCount(done))}"
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SinqTopBar(
                 title = s.readingMapTitle,
-                accentLine = if (total > 0) {
-                    "${s.readingChaptersOf(geezCount(read), geezNumeral(total))} · " +
-                        s.readingBooksDone(geezCount(done))
-                } else null,
+                subtitle = line.takeIf { total > 0 },
                 onBack = onBack,
+                actions = {
+                    com.sinq.app.ui.common.OverflowMenu(
+                        listOf(
+                            com.sinq.app.ui.common.MenuAction(s.shareMapPicture, Icons.Outlined.Image) {
+                                scope.launch {
+                                    val groups = books.groupBy { it.sectionKey }
+                                    val picture = withContext(Dispatchers.Default) {
+                                        mapPicture(
+                                            context, s.readingMapTitle, line,
+                                            SECTION_ORDER.mapNotNull { key -> groups[key]?.let { MapPictureGroup(s.canonSection(key), it) } },
+                                        )
+                                    }
+                                    if (!shareMapPicture(context, picture, s.shareAction)) {
+                                        android.widget.Toast.makeText(context, s.shareFailed, android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
+                        ),
+                    )
+                },
             )
         },
     ) { inner ->
@@ -156,7 +213,6 @@ fun ReadingMapScreen(onBack: () -> Unit, onOpenRoute: (String) -> Unit) {
             milestoneOf(books)?.let { milestone ->
                 item(key = "milestone") {
                     Milestone(milestone, s)
-                    Spacer(Modifier.height(Spacing.md))
                 }
             }
             val sections = books.groupBy { it.sectionKey }
@@ -164,37 +220,57 @@ fun ReadingMapScreen(onBack: () -> Unit, onOpenRoute: (String) -> Unit) {
                 val group = sections[key].orEmpty()
                 if (group.isEmpty()) return@forEach
                 item(key = "sec_$key") {
-                    SectionRule(
-                        label = s.canonSection(key),
-                        done = group.count { it.read >= it.chapters },
-                        total = group.size,
+                    SectionHeader(
+                        s.canonSection(key),
+                        Modifier.padding(top = Spacing.lg, bottom = Spacing.sm),
+                        trailing = {
+                            Text(
+                                s.readOf(group.count { it.read >= it.chapters }, group.size),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
                     )
                 }
                 item(key = "books_$key") {
-                    FlowRow(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        maxItemsInEachRow = 2,
-                    ) {
-                        group.forEach { book -> BookCell(book, Modifier.weight(1f)) { open = book } }
-                        // An odd book out keeps its half rather than stretching.
-                        if (group.size % 2 == 1) Spacer(Modifier.weight(1f))
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        group.chunked(columns).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                row.forEach { book -> BookCell(book, Modifier.weight(1f)) { open = book.slug } }
+                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(Spacing.sm))
                 }
             }
             item { Spacer(Modifier.height(Spacing.huge)) }
         }
     }
 
-    open?.let { book ->
-        ModalBottomSheet(onDismissRequest = { open = null }) {
-            BookSheet(book) { chapter ->
-                open = null
-                onOpenRoute(planReadingRoute(book.slug, chapter))
-            }
-        }
+    books.firstOrNull { it.slug == open }?.let { book ->
+        ChapterSheet(
+            count = book.chapters,
+            current = (book.nextUnread ?: 0) - 1,
+            onPick = { open = null; onOpenRoute(planReadingRoute(book.slug, it + 1)) },
+            onDismiss = { open = null },
+            marked = book.readChapterNumbers.mapTo(mutableSetOf()) { it - 1 },
+            header = {
+                Text(book.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                Text(
+                    s.readingBookChapters(geezCount(book.read), geezNumeral(book.chapters)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(Spacing.md))
+                book.nextUnread?.let { next ->
+                    SinqPrimaryButton(
+                        onClick = { open = null; onOpenRoute(planReadingRoute(book.slug, next)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(s.readingOpenChapter(geezNumeral(next))) }
+                    Spacer(Modifier.height(Spacing.md))
+                }
+            },
+        )
     }
 }
 
@@ -223,73 +299,38 @@ private fun Milestone(
         section != null -> s.readingSectionLeft(s.canonSection(section.first), geezNumeral(section.second))
         else -> return
     }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f))
-            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-    }
+    Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-@Composable
-private fun SectionRule(label: String, done: Int, total: Int) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = Spacing.md, bottom = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.secondary,
-        )
-        Spacer(Modifier.width(Spacing.sm))
-        HorizontalDivider(
-            Modifier.weight(1f),
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
-        Spacer(Modifier.width(Spacing.sm))
-        Text(
-            "${geezCount(done)}/${geezNumeral(total)}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** One book: a bar that fills with its chapters, named across the fill. */
+/** One book: plain until begun, filling from the bottom as it is read, gold when whole. */
 @Composable
 private fun BookCell(book: ReadingMapBook, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val s = LocalStrings.current
     val gold = MaterialTheme.colorScheme.secondary
     val fraction = if (book.chapters > 0) book.read.toFloat() / book.chapters else 0f
     val whole = fraction >= 1f
+    val said = "${book.name}, ${s.readingBookChapters(geezCount(book.read), geezNumeral(book.chapters))}"
     Box(
         modifier
-            .height(56.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
+            .heightIn(min = 56.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (whole) gold else com.sinq.app.ui.common.groupedCardColor())
+            .drawBehind {
+                if (!whole) drawRect(
+                    gold.copy(alpha = 0.38f),
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, size.height * (1 - fraction)),
+                )
+            }
+            .clickable(onClick = onClick)
+            .clearAndSetSemantics { contentDescription = said; role = androidx.compose.ui.semantics.Role.Button; onClick { onClick(); true } },
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                .fillMaxHeight()
-                .background(if (whole) gold else gold.copy(alpha = 0.42f)),
-        )
         Text(
-            book.name,
-            style = MaterialTheme.typography.labelMedium,
+            book.short,
+            style = MaterialTheme.typography.titleSmall,
             color = if (whole) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onBackground,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = Spacing.sm),
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = Spacing.xxs, vertical = Spacing.sm),
         )
     }
 }
@@ -318,64 +359,6 @@ internal fun BookStrip(books: List<ReadingMapBook>) {
                         },
                     ),
             )
-        }
-    }
-}
-
-/** A book's chapters, read and unread, with a way into the next one. */
-@Composable
-private fun BookSheet(book: ReadingMapBook, onOpen: (Int) -> Unit) {
-    val s = LocalStrings.current
-    val gold = MaterialTheme.colorScheme.secondary
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.screen)
-            .padding(bottom = Spacing.xxl),
-    ) {
-        Text(
-            book.name,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            s.readingBookChapters(geezCount(book.read), geezNumeral(book.chapters)),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.secondary,
-        )
-        Spacer(Modifier.height(Spacing.md))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            // Progress may be noncontiguous after catch-up or partial reading.
-            (1..book.chapters).forEach { n ->
-                val read = n in book.readChapterNumbers
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .semantics { stateDescription = if (read) s.readingDone else s.readingUnread }
-                        .clip(MaterialTheme.shapes.small)
-                        .background(if (read) gold else MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable { onOpen(n) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        geezNumeral(n),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (read) sinqColors.hero else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(Spacing.md))
-        book.nextUnread?.let { next ->
-        com.sinq.app.ui.common.DoorChip(
-            icon = Icons.AutoMirrored.Outlined.MenuBook,
-            label = s.readingOpenChapter(geezNumeral(next)),
-            onClick = { onOpen(next) },
-        )
         }
     }
 }

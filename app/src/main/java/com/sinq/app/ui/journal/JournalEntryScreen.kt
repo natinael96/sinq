@@ -1,59 +1,67 @@
 package com.sinq.app.ui.journal
 
+import com.sinq.app.ui.common.rememberUndo
+import com.sinq.app.ui.common.clockTime
+import com.sinq.app.ui.common.Undo
+import com.sinq.app.ui.common.SwipeToRemove
+import com.sinq.app.ui.common.SoftField
+import com.sinq.app.ui.common.SinqSoftButton
+import com.sinq.app.ui.common.SinqSheet
+import com.sinq.app.ui.common.SinqPrimaryButton
+import com.sinq.app.ui.common.SelectPill
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.common.PageActions
+import com.sinq.app.ui.common.OverflowMenu
+import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.common.MenuAction
+import com.sinq.app.ui.common.ListRow
+import com.sinq.app.ui.common.ConfirmSheet
+import com.sinq.app.ui.theme.IconSize
+import com.sinq.app.ui.settings.rememberReminderSetup
+import com.sinq.app.ui.settings.TimeDial
+import com.sinq.app.reminders.ChecklistReminderScheduler
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,13 +75,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.JournalRepository
 import com.sinq.app.model.ChecklistItem
@@ -82,9 +87,7 @@ import com.sinq.app.model.JournalEntry
 import com.sinq.app.model.JournalKind
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.common.formatEthiopian
-import com.sinq.app.ui.reading.geezNumeral
 import com.sinq.app.ui.strings.LocalStrings
-import com.sinq.app.ui.strings.Strings
 import com.sinq.app.ui.theme.Spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -116,6 +119,7 @@ private fun JournalEntryScreenContent(
     onBack: () -> Unit,
     /** Opens the passage the entry was written about. */
     onOpenAnchor: (route: String) -> Unit,
+    onOpenPenance: () -> Unit,
     targetDate: LocalDate? = null,
 ) {
     val context = LocalContext.current
@@ -130,6 +134,9 @@ private fun JournalEntryScreenContent(
     var kind by editor::kind
     var deleting by remember { mutableStateOf(false) }
     var absolving by remember { mutableStateOf(false) }
+    var penancePrompt by remember { mutableStateOf(false) }
+    // A draft opened from the month is as private, and is discharged the same way.
+    val confession = confessionOnly || kind == JournalKind.CONFESSION_DRAFT
 
     var loadFailed by remember { mutableStateOf(false) }
     var loadAttempt by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -195,54 +202,43 @@ private fun JournalEntryScreenContent(
     }
 
     val loaded = entry
+    val undo = rememberUndo()
+    val focus = remember { FocusRequester() }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(undo.host) },
         topBar = {
             SinqTopBar(
-                title = if (confessionOnly) s.confessionPrepTitle else s.journalTitle,
-                subtitle = if (confessionOnly) null else loaded?.localDate?.let { formatEthiopian(it, s) },
+                title = if (confession) s.confessionPrepTitle else loaded?.localDate?.let { formatEthiopian(it, s) } ?: s.journalTitle,
+                subtitle = when {
+                    loaded == null || saveFailed || body.isBlank() -> null
+                    saved || body.trim() == loaded.body -> s.entrySaved
+                    else -> s.entrySaving
+                },
                 // The fast the day carried, in the app's gold accent
-                accentLine = if (confessionOnly) null else loaded?.context?.fast,
+                accentLine = if (confession) null else loaded?.context?.fast,
                 onBack = onBack,
                 actions = {
-                    if (saved) {
-                        Icon(
-                            Icons.Outlined.Check,
-                            contentDescription = s.entrySaved,
-                            tint = MaterialTheme.colorScheme.secondary,
-                        )
-                    }
-                    if (confessionOnly && body.isNotBlank()) {
-                        TextButton(onClick = { absolving = true }) {
-                            Text(s.confessionAbsolveAction, color = MaterialTheme.colorScheme.secondary)
-                        }
-                    }
-                    if (loaded != null && (entryId != null || (confessionOnly && body.isNotBlank()))) {
-                        IconButton(onClick = { deleting = true }) {
-                            Icon(
-                                Icons.Outlined.Delete,
-                                contentDescription = s.delete,
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                    if (loaded != null && (entryId != null || body.isNotBlank())) {
+                        OverflowMenu(listOf(MenuAction(s.delete, Icons.Outlined.Delete) { deleting = true }))
                     }
                 },
             )
+        },
+        bottomBar = {
+            if (confession && body.isNotBlank()) PageActions {
+                SinqSoftButton(onClick = { absolving = true }, modifier = Modifier.weight(1f)) { Text(s.confessionAbsolveAction) }
+            }
         },
     ) { inner ->
         if (loaded == null) {
             if (loadFailed) com.sinq.app.ui.common.StatePanel(
                 title = s.contentUnavailable, actionLabel = s.retryAction,
                 onAction = { loadAttempt++ }, modifier = Modifier.padding(inner),
-            ) else com.sinq.app.ui.common.LoadingPanel(Modifier.padding(inner))
+            ) else if (!penancePrompt) com.sinq.app.ui.common.LoadingPanel(Modifier.padding(inner))
             return@Scaffold
         }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(inner),
-            contentAlignment = Alignment.TopCenter,
-        ) {
+        Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -251,179 +247,108 @@ private fun JournalEntryScreenContent(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = Spacing.screen, vertical = Spacing.md),
             ) {
-            val isFutureDate = (loaded.localDate ?: targetDate ?: LocalDate.now()).isAfter(LocalDate.now())
-            if (!confessionOnly) {
-                if (isFutureDate) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            Icons.Outlined.NotificationsActive,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = s.journalFutureDateNotice,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                    Spacer(Modifier.height(Spacing.xs))
-                } else {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(horizontal = 2.dp),
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    ) {
-                        val options = listOf(
-                            JournalKind.KENONA to s.journalKindKenona,
-                            JournalKind.CHECKLIST to s.journalKindChecklist,
-                            JournalKind.REFLECTION to s.journalKindReflection,
-                            JournalKind.PASSAGE to s.journalKindPassage,
-                            JournalKind.CONFESSION_DRAFT to s.journalKindConfession,
-                        )
-                        items(options) { (choice, label) ->
-                            FilterChip(
-                                selected = kind == choice,
-                                onClick = { kind = choice },
-                                label = { Text(label, maxLines = 1) },
-                                leadingIcon = {
-                                    val icon = when (choice) {
-                                        JournalKind.KENONA -> Icons.Outlined.Checklist
-                                        JournalKind.REFLECTION -> Icons.Outlined.EditNote
-                                        JournalKind.PASSAGE -> Icons.Outlined.AutoStories
-                                        JournalKind.CHECKLIST -> Icons.Outlined.Checklist
-                                        JournalKind.CONFESSION_DRAFT -> Icons.Outlined.Lock
-                                    }
-                                    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f),
-                                    selectedLabelColor = MaterialTheme.colorScheme.secondary,
-                                    selectedLeadingIconColor = MaterialTheme.colorScheme.secondary,
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = kind == choice,
-                                    borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                    selectedBorderColor = MaterialTheme.colorScheme.secondary,
-                                    borderWidth = 1.dp,
-                                    selectedBorderWidth = 1.2.dp,
-                                ),
-                                shape = MaterialTheme.shapes.small,
-                            )
+                val date = loaded.localDate ?: targetDate ?: LocalDate.now()
+                if (saveFailed) RowGroup(
+                    listOf {
+                        ListRow(s.entrySaveFailed, Modifier.heightIn(min = 56.dp)) {
+                            TextButton(onClick = { saveAttempt++ }) { Text(s.retryAction) }
                         }
-                    }
-                }
-            }
-            // Said plainly, at the moment the kind is chosen, because it is the
-            // one kind whose handling the person needs to be able to rely on.
-            if (!confessionOnly && kind == JournalKind.CONFESSION_DRAFT) {
-                Spacer(Modifier.height(Spacing.sm))
-                Text(
-                    s.journalKindConfessionNote,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
+                    },
+                    Modifier.padding(bottom = Spacing.md),
                 )
-            }
-            // The passage this was written about, as a way back to it. The
-            // route has always been stored on the entry; until now nothing
-            // opened it, so a note about a verse could not return to the verse.
-            if (!confessionOnly) loaded?.anchorLabel?.let { label ->
-                Spacer(Modifier.height(Spacing.sm))
-                val route = loaded?.anchorRoute
-                com.sinq.app.ui.common.ListRow(
-                    title = label,
-                    onClick = route?.let { { onOpenAnchor(it) } },
+                // The passage this was written about, as a way back to it.
+                if (!confession) loaded.anchorLabel?.let { label ->
+                    RowGroup(
+                        listOf {
+                            loaded.anchorRoute?.let { route -> NavRow(label, { onOpenAnchor(route) }, leadingIcon = Icons.Outlined.AutoStories) }
+                                ?: ListRow(label, leadingIcon = Icons.Outlined.AutoStories)
+                        },
+                        Modifier.padding(bottom = Spacing.md),
+                    )
+                }
+                if (!confessionOnly) Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = Spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
-                    if (route != null) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    val plannable = date.isAfter(LocalDate.now())
+                    JournalKind.entries
+                        // A day that has not come holds only what is to be done on it.
+                        .filter { if (plannable) it.hasTasks else it != JournalKind.PASSAGE || loaded.anchorLabel != null || kind == it }
+                        .forEach { choice ->
+                            SelectPill(kindName(choice, s), kind == choice, {
+                                if (kind.hasTasks && !choice.hasTasks) {
+                                    // The words stay; the ticks and bells belong to a list.
+                                    val (tasks, note) = ChecklistParser.parse(body)
+                                    ChecklistReminderScheduler.sync(context, loaded.id, before = tasks, after = emptyList(), date = date)
+                                    body = (tasks.map { it.text } + note).filter { it.isNotBlank() }.joinToString("\n")
+                                }
+                                kind = choice
+                            })
+                        }
+                }
+                // Said plainly, because it is the one kind whose handling the
+                // person needs to be able to rely on.
+                if (confession) Row(Modifier.padding(bottom = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Lock, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(IconSize.medium))
+                    Text(
+                        s.confessionPrivateLine, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = Spacing.sm),
+                    )
+                }
+                if (!confession && kind.hasTasks) ChecklistEditor(body, { body = it }, undo, loaded.id, date, kind == JournalKind.KENONA)
+                else {
+                    PageField(body, { body = it }, if (confession) s.noteAction else s.entryBodyHint, Modifier.focusRequester(focus).heightIn(min = 320.dp))
+                    // A blank page is opened to be written on at once.
+                    LaunchedEffect(loaded.id) { if (body.isEmpty()) runCatching { focus.requestFocus() } }
                 }
             }
-            Spacer(Modifier.height(Spacing.md))
-            if (saveFailed) {
-                Text(s.entrySaveFailed, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { saveAttempt++ }) { Text(s.retryAction) }
-            } else Text(if (saved || body == loaded.body) s.entrySaved else s.entrySaving,
-                style = MaterialTheme.typography.labelMedium)
-            if (!confessionOnly && (kind == JournalKind.CHECKLIST || kind == JournalKind.KENONA)) {
-                ChecklistEditor(
-                    body = body,
-                    onBodyChange = { body = it },
-                    s = s,
-                    entryId = entryId ?: loaded.id,
-                    entryDate = loaded.localDate ?: targetDate ?: LocalDate.now(),
-                    isKenona = kind == JournalKind.KENONA,
-                )
-            } else {
-                OutlinedTextField(
-                    value = body,
-                    onValueChange = { body = it },
-                    placeholder = { Text(if (confessionOnly) s.noteAction else s.entryBodyHint) },
-                    minLines = if (confessionOnly) 12 else 1,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
-                )
-            }
-            Spacer(Modifier.height(Spacing.huge))
+        }
+    }
+
+    if (deleting) ConfirmSheet(s.delete, s.deleteEntryConfirm, s.delete, onDismiss = { deleting = false }) {
+        val id = loaded?.id
+        // Clear the body first so the save-on-dispose cannot write
+        // the entry back after the delete has run.
+        body = ""
+        entry = null
+        scope.launch {
+            if (id != null) JournalRepository.delete(context, id)
+            onBack()
+        }
+    }
+    if (absolving) ConfirmSheet(s.confessionAbsolveAction, s.confessionAbsolvedConfirm, s.confessionAbsolveAction, onDismiss = { absolving = false }) {
+        // Raised before the page is emptied, so nothing in between looks like loading.
+        penancePrompt = true
+        body = ""
+        entry = null
+        scope.launch { JournalRepository.absolveConfession(context) }
+    }
+    // The one moment a ቀኖና is fresh in hand is on the way home from
+    // confessing, so it is offered here and nowhere else.
+    if (penancePrompt) SinqSheet(s.penanceTitle, onDismiss = { onBack() }) {
+        Text(s.confessionPrepPenancePrompt, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.xl), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            SinqSoftButton(onClick = onBack, modifier = Modifier.weight(1f)) { Text(s.laterButton) }
+            SinqPrimaryButton(onClick = onOpenPenance, modifier = Modifier.weight(1f)) { Text(s.penanceTitle) }
         }
     }
 }
 
-    if (deleting) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(s.delete) },
-            text = { Text(s.deleteEntryConfirm) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = false
-                    val id = loaded?.id
-                    // Clear the body first so the save-on-dispose cannot write
-                    // the entry back after the delete has run.
-                    body = ""
-                    entry = null
-                    scope.launch {
-                        if (id != null) JournalRepository.delete(context, id)
-                        onBack()
-                    }
-                }) { Text(s.delete) }
-            },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(s.cancel) } },
-        )
-    }
-
-    if (absolving) {
-        AlertDialog(
-            onDismissRequest = { absolving = false },
-            title = { Text(s.confessionAbsolved) },
-            text = { Text(s.confessionAbsolvedConfirm) },
-            confirmButton = {
-                TextButton(onClick = {
-                    absolving = false
-                    body = ""
-                    entry = null
-                    scope.launch {
-                        JournalRepository.absolveConfession(context)
-                        onBack()
-                    }
-                }) { Text(s.confessionAbsolveAction, color = MaterialTheme.colorScheme.secondary) }
-            },
-            dismissButton = { TextButton(onClick = { absolving = false }) { Text(s.cancel) } },
-        )
-    }
+/** The page itself: no box around the words, only the words. */
+@Composable
+private fun PageField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground)
+    BasicTextField(
+        value, onChange, modifier.fillMaxWidth(), textStyle = style,
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.secondary),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        decorationBox = { field ->
+            Box {
+                if (value.isEmpty()) Text(hint, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                field()
+            }
+        },
+    )
 }
 
 @Composable
@@ -434,6 +359,7 @@ fun JournalEntryScreen(
     anchorLabel: String?,
     onBack: () -> Unit,
     onOpenAnchor: (String) -> Unit,
+    onOpenPenance: () -> Unit = {},
     confessionOnly: Boolean = false,
     targetDate: LocalDate? = null,
 ) {
@@ -454,7 +380,7 @@ fun JournalEntryScreen(
         ),
     ) { JournalEditorState(effectiveKind) }
     com.sinq.app.ui.journal.JournalAccess(onBack) {
-        JournalEntryScreenContent(editor, entryId, effectiveKind, confessionOnly, anchorRoute, anchorLabel, onBack, onOpenAnchor, targetDate)
+        JournalEntryScreenContent(editor, entryId, effectiveKind, confessionOnly, anchorRoute, anchorLabel, onBack, onOpenAnchor, onOpenPenance, targetDate)
     }
 }
 
@@ -464,404 +390,125 @@ private class JournalEditorState(initialKind: JournalKind) {
     var kind by mutableStateOf(initialKind)
 }
 
-/**
- * Customizable day-to-day checklist editor for spiritual tasks, prayers, and deeds.
- */
+/** Things to do, ticked as they are done: type one and press enter for the next. */
 @Composable
-private fun ChecklistEditor(
-    body: String,
-    onBodyChange: (String) -> Unit,
-    s: Strings,
-    entryId: String,
-    entryDate: LocalDate = LocalDate.now(),
-    isKenona: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
+private fun ChecklistEditor(body: String, onBodyChange: (String) -> Unit, undo: Undo, entryId: String, entryDate: LocalDate, isKenona: Boolean) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val s = LocalStrings.current
+    val setup = rememberReminderSetup(exact = true)
+    val latest by rememberUpdatedState(body)
     val (items, note) = remember(body) { ChecklistParser.parse(body) }
-    var newTaskText by remember { mutableStateOf("") }
-    var selectedHour by remember { mutableStateOf<String?>("06:00") }
-    var hasReminder by remember { mutableStateOf(false) }
-
-    val doneCount = items.count { it.isDone }
-    val totalCount = items.size
-    val progress = if (totalCount > 0) doneCount.toFloat() / totalCount else 0f
-    val allDone = totalCount > 0 && doneCount == totalCount
+    var draft by rememberSaveable { mutableStateOf("") }
+    var timing by rememberSaveable { mutableStateOf<Int?>(null) }
 
     // Every change to the list goes through here, so the alarms always follow it.
-    val commit: (List<ChecklistItem>) -> Unit = { updated ->
-        onBodyChange(ChecklistParser.serialize(updated, note))
-        com.sinq.app.reminders.ChecklistReminderScheduler.sync(
-            context, entryId, before = items, after = updated, date = entryDate,
-        )
+    fun commit(change: (List<ChecklistItem>) -> List<ChecklistItem>) {
+        val (before, words) = ChecklistParser.parse(latest)
+        val after = change(before)
+        onBodyChange(ChecklistParser.serialize(after, words))
+        ChecklistReminderScheduler.sync(context, entryId, before = before, after = after, date = entryDate)
     }
+    fun add(text: String) = commit { it + ChecklistItem(text) }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        // ── 1. Progress and stats card ──────────────────────────────────────
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                .border(
-                    width = 1.dp,
-                    color = if (allDone) MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
-                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    shape = MaterialTheme.shapes.medium,
-                )
-                .padding(14.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = if (isKenona) "☩ ${s.journalKindKenona}" else s.checklistProgress,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = if (totalCount == 0) "—" else "${com.sinq.app.ui.reading.geezCount(doneCount)} / ${geezNumeral(totalCount)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = MaterialTheme.colorScheme.secondary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            )
-            if (allDone) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = s.checklistCompletedAll,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(Spacing.md))
-
-        // ── 2. Checklist items ──────────────────────────────────────────────
-        if (items.isEmpty()) {
-            Text(
-                text = s.checklistEmpty,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = Spacing.sm),
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items.forEachIndexed { index, item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.small)
-                            .background(
-                                if (item.isDone) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (item.isDone) MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f)
-                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                shape = MaterialTheme.shapes.small,
-                            )
-                            .toggleable(value = item.isDone, role = Role.Checkbox) {
+    if (items.isNotEmpty()) RowGroup(
+        items.mapIndexed { index, item ->
+            {
+                SwipeToRemove(onRemove = {
+                    undo.run(s.removedNotice(item.text), undo = { commit { now -> now.toMutableList().apply { add(index.coerceAtMost(size), item) } } }) {
+                        commit { now -> now.filterIndexed { i, _ -> i != index } }
+                    }
+                }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.weight(1f).heightIn(min = 56.dp).toggleable(item.isDone, role = Role.Checkbox) {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                val updated = items.mapIndexed { i, it ->
-                                    if (i == index) it.copy(isDone = !it.isDone) else it
-                                }
-                                commit(updated)
-                            }
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (item.isDone) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                                contentDescription = null,
-                                tint = if (item.isDone) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                            Text(
-                                text = item.text,
-                                style = MaterialTheme.typography.bodyMedium,
-                                textDecoration = if (item.isDone) TextDecoration.LineThrough else null,
-                                color = if (item.isDone) MaterialTheme.colorScheme.onSurfaceVariant
-                                else MaterialTheme.colorScheme.onSurface,
-                            )
-                            if (item.scheduledHour != null) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(top = 2.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Schedule,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = item.scheduledHour,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                    )
-                                }
-                            }
-                        }
-                        // Reminder toggle button
-                        IconButton(
-                            onClick = {
-                                val nextArmed = !item.hasReminder
-                                val updated = items.mapIndexed { i, it ->
-                                    if (i == index) it.copy(hasReminder = nextArmed) else it
-                                }
-                                commit(updated)
+                                commit { now -> now.mapIndexed { i, it -> if (i == index) it.copy(isDone = !it.isDone) else it } }
                             },
-                            modifier = Modifier.size(44.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                imageVector = if (item.hasReminder) Icons.Outlined.NotificationsActive else Icons.Outlined.Notifications,
-                                contentDescription = if (item.hasReminder) s.checklistAlarmOn else s.checklistAlarmOff,
-                                tint = if (item.hasReminder) MaterialTheme.colorScheme.secondary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
+                                if (item.isDone) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked, null,
+                                tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(IconSize.medium),
                             )
-                        }
-                        IconButton(
-                            onClick = {
-                                val updated = items.filterIndexed { i, _ -> i != index }
-                                commit(updated)
-                            },
-                            modifier = Modifier.size(44.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = s.delete,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(Spacing.md))
-
-        // ── 3. Add custom task field with flexible time & reminder ──────────
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    shape = MaterialTheme.shapes.medium,
-                )
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val onAddTask = {
-                if (newTaskText.isNotBlank()) {
-                    val task = ChecklistItem(
-                        text = newTaskText.trim(),
-                        isDone = false,
-                        scheduledHour = selectedHour,
-                        hasReminder = hasReminder,
-                    )
-                    val updated = items + task
-                    commit(updated)
-                    newTaskText = ""
-                }
-            }
-
-            if (isKenona) {
-                val kenonaPresets = listOf(
-                    s.kenonaPresetMetanias,
-                    s.kenonaPresetWudase,
-                    s.kenonaPresetPsalter,
-                    s.kenonaPresetHours,
-                    s.kenonaPresetKirielayson,
-                    s.kenonaPresetSynaxarium,
-                )
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                ) {
-                    items(kenonaPresets) { preset ->
-                        FilterChip(
-                            selected = false,
-                            onClick = {
-                                val task = ChecklistItem(
-                                    text = preset,
-                                    isDone = false,
-                                    scheduledHour = selectedHour,
-                                    hasReminder = hasReminder,
+                            Column(Modifier.padding(start = Spacing.md, top = Spacing.xs, bottom = Spacing.xs)) {
+                                Text(
+                                    item.text, style = MaterialTheme.typography.bodyLarge,
+                                    color = if (item.isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                                 )
-                                val updated = items + task
-                                commit(updated)
-                            },
-                            label = { Text("+ $preset", style = MaterialTheme.typography.labelSmall) },
-                            shape = MaterialTheme.shapes.small,
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f),
-                                labelColor = MaterialTheme.colorScheme.secondary,
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = false,
-                                borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
-                            ),
-                        )
+                                if (item.scheduledHour != null) Text(
+                                    clockTime(minuteOf(item.scheduledHour), s.isAmharic),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        IconButton(onClick = { timing = index }) {
+                            Icon(
+                                if (item.hasReminder) Icons.Outlined.NotificationsActive else Icons.Outlined.Notifications,
+                                contentDescription = "${s.remindMe}፣ ${item.text}፣ ${if (item.hasReminder) s.checklistAlarmOn else s.checklistAlarmOff}",
+                                tint = if (item.hasReminder) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(IconSize.medium),
+                            )
+                        }
                     }
                 }
             }
-
-            OutlinedTextField(
-                value = newTaskText,
-                onValueChange = { newTaskText = it },
-                placeholder = { Text(if (isKenona) s.journalKindKenonaDesc else s.checklistAddItemHint) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onAddTask() }),
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.small,
-            )
-
-            // When is it for? Custom time / presets
-            Text(
-                text = s.checklistWhenFor,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = selectedHour ?: "",
-                    onValueChange = { selectedHour = it.ifBlank { null } },
-                    placeholder = { Text("06:00 / ነግህ") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    shape = MaterialTheme.shapes.small,
-                    leadingIcon = {
-                        Icon(
-                            Icons.Outlined.Schedule,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    },
-                )
-                val presets = listOf(
-                    "06:00" to s.checklistHourMorning,
-                    "12:00" to s.checklistHourNoon,
-                    "18:00" to s.checklistHourVespers,
-                    "21:00" to s.checklistHourCompline,
-                )
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1.6f),
-                ) {
-                    items(presets) { (timeVal, label) ->
-                        FilterChip(
-                            selected = selectedHour == timeVal,
-                            onClick = { selectedHour = if (selectedHour == timeVal) null else timeVal },
-                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                            shape = MaterialTheme.shapes.small,
-                        )
-                    }
-                }
-            }
-
-            // Wire reminder switch
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = if (hasReminder) Icons.Outlined.NotificationsActive else Icons.Outlined.Notifications,
-                        contentDescription = null,
-                        tint = if (hasReminder) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = s.checklistReminderSwitch,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Switch(
-                    checked = hasReminder,
-                    onCheckedChange = { hasReminder = it },
-                )
-            }
-
-            // Add button
-            Button(
-                onClick = onAddTask,
-                enabled = newTaskText.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.small,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondary,
-                    contentColor = MaterialTheme.colorScheme.onSecondary,
-                ),
-            ) {
-                Icon(
-                    Icons.Outlined.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(s.checklistAddItemHint)
-            }
+        },
+        Modifier.padding(bottom = Spacing.md),
+    )
+    SoftField(
+        draft, { draft = it }, s.checklistAddItemHint, Modifier.fillMaxWidth(), leadingIcon = Icons.Outlined.Add,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        // The keyboard stays up, so a whole list can be typed in one go.
+        keyboardActions = KeyboardActions(onDone = { if (draft.isNotBlank()) { add(draft.trim()); draft = "" } }),
+    )
+    // Suggestions are a way to begin, not a second list to read past.
+    if (isKenona && items.isEmpty()) Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        listOf(
+            s.kenonaPresetMetanias, s.kenonaPresetWudase, s.kenonaPresetPsalter,
+            s.kenonaPresetHours, s.kenonaPresetKirielayson, s.kenonaPresetSynaxarium,
+        ).forEach { SelectPill(it, false, { add(it) }) }
+    }
+    PageField(
+        note, { words -> onBodyChange(ChecklistParser.serialize(items, words)) }, s.checklistNotesHint,
+        Modifier.padding(top = Spacing.xl).heightIn(min = 120.dp),
+    )
+    timing?.let { index ->
+        val item = items.getOrNull(index) ?: return@let
+        fun set(change: ChecklistItem.() -> ChecklistItem) = commit { now -> now.mapIndexed { i, it -> if (i == index) it.change() else it } }
+        TaskTimeSheet(
+            item, onDismiss = { timing = null },
+            onClear = { timing = null; set { copy(scheduledHour = null, hasReminder = false) } },
+        ) { minute ->
+            timing = null
+            set { copy(scheduledHour = "%02d:%02d".format(java.util.Locale.ROOT, minute / 60, minute % 60), hasReminder = true) }
+            setup()
         }
-
-        Spacer(Modifier.height(Spacing.md))
-
-        // ── 4. Optional Reflection / Notes Section ──────────────────────────
-        Text(
-            text = s.checklistNotesHint,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(Spacing.xs))
-        OutlinedTextField(
-            value = note,
-            onValueChange = { newNote ->
-                onBodyChange(ChecklistParser.serialize(items, newNote))
-            },
-            placeholder = { Text(s.entryBodyHint) },
-            minLines = 3,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
-            shape = MaterialTheme.shapes.small,
-        )
     }
 }
 
+private fun minuteOf(scheduledHour: String?): Int = ChecklistReminderScheduler.resolveTime(scheduledHour).toSecondOfDay() / 60
+
+/** When one task rings: at one of the four hours of prayer, or at a time of its own. */
+@Composable
+private fun TaskTimeSheet(item: ChecklistItem, onDismiss: () -> Unit, onClear: () -> Unit, onSave: (Int) -> Unit) {
+    val s = LocalStrings.current
+    var at by rememberSaveable { mutableIntStateOf(minuteOf(item.scheduledHour)) }
+    SinqSheet(item.text, onDismiss = onDismiss) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = Spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            listOf(6 to s.checklistHourMorning, 12 to s.checklistHourNoon, 18 to s.checklistHourVespers, 21 to s.checklistHourCompline)
+                .forEach { (hour, label) -> SelectPill(label.substringBefore(" ("), at == hour * 60, { at = hour * 60 }) }
+        }
+        TimeDial(at, s) { at = it }
+        SinqPrimaryButton(onClick = { onSave(at) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg)) { Text(s.save) }
+        if (item.scheduledHour != null || item.hasReminder) {
+            TextButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) { Text(s.taskNoReminder) }
+        }
+    }
+}

@@ -14,6 +14,8 @@ data class ScriptureBookMeta(
     val chapters: Int,
     val testament: String = "new",
     val section: String = "",
+    /** The bundle's own short name; some of them are cut in the middle of መጽሐፈ. */
+    val abbr: String = "",
 )
 
 @Serializable

@@ -1,10 +1,21 @@
 package com.sinq.app.ui.marks
 
+import com.sinq.app.ui.theme.inReadingFont
+import com.sinq.app.ui.common.numeral
+import com.sinq.app.ui.common.rememberUndo
+import com.sinq.app.ui.common.SwipeToRemove
+import com.sinq.app.ui.common.SwitchBar
+import com.sinq.app.ui.common.SelectPill
+import com.sinq.app.ui.common.SearchTopBar
+import com.sinq.app.ui.common.OverflowMenu
+import com.sinq.app.ui.common.MenuAction
+import com.sinq.app.ui.common.GroupedRow
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Search
@@ -22,10 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.remember
@@ -51,7 +58,6 @@ import com.sinq.app.data.UserDataRepository
 import com.sinq.app.ui.common.ListRow
 import com.sinq.app.ui.common.SectionHeader
 import com.sinq.app.ui.common.SinqTopBar
-import com.sinq.app.ui.common.StatePanel
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
@@ -63,7 +69,7 @@ import kotlinx.coroutines.launch
  *
  * Bookmarks, highlights and the notes written from a passage were in three
  * places, two of which had no list at all: a highlight could only be found by
- * remembering where it was. Three tabs, one export, and every row is the
+ * remembering where it was. Three lists, one export, and every row is the
  * citation with two lines of the text under it — resolved from the bundle each
  * time, never stored, so a mark cannot go stale against a corrected text.
  */
@@ -77,7 +83,9 @@ fun MarksScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = LocalStrings.current
-    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val undo = rememberUndo()
+    var naming by rememberSaveable { mutableStateOf(false) }
+    var sourceFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var colorFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -107,136 +115,141 @@ fun MarksScreen(
         }
     }
 
+    var searching by rememberSaveable { mutableStateOf(false) }
     Scaffold(
-        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
+        snackbarHost = { androidx.compose.material3.SnackbarHost(undo.host) },
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            SinqTopBar(
+            if (searching) SearchTopBar(query, { query = it }, s.tabSearch) { searching = false; query = "" }
+            else SinqTopBar(
                 title = s.marksTitle,
                 onBack = onBack,
                 actions = {
-                    val exportLabel = if (tab == 2) s.backupExport else s.marksExport
-                    IconButton(onClick = {
-                        if (tab == 2) onOpenRoute("settings/records")
-                        else { exportTab = tab; exporter.launch("marks-${java.time.LocalDate.now()}.txt") }
-                    }) {
-                        Icon(
-                            Icons.Outlined.FileDownload,
-                            contentDescription = exportLabel,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    IconButton(onClick = { searching = true }) {
+                        Icon(Icons.Outlined.Search, s.tabSearch, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    OverflowMenu(
+                        listOf(
+                            MenuAction(if (tab == 2) s.backupExport else s.exportMarksFile, Icons.Outlined.FileDownload) {
+                                if (tab == 2) onOpenRoute("settings/records")
+                                else { exportTab = tab; exporter.launch("marks-${java.time.LocalDate.now()}.txt") }
+                            },
+                            MenuAction(s.nameColours, Icons.Outlined.Palette) { naming = true },
+                        ),
+                    )
                 },
             )
         },
     ) { inner ->
         Column(Modifier.fillMaxSize().padding(inner)) {
-            TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
-                listOf(s.marksTabBookmarks, s.marksTabHighlights, s.marksTabNotes)
-                    .forEachIndexed { index, label ->
-                        Tab(
-                            selected = tab == index,
-                            onClick = { tab = index },
-                            text = { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) },
-                        )
-                    }
-            }
+            SwitchBar(
+                options = listOf(0 to s.marksTabBookmarks, 1 to s.marksTabHighlights, 2 to s.marksTabNotes),
+                selected = tab,
+                onSelect = { tab = it },
+                modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
+            )
             if (tab == 2) {
                 com.sinq.app.ui.journal.JournalAccess(onBack) {
                     val notes by JournalRepository.fromPassages(context).collectAsState(initial = emptyList())
-                    var noteQuery by remember { mutableStateOf("") }
-                    Column {
-                        MarksSearchBar(query = noteQuery, onQueryChange = { noteQuery = it })
-                        LazyColumn(contentPadding = PaddingValues(Spacing.screen)) {
-                            item { Text(s.exportJournalWarning, style = MaterialTheme.typography.bodySmall) }
-                            if (notes.isEmpty()) item { StatePanel(title = s.journalEmpty) }
-                            noteTab(notes.filter { it.body.contains(noteQuery, ignoreCase = true) || it.anchorLabel.orEmpty().contains(noteQuery, ignoreCase = true) }, onOpenRoute)
+                    val shown = notes.filter { it.body.contains(query, ignoreCase = true) || it.anchorLabel.orEmpty().contains(query, ignoreCase = true) }
+                    if (shown.isEmpty()) MarksEmpty(query.isNotBlank())
+                    else LazyColumn(contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md)) {
+                        items(shown.size, key = { shown[it].id }) { i ->
+                            val entry = shown[i]
+                            GroupedRow(first = i == 0, last = i == shown.lastIndex) {
+                                com.sinq.app.ui.common.NavRow(
+                                    title = entry.anchorLabel.orEmpty().ifBlank { entry.preview },
+                                    subtitle = entry.preview.takeIf { it.isNotBlank() },
+                                    onClick = { onOpenRoute("journal/entry?id=${android.net.Uri.encode(entry.id)}") },
+                                )
+                            }
                         }
                     }
                 }
                 return@Column
             }
-            MarksSearchBar(query = query, onQueryChange = { query = it })
-            if (tab == 1) {
-                val sinq = sinqColors
-                androidx.compose.foundation.lazy.LazyRow(
-                    contentPadding = PaddingValues(horizontal = Spacing.screen), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    item { androidx.compose.material3.FilterChip(selected = colorFilter == null,
-                        onClick = { colorFilter = null }, label = { Text(s.filterAll) }) }
-                    items(HighlightRepository.COLOR_KEYS.size) { index ->
-                        val color = HighlightRepository.COLOR_KEYS[index]
-                        androidx.compose.material3.FilterChip(
-                            selected = colorFilter == color,
-                            onClick = { colorFilter = if (colorFilter == color) null else color },
-                            label = { Text(names[color]?.takeIf { it.isNotBlank() } ?: s.highlightColor(color)) },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Filled.Circle,
-                                    contentDescription = null,
-                                    tint = sinq.highlight(color).copy(alpha = 1f),
-                                    modifier = Modifier.size(10.dp),
-                                )
-                            },
-                        )
-                    }
-                }
+            fun String?.has() = this?.contains(query, ignoreCase = true) == true
+            val sourceOf = { bm: com.sinq.app.model.Bookmark -> sourceName(bm, bookmarks, s) }
+            val rows: List<MarkItem> = if (tab == 0) bookmarks.map { bm ->
+                MarkItem(
+                    key = "${bm.hourId}|${bm.sectionId}", group = sourceOf(bm), title = bm.title, text = bm.subtitle,
+                    onOpen = { if (bm.route != null) onOpenRoute(bm.route) else onOpen(bm.hourId, bm.sectionIndex, bm.sectionId) },
+                    onRemove = {
+                        undo.run(s.removedNotice(bm.title), undo = { UserDataRepository.mergeBookmarks(context, listOf(bm)) }) {
+                            UserDataRepository.removeBookmark(context, bm.hourId, bm.sectionId)
+                        }
+                    },
+                )
+            } else highlights.map { mark ->
+                MarkItem(
+                    key = "${mark.group}|${mark.citation}|${mark.colorKey}", group = mark.group, title = mark.citation, text = mark.snippet, color = mark.colorKey,
+                    onOpen = { mark.route?.let(onOpenRoute) },
+                    onRemove = {
+                        undo.run(s.removedNotice(mark.citation), undo = { HighlightRepository.setHighlights(context, mark.keys, mark.colorKey) }) {
+                            HighlightRepository.setHighlights(context, mark.keys, null)
+                        }
+                    },
+                )
             }
-            val shownBookmarks = bookmarks.filter {
-                it.title.contains(query, ignoreCase = true) ||
-                    it.hourName.contains(query, ignoreCase = true) ||
-                    (it.subtitle?.contains(query, ignoreCase = true) == true)
-            }
-            val shownHighlights = highlights.filter {
-                (colorFilter == null || it.colorKey == colorFilter) &&
-                    (it.citation.contains(query, ignoreCase = true) || it.snippet.contains(query, ignoreCase = true))
-            }
-            val empty = when (tab) {
-                0 -> shownBookmarks.isEmpty()
-                1 -> shownHighlights.isEmpty()
-                else -> true
-            }
-            if (empty) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    StatePanel(
-                        icon = Icons.Outlined.BookmarkBorder,
-                        title = if (query.isNotBlank() || colorFilter != null) s.noResults else if (tab == 0) s.marksTabBookmarks else s.marksTabHighlights,
-                        body = s.noMarksBody,
+            val groups = rows.map { it.group }.distinct()
+            // One filter row: where the bookmark is from, or what colour the verse was given.
+            if (rows.isNotEmpty() && (tab == 1 || groups.size > 1)) androidx.compose.foundation.lazy.LazyRow(
+                contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                item { SelectPill(s.filterAll, if (tab == 0) sourceFilter == null else colorFilter == null, { sourceFilter = null; colorFilter = null }) }
+                if (tab == 0) items(groups.size) { i ->
+                    SelectPill(groups[i], sourceFilter == groups[i], { sourceFilter = groups[i].takeIf { it != sourceFilter } })
+                } else items(HighlightRepository.COLOR_KEYS.size) { i ->
+                    val color = HighlightRepository.COLOR_KEYS[i]
+                    SelectPill(
+                        names[color]?.takeIf { it.isNotBlank() } ?: s.highlightColor(color), colorFilter == color,
+                        { colorFilter = color.takeIf { it != colorFilter } }, dot = sinqColors.highlight(color).copy(alpha = 1f),
                     )
                 }
+            }
+            val shown = rows.filter { row ->
+                (row.title.has() || row.text.has() || row.group.has()) &&
+                    if (tab == 0) sourceFilter == null || sourceFilter !in groups || row.group == sourceFilter else colorFilter == null || row.color == colorFilter
+            }.groupBy { it.group }
+            if (shown.isEmpty()) {
+                MarksEmpty(rows.isNotEmpty())
                 return@Column
             }
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
+                contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xxl),
             ) {
-                when (tab) {
-                    0 -> bookmarkTab(shownBookmarks, s, onOpen, onOpenRoute) { bm ->
-                        scope.launch {
-                            UserDataRepository.removeBookmark(context, bm.hourId, bm.sectionId)
-                            if (snackbar.showSnackbar(s.remove, s.undoAction) == androidx.compose.material3.SnackbarResult.ActionPerformed)
-                                UserDataRepository.mergeBookmarks(context, listOf(bm))
+                shown.forEach { (group, items) ->
+                    item(key = "h_$group") {
+                        SectionHeader(group, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm), trailing = {
+                            Text(s.numeral(items.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        })
+                    }
+                    items(items.size, key = { items[it].key }) { i ->
+                        val row = items[i]
+                        GroupedRow(first = i == 0, last = i == items.lastIndex) {
+                            SwipeToRemove(row.onRemove) {
+                                ListRow(
+                                    title = row.title,
+                                    subtitle = row.text?.takeIf { it.isNotBlank() },
+                                    onClick = row.onOpen,
+                                    leadingIcon = row.color?.let { Icons.Filled.Circle },
+                                    leadingTint = row.color?.let { sinqColors.highlight(it).copy(alpha = 1f) },
+                                    modifier = Modifier.heightIn(min = 56.dp),
+                                )
+                            }
                         }
                     }
-                    1 -> markTab(shownHighlights, names, s, onOpenRoute) { mark ->
-                        scope.launch {
-                            HighlightRepository.setHighlights(context, mark.keys, null)
-                            if (snackbar.showSnackbar(s.remove, s.undoAction) == androidx.compose.material3.SnackbarResult.ActionPerformed)
-                                HighlightRepository.setHighlights(context, mark.keys, mark.colorKey)
-                        }
-                    }
-
                 }
-                item { Spacer(Modifier.height(Spacing.xxl)) }
             }
         }
     }
+    if (naming) com.sinq.app.ui.settings.HighlightNamesSheet { naming = false }
     exportResult?.let { ok ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { exportResult = null },
-            title = { Text(if (ok) s.backupSaved else s.backupFailed) },
-            confirmButton = { TextButton(onClick = { exportResult = null }) { Text(s.ok) } },
-        )
+        com.sinq.app.ui.common.SinqSheet(if (ok) s.backupSaved else s.backupFailed, { exportResult = null }) {
+            com.sinq.app.ui.common.SinqPrimaryButton({ exportResult = null }, Modifier.fillMaxWidth()) { Text(s.ok) }
+        }
     }
 }
 
@@ -411,6 +424,58 @@ private fun MarksSearchBar(
             .fillMaxWidth()
             .padding(horizontal = Spacing.screen, vertical = Spacing.xs),
     )
+}
+
+/** One row of either list, with what it does. */
+private class MarkItem(
+    val key: String,
+    val group: String,
+    val title: String,
+    val text: String?,
+    val color: String? = null,
+    val onOpen: () -> Unit,
+    val onRemove: () -> Unit,
+)
+
+/**
+ * The source's name resolved live: the stored hourName is a creation-time
+ * snapshot, so one hour can carry two of them.
+ */
+private fun sourceName(bm: com.sinq.app.model.Bookmark, all: List<com.sinq.app.model.Bookmark>, s: com.sinq.app.ui.strings.Strings): String =
+    when (bm.hourId) {
+        com.sinq.app.ui.psalter.PSALTER_BOOKMARK_ID -> s.psalterTitle
+        "scripture_library" -> s.bookmarkGroupScripture
+        "sinksar_verse" -> s.bookmarkGroupSynaxarium
+        "daily_quote" -> s.dailyQuoteChannelName
+        else -> all.last { it.hourId == bm.hourId }.hourName
+    }
+
+/** Nothing here: a verse as it looks once marked, and how to make one. */
+@Composable
+private fun MarksEmpty(filtered: Boolean) {
+    val s = LocalStrings.current
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.xxl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (!filtered) {
+            Text(
+                s.marksSample,
+                style = MaterialTheme.typography.bodyLarge.inReadingFont(),
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.background(sinqColors.highlight(HighlightRepository.COLOR_KEYS.first()), MaterialTheme.shapes.medium).padding(Spacing.md),
+            )
+            Spacer(Modifier.height(Spacing.lg))
+        }
+        Text(if (filtered) s.noResults else s.marksEmptyTitle, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        if (!filtered) Text(
+            s.marksEmptyBody,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(top = Spacing.xs),
+        )
+    }
 }
 
 /**

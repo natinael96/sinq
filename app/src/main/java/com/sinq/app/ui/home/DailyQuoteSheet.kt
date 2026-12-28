@@ -1,15 +1,20 @@
 package com.sinq.app.ui.home
 
+import com.sinq.app.ui.common.SinqStepperButton
+import com.sinq.app.ui.common.SinqSoftButton
+import com.sinq.app.ui.common.SinqPrimaryButton
+import com.sinq.app.ui.common.Sharing
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.ContentCopy
 import com.sinq.app.ui.theme.inReadingFont
 import com.sinq.app.ui.common.formatEthiopianShort
-import com.sinq.app.ui.common.PeriodStepper
 import com.sinq.app.ui.common.Passage
 import com.sinq.app.ui.common.ManuscriptCardPreviewSheet
 import com.sinq.app.ui.common.CopyFormat
 import com.sinq.app.model.plainText
 import com.sinq.app.model.author
 import com.sinq.app.data.DailyQuoteRepository
-import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.setValue
@@ -19,37 +24,21 @@ import androidx.compose.runtime.LaunchedEffect
 import java.time.LocalDate
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -58,10 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sinq.app.data.UserDataRepository
 import com.sinq.app.model.DailyQuote
@@ -147,172 +134,35 @@ fun DailyQuoteSheet(
                 .padding(horizontal = Spacing.screen)
                 .padding(bottom = Spacing.lg),
         ) {
-            // Header Row: Badge & Actions (Bookmark, Close)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(gold.copy(alpha = 0.12f))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (daysBack == 0) s.dailyQuoteTitle + " · " + s.todayLabel else s.dailyQuoteChannelName,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { Sharing.copy(context, quoteText(shown, s), s) }) {
+                    Icon(Icons.Outlined.ContentCopy, s.copyAction, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(IconSize.medium))
+                }
+                SaveIcon(bookmarked) { toggle() }
+            }
+
+            // The words scroll; what can be done with them stays below.
+            key(shown.quoteId) {
+                Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = Spacing.md)) {
+                    SayingText(shown.quote, MaterialTheme.typography.titleLarge.inReadingFont().copy(fontWeight = FontWeight.Normal, lineHeight = 34.sp))
                     Text(
-                        text = "☩ ${s.dailyQuoteChannelName}",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
+                        shown.byline(s),
+                        style = MaterialTheme.typography.titleSmall,
                         color = gold,
+                        modifier = Modifier.padding(top = Spacing.md),
                     )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
-                ) {
-                    IconButton(onClick = toggle, modifier = Modifier.size(48.dp)) {
-                        Icon(
-                            imageVector = if (bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                            contentDescription = s.bookmarkAction,
-                            tint = if (bookmarked) gold else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(IconSize.small),
-                        )
-                    }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = s.dismiss,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(IconSize.small),
-                        )
-                    }
+                    Text(s.sayingsSource, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
-            val back = daysBack
-            if (today != null && dated) {
-                if (back != null) {
-                    PeriodStepper(
-                        label = if (back == 0) s.todayLabel else formatEthiopianShort(today.minusDays(back.toLong()), s),
-                        previousDescription = s.previousDay,
-                        nextDescription = s.nextDay,
-                        onPrevious = { turnTo(back + 1) },
-                        onNext = { turnTo(back - 1) },
-                        previousEnabled = back < DAYS_BACK,
-                        nextEnabled = back > 0,
-                    )
-                } else {
-                    TextButton(onClick = { turnTo(0) }) { Text(s.todaysSaying) }
-                }
-            }
-            Spacer(Modifier.height(Spacing.xs))
-
-            // Author name & Saying Badge
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = shown.author(s.isAmharic),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    if (shown.authorEn.isNotBlank() && shown.authorAm.isNotBlank()) {
-                        Text(
-                            text = shown.author(!s.isAmharic),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                val numeral = shown.sayingNumberGeez
-                if (!numeral.isNullOrBlank()) {
-                    Surface(
-                        shape = MaterialTheme.shapes.extraSmall,
-                        color = gold.copy(alpha = 0.12f),
-                    ) {
-                        Text(
-                            text = s.sayingNumber(numeral, shown.sayingNumber),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = gold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(Spacing.md))
-
-            // Quote Box
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-            ) {
-                // Each saying starts from its first word, however far the last was read.
-                key(shown.quoteId) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(Spacing.md),
-                    ) {
-                        val annotated = rememberAnnotatedQuote(
-                            rawQuote = shown.quote.trim(),
-                            textColor = MaterialTheme.colorScheme.onSurface,
-                            glossColor = gold,
-                        )
-                        Text(
-                            text = annotated,
-                            style = MaterialTheme.typography.bodyLarge.inReadingFont().copy(lineHeight = 28.sp),
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        val sectionLabel = shown.sectionGeez ?: shown.section ?: ""
-                        Text(
-                            text = if (sectionLabel.isNotBlank()) "Apophthegmata Patrum · $sectionLabel" else "Apophthegmata Patrum · የአበው ምክር",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = gold,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = s.sayingsSource,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(Spacing.lg))
-
-            if (today != null) {
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            shown = DailyQuoteRepository.randomQuoteExcluding(context, shown)
-                            daysBack = null
-                        }
-                    },
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) {
-                    Icon(Icons.Outlined.Shuffle, contentDescription = null, modifier = Modifier.size(IconSize.small))
-                    Spacer(Modifier.width(Spacing.xs))
-                    Text(s.anotherSaying)
-                }
-            }
-
-            // Action Buttons: Share & Journal
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                OutlinedButton(
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                SinqPrimaryButton(
                     onClick = {
                         if (shown.plainText().length <= CARD_MAX_CHARS) {
                             card = Passage(
@@ -324,44 +174,47 @@ fun DailyQuoteSheet(
                         }
                     },
                     modifier = Modifier.weight(1f),
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Share,
-                        contentDescription = null,
-                        modifier = Modifier.size(IconSize.small),
+                ) { Text(s.shareAction) }
+                SinqSoftButton(
+                    onClick = { onDismiss(); onReflectInJournal(shown) },
+                    modifier = Modifier.weight(1f),
+                ) { Text(s.noteAction) }
+            }
+            if (today != null && dated) {
+                val back = daysBack
+                Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    SinqStepperButton(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowLeft, s.previousDay, { turnTo((back ?: -1) + 1) },
+                        enabled = back == null || back < DAYS_BACK,
                     )
-                    Spacer(Modifier.width(Spacing.xs))
-                    Text(s.shareAction)
-                }
-
-                Button(
-                    onClick = {
-                        onDismiss()
-                        onReflectInJournal(shown)
-                    },
-                    modifier = Modifier.weight(1.3f),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = gold,
-                        contentColor = MaterialTheme.colorScheme.background,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.EditNote,
-                        contentDescription = null,
-                        modifier = Modifier.size(IconSize.small),
-                    )
-                    Spacer(Modifier.width(Spacing.xs))
-                    Text(
-                        text = s.writeAboutThis,
-                        fontWeight = FontWeight.Bold,
+                    TextButton(
+                        onClick = {
+                            scope.launch {
+                                shown = DailyQuoteRepository.randomQuoteExcluding(context, shown)
+                                daysBack = null
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            when (back) {
+                                null, 0 -> s.anotherSaying
+                                else -> "${formatEthiopianShort(today.minusDays(back.toLong()), s)} · ${s.anotherSaying}"
+                            },
+                        )
+                    }
+                    SinqStepperButton(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowRight, s.nextDay, { turnTo((back ?: 1) - 1) },
+                        enabled = back != 0,
                     )
                 }
             }
         }
     }
 }
+
+private fun quoteText(quote: DailyQuote, s: com.sinq.app.ui.strings.Strings): String =
+    "«${quote.plainText()}»\n— ${quote.byline(s)}"
 
 private fun shareQuote(context: Context, quote: DailyQuote, s: com.sinq.app.ui.strings.Strings) {
     val author = quote.author(s.isAmharic)

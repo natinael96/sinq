@@ -1,5 +1,7 @@
 package com.sinq.app.ui.common
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.*
 import androidx.compose.material3.*
 import com.sinq.app.ui.strings.LocalStrings
@@ -34,11 +36,9 @@ fun rememberUserAction(): UserAction {
     val action = remember(scope) { UserAction(scope) }
     val s = LocalStrings.current
     if (action.failed) {
-        AlertDialog(
-            onDismissRequest = action::dismissError,
-            text = { Text(s.actionFailed) },
-            confirmButton = { TextButton(onClick = action::dismissError) { Text(s.dismiss) } },
-        )
+        SinqSheet(s.actionFailed, action::dismissError) {
+            SinqPrimaryButton(action::dismissError, Modifier.fillMaxWidth()) { Text(s.ok) }
+        }
     }
     return action
 }

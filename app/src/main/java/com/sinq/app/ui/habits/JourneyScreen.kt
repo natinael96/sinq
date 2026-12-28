@@ -1,5 +1,26 @@
 package com.sinq.app.ui.habits
 
+import com.sinq.app.ui.common.shiftedEthiopianMonth
+import com.sinq.app.ui.common.numeral
+import com.sinq.app.ui.common.formatEthiopianShort
+import com.sinq.app.ui.common.ethiopianMonthCells
+import com.sinq.app.ui.common.SwitchBar
+import com.sinq.app.ui.common.SinqStepperButton
+import com.sinq.app.ui.common.SinqSheet
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.common.PeriodStepper
+import com.sinq.app.ui.common.OverflowMenu
+import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.common.MenuAction
+import com.sinq.app.ui.common.ListRow
+import com.sinq.app.ui.strings.AmharicStrings
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.statusBars
@@ -9,50 +30,28 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import com.sinq.app.ui.common.PrayerDisplay
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.Surface
 import com.sinq.app.ui.common.formatEthiopian
 import com.sinq.app.model.JournalEntry
 import androidx.compose.runtime.produceState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.ui.text.font.FontWeight
-import com.sinq.app.data.FastingCalendar
 import com.sinq.app.data.JournalRepository
 import com.sinq.app.data.SettingsRepository
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,22 +67,11 @@ import com.sinq.app.data.PrayerJourney
 import com.sinq.app.model.HabitsState
 import com.sinq.app.ui.common.Candle
 import com.sinq.app.ui.common.EthiopianDate
-import com.sinq.app.ui.common.Tab
 import com.sinq.app.ui.common.HeroCard
 import com.sinq.app.ui.common.SectionHeader
 import com.sinq.app.ui.theme.IconSize
-import com.sinq.app.ui.theme.LocalMotion
-import com.sinq.app.ui.theme.Motion
 import com.sinq.app.ui.theme.Spacing
 import com.sinq.app.ui.theme.sinqColors
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -101,16 +89,10 @@ import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.strings.Strings
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import androidx.compose.ui.text.style.TextOverflow
-import com.sinq.app.ui.common.SinqDivider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import com.sinq.app.ui.settings.scheduleSummary
 
 private fun builtInName(id: String, s: Strings): String = when (id) {
@@ -146,8 +128,8 @@ fun journeyLine(summary: PrayerJourney.Summary, s: Strings): String {
 /**
  * ጉዞ — where have I walked?
  *
- * The hero holds today's candle and the period's prayer-day count; the year
- * heatmap below is the historical view. Nothing on this screen is consecutive,
+ * Today comes first: its candle and one short list to tick. The month, and the
+ * year behind it, are the historical view. Nothing on this screen is consecutive,
  * so nothing here can "break": a returning user sees the same screen as a
  * faithful one, with today's candle waiting.
  */
@@ -201,8 +183,12 @@ fun JourneyScreen(
     val selectedDay = selectedEpochDay?.let(LocalDate::ofEpochDay)
     val journeyViewMode by SettingsRepository.journeyViewMode(context).collectAsState(initial = com.sinq.app.data.JourneyViewMode.GRID)
 
-    val listState = rememberLazyListState()
-    val motion = LocalMotion.current
+    var yearly by rememberSaveable { mutableStateOf(false) }
+    var hoursOpen by rememberSaveable { mutableStateOf(false) }
+    val done = state.records[todayKey].orEmpty()
+    val earliest = remember(state.records) {
+        state.records.filterValues { it.isNotEmpty() }.keys.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.minOrNull()
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -210,58 +196,37 @@ fun JourneyScreen(
         // its own navigation-bar padding; this page only insets for the status bar.
         contentWindowInsets = WindowInsets.statusBars,
     ) { innerPadding ->
-        val bottomBarPadding = com.sinq.app.ui.common.LocalBottomBarPadding.current
         LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
             contentPadding = PaddingValues(
                 start = Spacing.screen,
                 end = Spacing.screen,
                 top = Spacing.md,
-                bottom = Spacing.xxl + bottomBarPadding,
+                bottom = Spacing.xxl + com.sinq.app.ui.common.LocalBottomBarPadding.current,
             ),
         ) {
-            item {
-                com.sinq.app.ui.common.TabHeader(title = s.tabJourney)
-                Spacer(Modifier.height(Spacing.xs))
-                //
-                // The one hero on this screen: today's candle and the period's
+            item(key = "today") {
+                com.sinq.app.ui.common.TabHeader(title = s.tabJourney) {
+                    OverflowMenu(listOf(MenuAction(s.manageHabits, Icons.Outlined.Checklist, onOpenManageHabits)))
+                }
+                // The one lead on this screen: today's candle and the period's
                 // count of days prayed. Restrained on purpose — the point is a
                 // life of prayer, not a score, and the wording stays true
                 // however many days were missed.
-                HeroCard(
-                    glow = summary.prayedToday,
-                    contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.sm),
-                ) {
+                HeroCard(Modifier.padding(top = Spacing.xs), glow = summary.prayedToday) {
                     Column(Modifier.weight(1f)) {
-                        // Which hours, not just that some hour was prayed —
-                        // the app knows their names and the reader knows what
-                        // is still owed the day.
-                        val separator = if (s.languageMode == com.sinq.app.data.Language.AMHARIC) "፣ " else ", "
-                        val prayedNames = hourItems
-                            .filter { it.first in (state.records[todayKey] ?: emptySet()) }
-                            .joinToString(separator) { it.third }
+                        Text(formatEthiopianShort(today, s), style = MaterialTheme.typography.labelMedium, color = sinqColors.onHeroMuted)
                         Text(
                             when {
-                                summary.returning -> s.welcomeBack
-                                summary.prayedToday && prayedNames.isNotEmpty() ->
-                                    "${s.journeyTodayLit}  ·  $prayedNames"
                                 summary.prayedToday -> s.journeyTodayLit
+                                summary.returning -> s.welcomeBack
                                 else -> s.journeyTodayUnlit
                             },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = sinqColors.onHeroMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(Spacing.xxs))
-                        Text(
-                            journeyLine(summary, s),
                             style = MaterialTheme.typography.titleLarge,
                             color = sinqColors.onHero,
+                            modifier = Modifier.padding(vertical = Spacing.xxs),
                         )
+                        Text(journeyLine(summary, s), style = MaterialTheme.typography.bodyMedium, color = sinqColors.onHeroMuted)
                     }
                     Spacer(Modifier.width(Spacing.lg))
                     Candle(
@@ -272,634 +237,249 @@ fun JourneyScreen(
                         modifier = Modifier.size(width = 26.dp, height = 44.dp),
                     )
                 }
-                Spacer(Modifier.height(Spacing.xs))
-                val doneHours = hourItems.count { it.first in (state.records[todayKey] ?: emptySet()) }
-                val (keptHabits, dueHabits) = HabitsRepository.keptOfDue(state, today)
-                SectionHeader(s.todayLabel) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    ) {
-                        Text(
-                            "$doneHours/${hourItems.size}  ·  $keptHabits/$dueHabits",
-                            modifier = Modifier.clearAndSetSemantics {
-                                contentDescription = "${s.hoursHeader}: $doneHours/${hourItems.size} · ${s.habitsHeader}: $keptHabits/$dueHabits"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Surface(
-                            onClick = onOpenManageHabits,
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                        ) {
-                            Text(
-                                text = s.manage,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-                            )
+                val prayed = hourItems.filter { it.first in done }
+                val kept = habitItems.count { it.first in done } + if (prayed.isNotEmpty()) 1 else 0
+                val asked = habitItems.size + if (hourItems.isNotEmpty()) 1 else 0
+                SectionHeader(s.todayLabel, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm), trailing = {
+                    Text(
+                        s.countOf(if (kept == 0) "0" else s.numeral(kept), s.numeral(asked)),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                })
+                RowGroup(
+                    buildList {
+                        if (hourItems.isNotEmpty()) add {
+                            // Which hours, not just that some hour was prayed.
+                            ListRow(
+                                s.habitPrayer,
+                                Modifier.heightIn(min = 56.dp).semantics { stateDescription = if (hoursOpen) s.expandedLabel else s.collapsedLabel },
+                                subtitle = prayed.joinToString(if (s.isAmharic) "፣ " else ", ") { it.third }.ifBlank { null },
+                                leadingIcon = if (prayed.isNotEmpty()) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                                leadingTint = MaterialTheme.colorScheme.secondary,
+                                onClick = { hoursOpen = !hoursOpen },
+                            ) {
+                                Text(
+                                    s.hoursPart(if (prayed.isEmpty()) "0" else s.numeral(prayed.size), s.numeral(hourItems.size)),
+                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Icon(
+                                    if (hoursOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(IconSize.medium),
+                                )
+                            }
                         }
-                    }
-                }
-                Spacer(Modifier.height(Spacing.xxs))
-            }
-
-            // The seven hours as two hairline strips — four names to a line,
-            // colour the only state. They were behind a ጸሎት row that opened a
-            // list of seven 48 dp check rows, which is 336 dp to say what two
-            // 28 dp lines say, and the page could not show a day's prayer and
-            // a day's habits at the same time.
-            // The seven hours as a single horizontal scroll row.
-            item(key = "hours") {
-                HourHorizontalList(
-                    items = hourItems,
-                    done = state.records[todayKey] ?: emptySet(),
-                    onToggle = { id -> scope.launch { HabitsRepository.toggle(context, todayKey, id) } },
-                    onOpenHour = onOpenHour,
-                )
-            }
-
-            items(habitItems.size, key = { habitItems[it].first }) { i ->
-                val (id, name) = habitItems[i]
-                HabitRow(
-                    name = name,
-                    done = id in (state.records[todayKey] ?: emptySet()),
-                    detail = habitDetail(state, id, monthStart, today, s),
-                    s = s,
-                    onToggle = { scope.launch { HabitsRepository.toggle(context, todayKey, id) } },
-                )
-            }
-            item(key = "habits_end") { SinqDivider() }
-
-            item(key = "journal_inline") {
-                Spacer(Modifier.height(Spacing.xs))
-                JourneyDoorCard(
-                    title = s.journalTitle,
-                    subtitle = when {
-                        journalCount <= 0 -> s.journalKindReflectionDesc
-                        s.isAmharic -> "${com.sinq.app.ui.reading.geezNumeral(journalCount)} ማስታወሻዎች ተመዝግበዋል"
-                        else -> "$journalCount entries recorded"
+                        if (hoursOpen) hourItems.forEach { (id, hour, name) ->
+                            add {
+                                TickRow(name, null, id in done, Modifier.padding(start = Spacing.md), onOpen = { onOpenHour(hour) }) {
+                                    scope.launch { HabitsRepository.toggle(context, todayKey, id) }
+                                }
+                            }
+                        }
+                        habitItems.forEach { (id, name) ->
+                            add {
+                                TickRow(name, habitDetail(state, id, monthStart, today, s), id in done) {
+                                    scope.launch { HabitsRepository.toggle(context, todayKey, id) }
+                                }
+                            }
+                        }
                     },
-                    icon = Icons.Outlined.EditNote,
-                    onClick = onOpenJournal,
                 )
-                Spacer(Modifier.height(Spacing.xs))
-                JourneyDoorCard(
-                    title = s.prayerListTitle,
-                    subtitle = s.prayerListDesc,
-                    icon = Icons.Outlined.VolunteerActivism,
-                    onClick = onOpenPrayerList,
-                )
-            }
-
-            // The year heatmap is the historical view — the story is density
-            // and return across the Church's year, not any one unbroken run.
-            item {
-                Spacer(Modifier.height(Spacing.md))
-                val earliestYear = remember(state.records) {
-                    state.records.keys.mapNotNull { runCatching { EthiopianDate.from(LocalDate.parse(it)).year }.getOrNull() }.minOrNull()?.coerceAtMost(APP_EPOCH_EC.year) ?: APP_EPOCH_EC.year
-                }
-                if (journeyViewMode == com.sinq.app.data.JourneyViewMode.LIST) {
-                    JourneyListView(
-                        records = state.records,
-                        today = today,
-                        ecYear = displayedEcYear,
-                        selectedDay = selectedDay,
-                        earliestYear = earliestYear,
-                        modifier = Modifier.fillMaxWidth(),
-                        onYearChange = { year ->
-                            displayedEcYear = year
-                            selectedEpochDay = null
-                        },
-                        onDaySelect = { day ->
-                            selectedEpochDay = if (selectedEpochDay == day.toEpochDay()) null else day.toEpochDay()
-                        },
-                    )
-                } else {
-                    EthiopianYearHeatmap(
-                        records = state.records,
-                        today = today,
-                        ecYear = displayedEcYear,
-                        selectedDay = selectedDay,
-                        earliestYear = earliestYear,
-                        modifier = Modifier.fillMaxWidth(),
-                        onInteracting = onInteractingHeatmap,
-                        onYearChange = { year ->
-                            displayedEcYear = year
-                            selectedEpochDay = null
-                        },
-                        onDaySelect = { day ->
-                            selectedEpochDay = if (selectedEpochDay == day.toEpochDay()) null else day.toEpochDay()
-                        },
-                    )
-                }
-                val selectableRange = remember(displayedEcYear, today) {
-                    val earliest = state.records.keys.mapNotNull { runCatching { EthiopianDate.from(LocalDate.parse(it)).toGregorian() }.getOrNull() }.minOrNull() ?: APP_EPOCH_EC.toGregorian()
-                    journeyYearSelectableRange(displayedEcYear, today, earliest)
-                }
-                androidx.compose.runtime.LaunchedEffect(selectedEpochDay) {
-                    if (selectedEpochDay != null) {
-                        listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1)
-                    }
-                }
-                if (selectedDay != null) {
-                    Spacer(Modifier.height(Spacing.sm))
-                    DayInspectionCard(
-                        date = selectedDay,
-                        records = state.records,
-                        hourItems = hourItems,
-                        state = state,
-                        s = s,
-                        onClose = { selectedEpochDay = null },
-                        onPreviousDay = selectableRange?.let { range ->
-                            if (selectedDay.isAfter(range.start)) {
-                                { selectedEpochDay = selectedDay.minusDays(1).toEpochDay() }
-                            } else null
-                        },
-                        onNextDay = selectableRange?.let { range ->
-                            if (selectedDay.isBefore(range.endInclusive)) {
-                                { selectedEpochDay = selectedDay.plusDays(1).toEpochDay() }
-                            } else null
-                        },
-                        onOpenEntry = onOpenEntry,
-                        onOpenHour = onOpenHour,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * The canonical prayer hours arranged as a single-row horizontal scroll.
- * Each hour is presented in a compact, non-wrapping chip/card with smooth scrolling.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun HourHorizontalList(
-    items: List<Triple<String, String, String>>,
-    done: Set<String>,
-    onToggle: (String) -> Unit,
-    onOpenHour: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val motion = LocalMotion.current
-    val haptics = LocalHapticFeedback.current
-    val s = LocalStrings.current
-    val listState = rememberLazyListState()
-    val canScrollForward by remember { derivedStateOf { listState.canScrollForward } }
-    val canScrollBackward by remember { derivedStateOf { listState.canScrollBackward } }
-    val bgColor = MaterialTheme.colorScheme.background
-
-    Column(modifier.fillMaxWidth()) {
-        SinqDivider()
-        Spacer(Modifier.height(Spacing.xs))
-        Box(modifier = Modifier.fillMaxWidth()) {
-            LazyRow(
-                state = listState,
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                contentPadding = PaddingValues(start = Spacing.xxs, end = Spacing.md, top = Spacing.xxs, bottom = Spacing.xxs),
-            ) {
-                items(items, key = { it.first }) { (id, rawHourId, name) ->
-                    val kept = id in done
-                    val tint by animateColorAsState(
-                        targetValue = if (kept) MaterialTheme.colorScheme.secondary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = motion.spec(Motion.standard),
-                        label = "hourTint",
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .semantics {
-                                contentDescription = "$name: ${if (kept) s.doneLabel else (s.notPrayed)}"
-                            }
-                            .combinedClickable(
-                                role = Role.Checkbox,
-                                onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onToggle(id)
-                                },
-                                onLongClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onOpenHour(rawHourId)
-                                },
-                                onLongClickLabel = s.prayHour,
+                RowGroup(
+                    listOf(
+                        {
+                            NavRow(
+                                s.journalTitle, onOpenJournal, Modifier.heightIn(min = 56.dp),
+                                subtitle = if (journalCount > 0) s.journalEntriesCount(journalCount) else s.journalKindReflectionDesc,
+                                leadingIcon = Icons.Outlined.EditNote,
                             )
-                            .padding(horizontal = Spacing.xs, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
-                    ) {
-                        if (kept) {
-                            Icon(
-                                Icons.Filled.Check,
-                                contentDescription = null,
-                                tint = tint,
-                                modifier = Modifier.size(12.dp),
-                            )
-                        }
-                        Text(
-                            text = name,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (kept) FontWeight.SemiBold else FontWeight.Normal,
-                            ),
-                            color = tint,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                    // Ticking an hour and opening it are two things, and the
-                    // second was only ever reachable by a long press.
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = s.openHour(name),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .clip(MaterialTheme.shapes.small)
-                            .clickable(role = Role.Button) { onOpenHour(rawHourId) }
-                            .size(width = 36.dp, height = 48.dp)
-                            .padding(horizontal = 9.dp),
-                    )
-                    }
-                }
-            }
-
-            // Left fading edge shadow with indicator when scrolled
-            val leftAlpha by animateFloatAsState(
-                targetValue = if (canScrollBackward) 1f else 0f,
-                animationSpec = motion.spec(Motion.standard),
-                label = "scrollLeftIndicator",
-            )
-            if (leftAlpha > 0.001f) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .matchParentSize()
-                        .graphicsLayer { alpha = leftAlpha },
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .width(42.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        bgColor,
-                                        bgColor.copy(alpha = 0.85f),
-                                        bgColor.copy(alpha = 0.4f),
-                                        Color.Transparent,
-                                    )
-                                )
-                            ),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary.copy(alpha = 0.75f),
-                            modifier = Modifier
-                                .padding(start = 2.dp)
-                                .size(14.dp),
-                        )
-                    }
-                }
-            }
-
-            // Right fading edge shadow with indicator when more items exist
-            val rightAlpha by animateFloatAsState(
-                targetValue = if (canScrollForward) 1f else 0f,
-                animationSpec = motion.spec(Motion.standard),
-                label = "scrollRightIndicator",
-            )
-            if (rightAlpha > 0.001f) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .matchParentSize()
-                        .graphicsLayer { alpha = rightAlpha },
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .width(42.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        bgColor.copy(alpha = 0.4f),
-                                        bgColor.copy(alpha = 0.85f),
-                                        bgColor,
-                                    )
-                                )
-                            ),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary.copy(alpha = 0.75f),
-                            modifier = Modifier
-                                .padding(end = 2.dp)
-                                .size(14.dp),
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(Spacing.xs))
-        SinqDivider()
-    }
-}
-
-/**
- * Inspection card shown below the heatmap when a day is selected.
- * Displays the exact canonical hours and habits kept on that day,
- * along with a button to view any journal entry written on that date.
- */
-@Composable
-private fun DayInspectionCard(
-    date: LocalDate,
-    records: Map<String, Set<String>>,
-    hourItems: List<Triple<String, String, String>>,
-    state: HabitsState,
-    s: Strings,
-    onClose: () -> Unit,
-    onPreviousDay: (() -> Unit)?,
-    onNextDay: (() -> Unit)?,
-    onOpenEntry: (String) -> Unit,
-    onOpenHour: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    val dayKey = date.toString()
-    val dayRecords = records[dayKey] ?: emptySet()
-    val keptHours = remember(dayRecords, hourItems) {
-        hourItems.filter { it.first in dayRecords }
-    }
-    val keptOtherHabits = remember(dayRecords, state, s) {
-        dayRecords.filter { !it.startsWith("hour_") }.map { habitName(it, state, s) }
-    }
-    val fastName = remember(date, s.languageMode) {
-        PrayerDisplay.fastName(date, s.languageMode)
-    }
-    val journalEntries by produceState<List<JournalEntry>>(emptyList(), date) {
-        JournalRepository.onDate(context, date).collect { value = it }
-    }
-
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.2f
-    val manuscriptCardBg = if (isDark) Color(0xFF0B2822) else Color(0xFFFAF7EF)
-    val manuscriptBorder = if (isDark) Color(0xFF235448) else Color(0xFFD6C7A1)
-
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = manuscriptCardBg,
-        border = BorderStroke(1.5.dp, manuscriptBorder),
-        shadowElevation = if (isDark) 4.dp else 2.dp,
-    ) {
-        Column(
-            modifier = Modifier.padding(Spacing.md),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            // Header: Date info + Nav chevrons + Close
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = formatEthiopian(date, s),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                    if (fastName != null) {
-                        Text(
-                            text = "● $fastName · ${s.fastingDayLabel}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isDark) Color(0xFF7ECA96) else Color(0xFF35533F),
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    Text(
-                        text = s.hoursPrayedCount(keptHours.size, hourItems.size),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(
-                    onClick = { onPreviousDay?.invoke() },
-                    enabled = onPreviousDay != null,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        contentDescription = s.previousDay,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                IconButton(
-                    onClick = { onNextDay?.invoke() },
-                    enabled = onNextDay != null,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = s.nextDay,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        Icons.Outlined.Close,
-                        contentDescription = s.cancel,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-
-            // Kept Hours & Habits List
-            if (keptHours.isEmpty() && keptOtherHabits.isEmpty()) {
-                Text(
-                    text = s.noRecordOnDay,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = Spacing.xxs),
-                )
-            } else {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    keptHours.forEach { (_, rawHourId, name) ->
-                        Surface(
-                            shape = MaterialTheme.shapes.extraSmall,
-                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
-                            modifier = Modifier.clickable { onOpenHour(rawHourId) },
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = Spacing.xs, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(12.dp),
-                                )
-                                Text(
-                                    text = name,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.secondary,
-                                )
-                            }
-                        }
-                    }
-                    keptOtherHabits.forEach { name ->
-                        Surface(
-                            shape = MaterialTheme.shapes.extraSmall,
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = Spacing.xs, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(12.dp),
-                                )
-                                Text(
-                                    text = name,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Journal Entry Button if exists
-            val entry = journalEntries.firstOrNull()
-            if (entry != null) {
-                OutlinedButton(
-                    onClick = { onOpenEntry(entry.id) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
-                    shape = MaterialTheme.shapes.small,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.6f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.secondary,
+                        },
+                        { NavRow(s.prayerListTitle, onOpenPrayerList, Modifier.heightIn(min = 56.dp), subtitle = s.prayerListDesc, leadingIcon = Icons.Outlined.VolunteerActivism) },
                     ),
-                    contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xxs),
-                ) {
-                    Icon(
-                        Icons.Outlined.EditNote,
-                        contentDescription = null,
-                        modifier = Modifier.size(IconSize.small),
-                    )
-                    Spacer(Modifier.width(Spacing.xs))
-                    Text(
-                        text = s.viewDayJournalEntry,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
+                    Modifier.padding(top = Spacing.md),
+                )
+            }
+
+            // Not before the third day: a first morning should not open on an empty year.
+            if (earliest != null && !earliest.isAfter(today.minusDays(2))) item(key = "map") {
+                SwitchBar(
+                    options = listOf(false to s.monthView, true to s.yearView),
+                    selected = yearly, onSelect = { yearly = it },
+                    modifier = Modifier.padding(top = Spacing.xl, bottom = Spacing.xs),
+                )
+                val firstDay = minOf(earliest, APP_EPOCH_EC.toGregorian())
+                val openDay = { day: LocalDate -> selectedEpochDay = day.toEpochDay() }
+                if (!yearly) JourneyMonth(state.records, today, firstDay, openDay)
+                else if (journeyViewMode == com.sinq.app.data.JourneyViewMode.LIST) JourneyListView(
+                    records = state.records, today = today, ecYear = displayedEcYear, selectedDay = selectedDay,
+                    earliestYear = EthiopianDate.from(firstDay).year, modifier = Modifier.fillMaxWidth(),
+                    onYearChange = { displayedEcYear = it }, onDaySelect = openDay,
+                ) else EthiopianYearHeatmap(
+                    records = state.records, today = today, ecYear = displayedEcYear, selectedDay = selectedDay,
+                    earliestYear = EthiopianDate.from(firstDay).year, modifier = Modifier.fillMaxWidth(),
+                    onInteracting = onInteractingHeatmap, onYearChange = { displayedEcYear = it }, onDaySelect = openDay,
+                )
             }
         }
     }
+    if (selectedDay != null) DaySheet(
+        selectedDay, state, hourItems, today,
+        earliest = minOf(earliest ?: today, APP_EPOCH_EC.toGregorian()),
+        onDay = { selectedEpochDay = it.toEpochDay() },
+        onDismiss = { selectedEpochDay = null },
+        onOpenEntry = { selectedEpochDay = null; onOpenEntry(it) },
+        onOpenHour = { selectedEpochDay = null; onOpenHour(it) },
+    )
 }
 
-/**
- * One habit: a small hollow ring that fills with a check when it is kept, the
- * name, and how many days of the last thirty it has been kept.
- *
- * The ring is a mark rather than a hit area; the whole row meets the 48 dp
- * platform target floor.
- */
+/** One thing kept or not yet kept today. The whole row ticks; an hour also has an arrow that opens it. */
 @Composable
-private fun HabitRow(
+private fun TickRow(
     name: String,
+    detail: String?,
     done: Boolean,
-    detail: String,
-    s: Strings,
+    modifier: Modifier = Modifier,
+    onOpen: (() -> Unit)? = null,
     onToggle: () -> Unit,
 ) {
-    val motion = LocalMotion.current
     val haptics = LocalHapticFeedback.current
+    val s = LocalStrings.current
     val gold = MaterialTheme.colorScheme.secondary
-    val tint by animateColorAsState(
-        targetValue = if (done) gold else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = motion.spec(Motion.standard),
-        label = "habitTint",
-    )
-    val statusText = if (done) (s.completedLabel) else (s.notCompletedLabel)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(MaterialTheme.shapes.small)
-            .semantics {
-                contentDescription = "$name: $statusText. $detail"
-            }
-            .toggleable(
-                value = done,
-                role = Role.Checkbox,
-                onValueChange = {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 56.dp)
+                .toggleable(value = done, role = Role.Checkbox, onValueChange = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onToggle()
-                },
-            )
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(16.dp)
-                .clip(CircleShape)
-                .then(
-                    if (done) Modifier.background(gold)
-                    else Modifier.border(1.5.dp, gold, CircleShape),
-                ),
-            contentAlignment = Alignment.Center,
+                }),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (done) {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondary,
-                    modifier = Modifier.size(11.dp),
-                )
+            Icon(
+                if (done) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked, contentDescription = null,
+                tint = gold, modifier = Modifier.size(IconSize.medium),
+            )
+            Spacer(Modifier.width(Spacing.lg))
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Spacer(Modifier.width(Spacing.sm))
-        Text(
-            text = name,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = tint,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        if (onOpen != null) IconButton(onClick = onOpen) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = s.openHour(name), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** One month, large enough to touch a day of it. */
+@Composable
+private fun JourneyMonth(records: Map<String, Set<String>>, today: LocalDate, earliest: LocalDate, onDay: (LocalDate) -> Unit) {
+    val s = LocalStrings.current
+    var back by rememberSaveable { mutableIntStateOf(0) }
+    val now = EthiopianDate.from(today)
+    val first = EthiopianDate.from(earliest)
+    val (year, month) = shiftedEthiopianMonth(now.year, now.month, -back)
+    val gold = MaterialTheme.colorScheme.secondary
+    PeriodStepper(
+        // The Church's own months, in either language, as on the year.
+        label = "${AmharicStrings.ethMonths[month - 1]} ${s.numeral(year)}",
+        previousDescription = s.previousMonth, nextDescription = s.nextMonth,
+        onPrevious = { back++ }, onNext = { back-- },
+        previousEnabled = year * 13 + month > first.year * 13 + first.month, nextEnabled = back > 0,
+    )
+    val cells = remember(year, month) { ethiopianMonthCells(year, month) }
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        s.dayLabels.forEach {
+            Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
+    }
+    Column(Modifier.padding(top = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        cells.chunked(7).forEach { week ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                week.forEach { day ->
+                    if (day == null) { Spacer(Modifier.weight(1f)); return@forEach }
+                    val date = EthiopianDate(year, month, day).toGregorian()
+                    val count = HabitsRepository.dayCount(records, date)
+                    val ahead = date.isAfter(today) || date.isBefore(earliest)
+                    val strength = when (HabitsRepository.level(count)) { 0 -> 0f; 1 -> 0.28f; 2 -> 0.5f; 3 -> 0.75f; else -> 1f }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(if (strength > 0f) gold.copy(alpha = strength) else MaterialTheme.colorScheme.onSurface.copy(alpha = if (ahead) 0.03f else 0.07f))
+                            .then(if (date == today) Modifier.border(2.dp, sinqColors.todayRing, MaterialTheme.shapes.small) else Modifier)
+                            .clickable(enabled = !ahead) { onDay(date) }
+                            .semantics { contentDescription = "${formatEthiopian(date, s)}፣ ${if (count == 0) s.noRecordOnDay else s.numeral(count)}" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            s.numeral(day), modifier = Modifier.clearAndSetSemantics {},
+                            style = MaterialTheme.typography.labelLarge,
+                            color = when {
+                                strength >= 0.7f -> MaterialTheme.colorScheme.onSecondary
+                                ahead -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One day looked back on: its hours and habits, its fast, and what was written. */
+@Composable
+private fun DaySheet(
+    date: LocalDate,
+    state: HabitsState,
+    hourItems: List<Triple<String, String, String>>,
+    today: LocalDate,
+    earliest: LocalDate,
+    onDay: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+    onOpenEntry: (String) -> Unit,
+    onOpenHour: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val s = LocalStrings.current
+    val done = state.records[date.toString()].orEmpty()
+    val hours = hourItems.filter { it.first in done }
+    val habits = done.filterNot { it.startsWith("hour_") }
+    val fast = remember(date, s) { PrayerDisplay.fastName(date, s.languageMode) }
+    val entries by produceState(emptyList<JournalEntry>(), date) { JournalRepository.onDate(context, date).collect { value = it } }
+    SinqSheet(formatEthiopian(date, s), onDismiss = onDismiss) {
+        if (fast != null) Text(
+            fast, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(bottom = Spacing.md),
         )
-        Text(
-            text = detail,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+        if (hours.isEmpty() && habits.isEmpty()) Text(
+            s.noRecordOnDay, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        ) else RowGroup(
+            hours.map { (_, hour, name) ->
+                @Composable { NavRow(name, { onOpenHour(hour) }, Modifier.heightIn(min = 52.dp), leadingIcon = Icons.Filled.CheckCircle) }
+            } + habits.map { id ->
+                @Composable { ListRow(habitName(id, state, s), Modifier.heightIn(min = 52.dp), leadingIcon = Icons.Filled.CheckCircle) }
+            },
         )
+        if (entries.isNotEmpty()) {
+            SectionHeader(s.notesOnDay, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm))
+            RowGroup(
+                entries.map { entry ->
+                    {
+                        // With a lock on, or for a confession, the day says only that something was written.
+                        NavRow(
+                            if (entry.isDraft) s.journalKindConfession else s.journalTitle, { onOpenEntry(entry.id) }, Modifier.heightIn(min = 52.dp),
+                            leadingIcon = if (entry.isDraft) Icons.Outlined.Lock else Icons.Outlined.EditNote,
+                        )
+                    }
+                },
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalArrangement = Arrangement.SpaceBetween) {
+            SinqStepperButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, s.previousDay, { onDay(date.minusDays(1)) }, enabled = date.isAfter(earliest))
+            SinqStepperButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, s.nextDay, { onDay(date.plusDays(1)) }, enabled = date.isBefore(today))
+        }
     }
 }
 
@@ -929,63 +509,3 @@ private fun habitDetail(
 private fun daysBetweenInclusive(start: LocalDate, end: LocalDate): Int =
     (end.toEpochDay() - start.toEpochDay()).toInt() + 1
 
-@Composable
-private fun JourneyDoorCard(
-    title: String,
-    subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.md, vertical = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Spacer(Modifier.width(Spacing.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(Spacing.xs))
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}

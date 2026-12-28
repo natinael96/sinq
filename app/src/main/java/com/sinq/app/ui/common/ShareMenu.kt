@@ -1,19 +1,15 @@
 package com.sinq.app.ui.common
 
-import com.sinq.app.ui.theme.Spacing
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.outlined.Report
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Share
@@ -34,7 +30,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.IconSize
-import kotlinx.coroutines.launch
 
 /**
  * The share affordance used in readers: copy and share as text.
@@ -82,19 +77,25 @@ fun ShareMenuAction(
     }
 }
 
+/** One language or edition a reader can be switched to, and why not where it cannot. */
+class ReaderEdition(
+    val label: String,
+    val selected: Boolean,
+    val unavailable: String? = null,
+    val onSelect: () -> Unit,
+)
+
 /**
- * Compact reader toolbar for narrow screens. Font controls, optional display
- * toggles, and sharing live behind one overflow icon.
+ * What every reader's bar carries: how the text looks, and ⋮ for the rest,
+ * always in one order — language, what is this reader's own, note, share.
  */
 @Composable
 fun ReaderToolsMenu(
-    fontStep: Int,
-    maxFontStep: Int,
-    onFontChange: (Int) -> Unit,
+    editions: List<ReaderEdition> = emptyList(),
+    /** What only this reader offers. */
+    actions: List<MenuAction> = emptyList(),
     shareEnabled: Boolean = true,
     sharePayload: (() -> SharePayload?)? = null,
-    secondaryActionLabel: String? = null,
-    onSecondaryAction: (() -> Unit)? = null,
     /** Opens a journal entry anchored to what is being read. */
     onWriteNote: (() -> Unit)? = null,
     onToggleReadingMode: (() -> Unit)? = null,
@@ -102,11 +103,8 @@ fun ReaderToolsMenu(
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
     var appearanceOpen by remember { mutableStateOf(false) }
-    val readingFont by com.sinq.app.data.SettingsRepository.readingFont(context)
-        .collectAsState(initial = com.sinq.app.data.ReadingFont.ABYSSINICA)
     val format by com.sinq.app.data.SettingsRepository.copyFormat(context)
         .collectAsState(initial = CopyFormat())
     fun textOf(payload: SharePayload): String = PassageFormat.text(
@@ -118,7 +116,10 @@ fun ReaderToolsMenu(
         format,
     )
 
-    Box {
+    IconButton(onClick = { appearanceOpen = true }) {
+        Icon(Icons.Outlined.FormatSize, contentDescription = s.textAppearance, modifier = Modifier.size(IconSize.medium))
+    }
+    if (editions.size > 1 || actions.isNotEmpty() || sharePayload != null || onWriteNote != null) Box {
         IconButton(onClick = { open = true }) {
             Icon(
                 Icons.Outlined.MoreVert,
@@ -127,112 +128,65 @@ fun ReaderToolsMenu(
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(s.appearance) },
-                leadingIcon = {
-                    Icon(
-                        Icons.Outlined.AutoStories,
-                        contentDescription = null,
-                        modifier = Modifier.size(IconSize.medium),
+            if (editions.size > 1) {
+                editions.forEach { edition ->
+                    DropdownMenuItem(
+                        modifier = Modifier.semantics { selected = edition.selected },
+                        text = {
+                            androidx.compose.foundation.layout.Column {
+                                Text(
+                                    edition.label,
+                                    color = if (edition.selected) MaterialTheme.colorScheme.secondary else androidx.compose.ui.graphics.Color.Unspecified,
+                                )
+                                edition.unavailable?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            }
+                        },
+                        trailingIcon = if (edition.selected) ({
+                            Icon(
+                                Icons.Outlined.Check, contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(IconSize.small),
+                            )
+                        }) else null,
+                        enabled = edition.unavailable == null,
+                        onClick = {
+                            open = false
+                            if (!edition.selected) edition.onSelect()
+                        },
                     )
-                },
-                onClick = {
-                    open = false
-                    appearanceOpen = true
-                },
-            )
-            // Stays open while the size is stepped, so finding the right one is
-            // a few taps in one place and not a trip through the menu for each.
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TextButton(
-                    onClick = { onFontChange(fontStep - 1) },
-                    enabled = fontStep > 0,
-                    modifier = Modifier.semantics { contentDescription = s.textSmaller },
-                ) { Text("A−", style = MaterialTheme.typography.titleSmall) }
-                Text(
-                    s.readingFontTitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(
-                    onClick = { onFontChange(fontStep + 1) },
-                    enabled = fontStep < maxFontStep,
-                    modifier = Modifier.semantics { contentDescription = s.textLarger },
-                ) { Text("A+", style = MaterialTheme.typography.titleMedium) }
+                }
+                HorizontalDivider()
             }
-            if (secondaryActionLabel != null && onSecondaryAction != null) {
-                DropdownMenuItem(
-                    text = { Text(secondaryActionLabel) },
-                    onClick = {
-                        open = false
-                        onSecondaryAction()
-                    },
-                )
+            actions.forEach { action ->
+                MenuItem(action.label, action.icon) {
+                    open = false
+                    action.onClick()
+                }
             }
             if (onWriteNote != null) {
-                DropdownMenuItem(
-                    text = { Text(s.writeAboutThis) },
-                    onClick = {
-                        open = false
-                        onWriteNote()
-                    },
-                )
-            }
-            if (onToggleReadingMode != null) {
-                DropdownMenuItem(
-                    text = {
-                        Text(when (readingMode) {
-                            com.sinq.app.data.ReadingMode.VERTICAL -> s.readingModeVertical
-                            com.sinq.app.data.ReadingMode.HORIZONTAL -> s.readingModeHorizontal
-                            null -> s.readingModeToggle
-                        })
-                    },
-                    onClick = {
-                        open = false
-                        onToggleReadingMode()
-                    },
-                )
+                MenuItem(s.writeAboutThis, Icons.Outlined.EditNote) {
+                    open = false
+                    onWriteNote()
+                }
             }
             if (sharePayload != null) {
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text(s.copyAction) },
-                    leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
-                    enabled = shareEnabled,
-                    onClick = {
-                        open = false
-                        sharePayload()?.let { Sharing.copy(context, textOf(it), s) }
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(s.shareAction) },
-                    leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
-                    enabled = shareEnabled,
-                    onClick = {
-                        open = false
-                        sharePayload()?.let { Sharing.share(context, textOf(it), it.title ?: it.kicker, s) }
-                    },
-                )
+                MenuItem(s.copyAction, Icons.Outlined.ContentCopy, shareEnabled) {
+                    open = false
+                    sharePayload()?.let { Sharing.copy(context, textOf(it), s) }
+                }
+                MenuItem(s.shareAction, Icons.Outlined.Share, shareEnabled) {
+                    open = false
+                    sharePayload()?.let { Sharing.share(context, textOf(it), it.title ?: it.kicker, s) }
+                }
+                MenuItem(s.reportMistake, Icons.Outlined.Report, shareEnabled) {
+                    open = false
+                    sharePayload()?.let { reportMistake(context, listOfNotNull(it.kicker, it.title, it.dateLabel).distinct().joinToString(" · "), s) }
+                }
             }
         }
     }
 
     if (appearanceOpen) {
-        ReaderAppearanceSheet(
-            fontStep = fontStep,
-            onFontStepChange = onFontChange,
-            currentFont = readingFont,
-            onFontChange = { newFont ->
-                scope.launch { com.sinq.app.data.SettingsRepository.setReadingFont(context, newFont) }
-            },
-            readingMode = readingMode,
-            onToggleReadingMode = onToggleReadingMode,
-            onDismiss = { appearanceOpen = false },
-        )
+        ReaderAppearanceSheet(readingMode, onToggleReadingMode, onDismiss = { appearanceOpen = false })
     }
 }
 

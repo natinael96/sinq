@@ -1,41 +1,44 @@
 package com.sinq.app.ui.settings
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ExperimentalMaterial3Api
+import com.sinq.app.ui.reading.geezNumeral
+import com.sinq.app.ui.reading.ReadingColumn
+import com.sinq.app.ui.common.SinqCard
+import com.sinq.app.ui.common.ListRow
+import com.sinq.app.ui.common.LeadCard
+import com.sinq.app.ui.common.GroupedRow
+import com.sinq.app.ui.common.CollapsibleHeader
+import com.sinq.app.data.TourRepository
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.NewReleases
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.IconSize
@@ -52,6 +55,39 @@ internal data class ReleaseNote(
 )
 
 internal val releaseHistory = listOf(
+    ReleaseNote(
+        version = "1.11.0",
+        title = "A New Look for Every Page",
+        titleAm = "አዲስ መልክ ለሁሉም ገጾች",
+        changes = listOf(
+            "Every reader — the Bible, the Psalter, the Synaxarium, Mahlet, the Liturgy and the Church books — now works the same way: the bars step aside while you read, and Contents is in the middle of the bar.",
+            "The day’s readings, Scriptures, the shelves, the year calculator, fasts, search and My marks have new, simpler pages.",
+            "Reminders: one line for each, one way to choose a time, and a line at the top when your phone is blocking them. Every reminder says when it rings next.",
+            "The new reminder for the eve of a fast is off until you turn it on.",
+            "The hours: choose several psalms at once, see how long the prayer takes, and undo a reset.",
+            "The Journey shows the month and the year, with Ethiopian month names, and the hours are ticked in one place.",
+            "The journal is a plain page with a strip of days, search and types. Deleting a note can be undone.",
+            "Tithe, vows, penance, the prayer list and habits are shorter, and most deletions can be undone.",
+            "Sharing: three looks, and a long passage becomes two pictures.",
+            "“Report a mistake” in every reader writes an email with the place already filled in.",
+            "Help is now short questions that lead to the right page.",
+            "The opening page is shown in full once a day.",
+        ),
+        changesAm = listOf(
+            "ሁሉም የንባብ ገጾች — መጽሐፍ ቅዱስ፣ መዝሙረ ዳዊት፣ ስንክሳር፣ ማኅሌት፣ ቅዳሴና ሌሎች መጻሕፍት — አንድ ዓይነት ሆነዋል፦ ሲያነቡ አሞሌዎቹ ይሰወራሉ፤ ይዘቱም በታችኛው አሞሌ መሐል ላይ ነው።",
+            "ግጻዌ፣ ቅዱሳት መጻሕፍት፣ መደርደሪያዎቹ፣ ባሕረ ሐሳብ፣ አጽዋማት፣ ፍለጋና ምልክቶቼ አዲስና ቀለል ያሉ ገጾች አግኝተዋል።",
+            "ማንቂያዎች፦ ለእያንዳንዱ አንድ መስመር፣ ሰዓት ለመምረጥ አንድ መንገድ፣ ስልኩ ሲከለክልም ከላይ ማሳሰቢያ። እያንዳንዱ ቀጥሎ የሚደውልበትን ጊዜ ይናገራል።",
+            "የጾም ዋዜማ ማስታወሻ ተጨምሯል፤ እስኪያበሩት ድረስ ጠፍቷል።",
+            "ሰዓታት፦ ብዙ መዝሙራትን በአንድ ጊዜ ይምረጡ፤ ጸሎቱ የሚወስደውን ጊዜ ይመልከቱ፤ ወደ ነበረበት መመለስንም መሻር ይችላሉ።",
+            "ጉዞ ወሩንና ዓመቱን በኢትዮጵያ ወራት ስም ያሳያል፤ ሰዓታቱም በአንድ ቦታ ይመዘገባሉ።",
+            "ማስታወሻ የቀናት መስመር፣ ፍለጋና ዓይነቶች ያሉት ግልጽ ገጽ ሆኗል። የተሰረዘ ማስታወሻ መመለስ ይቻላል።",
+            "አስራት፣ ስዕለት፣ ቀኖና፣ የጸሎት መዝገብና ልማዶች አጥረዋል፤ አብዛኛው ስረዛም ሊመለስ ይችላል።",
+            "ማጋራት፦ ሦስት መልኮች፤ ረጅም ጥቅስ በሁለት ሥዕል ይወጣል።",
+            "በእያንዳንዱ የንባብ ገጽ ያለው “ስህተት ያሳውቁ” ቦታው የተሞላበት ኢሜይል ያዘጋጃል።",
+            "መመሪያው አጫጭር ጥያቄዎች ሆኗል፤ ወደ ትክክለኛው ገጽም ይወስድዎታል።",
+            "የመክፈቻው ገጽ በሙሉ የሚታየው በቀን አንድ ጊዜ ነው።",
+        ),
+    ),
     ReleaseNote(
         version = "1.10.1",
         title = "The Synaxarium and the Liturgy, read line by line",
@@ -860,126 +896,79 @@ internal val releaseHistory = listOf(
     ),
 )
 
+/** “፩.፲.፩” in Amharic, “1.10.1” in English; a closing zero is left off. */
+internal fun versionLabel(version: String, amharic: Boolean): String =
+    version.split('.').let { if (it.size > 2 && it.last() == "0") it.dropLast(1) else it }
+        .joinToString(".") { part -> if (amharic) part.toIntOrNull()?.takeIf { it > 0 }?.let(::geezNumeral) ?: part else part }
+
+/** Older than 1.8: kept, but behind one row. */
+private fun isOld(version: String): Boolean =
+    version.split('.').map { it.toInt() }.let { (major, minor) -> major == 1 && minor < 8 }
+
+/** This version first, with its picture tour; the ones before it fold to a line each. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChangelogScreen(onBack: () -> Unit, onOpenTour: () -> Unit = {}) {
+fun ChangelogScreen(onBack: () -> Unit, onOpenTour: () -> Unit) {
     val s = LocalStrings.current
-    val isAmharic = s.isAmharic
+    val context = LocalContext.current
+    val current = releaseHistory.first()
+    val toured by produceState(false) { value = TourRepository.content(context).tours.any { it.version == current.version } }
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var older by rememberSaveable { mutableStateOf(false) }
+    val (old, recent) = remember { releaseHistory.drop(1).partition { isOld(it.version) } }
+
+    fun LazyListScope.fold(releases: List<ReleaseNote>) = items(releases.size, key = { releases[it].version }) { i ->
+        val release = releases[i]
+        val open = opened == release.version
+        GroupedRow(first = i == 0, last = i == releases.lastIndex) {
+            ListRow(
+                if (s.isAmharic) release.titleAm else release.title,
+                Modifier.heightIn(min = 56.dp).semantics { stateDescription = if (open) s.expandedLabel else s.collapsedLabel },
+                subtitle = versionLabel(release.version, s.isAmharic),
+                onClick = { opened = if (open) null else release.version },
+            ) {
+                Icon(
+                    if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(IconSize.medium),
+                )
+            }
+            if (open) Changes(release, Modifier.padding(bottom = Spacing.md))
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { SinqTopBar(title = s.whatsNew, onBack = onBack) },
     ) { inner ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(inner),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 840.dp),
-                contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md),
-            ) {
-            // ── Release History Cards ───────────────────────────────────────
-            items(releaseHistory, key = { it.version }) { release ->
-                val isLatest = release.version == releaseHistory.first().version
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(
-                        1.dp,
-                        if (isLatest) MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
-                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                    ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(Spacing.lg),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Surface(
-                                shape = MaterialTheme.shapes.extraSmall,
-                                color = if (isLatest) MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
-                                else MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isLatest) MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
-                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                ),
-                            ) {
-                                Text(
-                                    text = "v${release.version}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isLatest) MaterialTheme.colorScheme.secondary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 2.dp),
-                                )
-                            }
-
-                            if (isLatest) {
-                                Surface(
-                                    shape = MaterialTheme.shapes.extraSmall,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                ) {
-                                    Text(
-                                        text = s.currentRelease,
-                                        style = MaterialTheme.typography.labelSmall.inReadingFont(),
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 2.dp),
-                                    )
-                                }
-                            }
-                        }
-
-                        Text(
-                            text = if (isAmharic) release.titleAm else release.title,
-                            style = MaterialTheme.typography.titleMedium.inReadingFont(),
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        )
-
-                        val changes = if (isAmharic) release.changesAm else release.changes
-                        changes.forEach { change ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(top = 7.dp)
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.secondary),
-                                )
-                                Text(
-                                    text = change,
-                                    style = MaterialTheme.typography.bodyMedium.inReadingFont(),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    lineHeight = 20.sp,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-                }
+        ReadingColumn(innerPadding = inner) {
+            item(key = "current") {
+                LeadCard(
+                    kicker = s.releaseNow(versionLabel(current.version, s.isAmharic)),
+                    title = if (s.isAmharic) current.titleAm else current.title,
+                    modifier = Modifier.padding(top = Spacing.xs),
+                    button = s.seeInPictures.takeIf { toured },
+                    onClick = onOpenTour.takeIf { toured },
+                )
+                SinqCard(Modifier.fillMaxWidth().padding(top = Spacing.md, bottom = Spacing.xl)) { Changes(current) }
             }
+            fold(recent)
+            item(key = "older") {
+                CollapsibleHeader(s.olderReleases, older, { older = !older }, Modifier.padding(top = Spacing.lg))
+            }
+            if (older) fold(old)
         }
     }
 }
+
+@Composable
+private fun Changes(release: ReleaseNote, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        (if (s.isAmharic) release.changesAm else release.changes).forEach { change ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text("·", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                Text(change, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.inReadingFont(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }

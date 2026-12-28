@@ -29,10 +29,8 @@ interface Strings {
     val scripturesSubtitle: String
     val bahreHasabTitle: String
     val bahreHasabSubtitle: String
-    val bahreHasabRange: String
     val bahreHasabCurrentYear: String
     val bahreHasabCycleValues: String
-    val bahreHasabMovableDates: String
     val bahreHasabFasika: String
     val annualTable: String
     val sundayCycleTitle: String
@@ -106,7 +104,6 @@ interface Strings {
     val readingPsalterAlongside: String
     val goToBook: String
     val goToChapter: String
-    val goToPsalm: String
     val ok: String
     val synaxariumTitle: String
     val synaxariumKicker: String
@@ -126,16 +123,12 @@ interface Strings {
     val habitProstrate: String
     val habitBible: String
     val manageHabits: String
-    val manageHabitsIntro: String
     val newHabit: String
     val habitNameLabel: String
     val less: String
     val more: String
     val manage: String
-    val prayHour: String
-    val viewDayJournalEntry: String
     val noRecordOnDay: String
-    val habitDailySuggestion: String
 
     // The Journey metric: distinct days with prayer in the current period —
     // the Ethiopian month, or the running fast. Never a consecutive count.
@@ -178,21 +171,12 @@ interface Strings {
     fun hoursPrayedOnDay(count: Int): String
     val noPrayerRecorded: String
     fun hoursShort(count: Int): String
-    val notPrayed: String
-    val completedLabel: String
-    val notCompletedLabel: String
     fun sayingNumber(geez: String, number: Int?): String
     val sayingsSource: String
     val sayingsCredit: String
     val filterSaved: String
     val suggestedByTime: String
-    val whatsNewTitle: String
     val close: String
-    fun pageOf(page: Int, count: Int): String
-    val noNewUpdates: String
-    fun noTourFor(version: String): String
-    val computusTitle: String
-    val computusEnterYear: String
     val computusCalculate: String
     val pickYear: String
     val computusFormulae: String
@@ -213,28 +197,14 @@ interface Strings {
     val readingAgain: String
     val fifteenMinutesADay: String
     fun calendarDay(day: Int): String
-    val currentRelease: String
     val linkFailed: String
-    val prayerSettingsIntro: String
-    val manageHoursDesc: String
-    val habitsDesc: String
-    val homeGraphHeader: String
     val homeGraphTitle: String
-    val readingPreview: String
     val readingPreviewText: String
     val typographyHeader: String
-    val readingBehaviourHeader: String
-    val pageStyleTitle: String
     val misbakLanguageTitle: String
-    val sharingHeader: String
     val resetReader: String
-    val copyOptionsHeader: String
     val prayerListDesc: String
     val fastingDesc: String
-    val recordsNote: String
-    fun timesDaily(count: Int): String
-    val reminderTimes: String
-    val saveSchedule: String
     val quoteLockscreenTitle: String
     val quoteTestSent: String
     val sendTest: String
@@ -242,8 +212,6 @@ interface Strings {
     val textLarger: String
     fun sectionsCount(count: Int): String
     val gospelTag: String
-    val journalNoneOfKind: String
-    val showAll: String
     fun openHour(name: String): String
     val weekHasToday: String
     fun scriptureBooksCount(count: Int): String
@@ -252,8 +220,6 @@ interface Strings {
     val newTestamentDesc: String
     fun psalmTag(n: Int): String
     val psalterHubDesc: String
-    val psalterHubHeader: String
-    val psalmsCount: String
     fun canonNote(files: Int): String
     fun seasonDay(day: Int, of: Int): String
     fun seasonWeekDay(week: Int, day: Int, of: Int): String
@@ -263,13 +229,10 @@ interface Strings {
     val seasonTsige: String
     val seasonProphets: String
     val seasonFilseta: String
-    val ledgerActions: String
 
     val hoursHeader: String
 
     val contents: String
-    val showFullPsalms: String
-    val readingModeToggle: String
     val bookmarkAction: String
     /** The selection bar's own two words — short, because they sit under icons. */
     val markAction: String
@@ -302,17 +265,13 @@ interface Strings {
     fun readingResumePlain(day: Int): String
     val settingsReadingReminder: String
     val settingsReadingReminderDesc: String
-    val readingFrequencyTitle: String
     val addReminderTime: String
-    fun readingTimeSlot(index: Int): String
     /** ሥርዓተ ማኅሌት — the orders of service sung on a feast. */
     val mahletTitle: String
     val mahletSubtitle: String
     val mahletVigil: String
     /** The heading over the feasts that fall on no fixed date. */
     val mahletMovable: String
-    /** "፫ ከ፴፭" — which part of how many, since a name repeats up to 13 times. */
-    fun mahletNth(n: Int, of: Int): String
     val mahletDawn: String
     /** The label for any kind of order — ዋዜማ, ነግሥ, አንገርጋሪ, and the rarer ones. */
     fun mahletKindLabel(kind: String): String
@@ -340,8 +299,6 @@ interface Strings {
     val mahletTsige: String
     fun mahletTsigeSubtitle(n: Int): String
     fun mahletTsigeThisYear(year: Int): String
-    val mahletTsigeThisYearBody: String
-    val mahletTsigeOtherYears: String
     val mahletTsigeOtherYearsBody: String
 
     // መጽሐፈ ቅዳሴ
@@ -361,32 +318,22 @@ interface Strings {
     val booksSubtitle: String
     fun booksCount(n: Int): String
     fun booksChapters(n: Int): String
-    fun booksStanzas(n: Int): String
     val booksInAmharic: String
     val booksBilingual: String
     fun booksOtherRecension(title: String): String
     val booksFullHymn: String
-    /** The two reading modes, named for a settings page rather than a toggle. */
-    val readingModeVertical: String
-    val readingModeHorizontal: String
     fun pageOfTotal(current: Int, total: Int): String
     val jumpToPage: String
-    /** The ንባብ footer inside the Bible reader: this chapter is part of today. */
-    fun readingChapterOfDay(done: Int, total: Int): String
-    val previousChapter: String
     val nextChapter: String
     /** ምልክቶቼ — the one home for bookmarks, highlights and passage notes. */
     val marksTitle: String
     val marksTabBookmarks: String
     val marksTabHighlights: String
     val marksTabNotes: String
-    val marksExport: String
     val marksExported: String
     val noMarksTitle: String
-    val noMarksBody: String
     /** How a single psalm is named in a citation, and the two Psalter editions. */
     val psalmName: String
-    val geezEdition: String
     val amharicEdition: String
     val noteAction: String
     /** ቅንብሮች › ንባብ › ቅዳና አጋራ. */
@@ -402,7 +349,6 @@ interface Strings {
     val shareCardAction: String
     val copySignatureNote: String
     val highlightNamesTitle: String
-    val highlightNameFor: String
     val highlight: String
     fun highlightColor(colorKey: String): String
     val removeHighlight: String
@@ -428,11 +374,8 @@ interface Strings {
     val gitsaweReminderBody: String
     val gitsaweChannelName: String
     val settingsGitsaweReminder: String
-    val settingsGitsaweReminderDesc: String
     val settingsNightReminder: String
-    val settingsNightReminderDesc: String
     val dailyQuoteLockscreen: String
-    val dailyQuoteLockscreenDesc: String
     val dailyQuoteChannelName: String
     val dailyQuoteTitle: String
     val dailyQuoteSample: String
@@ -440,18 +383,12 @@ interface Strings {
     val dailyQuoteSettingsAction: String
     val dailyQuoteTimeTitle: String
     val notificationTimeoutTitle: String
-    val notificationTimeoutSubtitle: String
     fun notificationTimeoutOption(minutes: Int): String
     val anotherSaying: String
-    val todaysSaying: String
     val desertFathersHubTitle: String
-    val desertFathersHubSubtitle: String
     val desertFathersLibrarySubtitle: String
     val desertFathersViewAll: String
     val monasticGlossaryTitle: String
-    val monasticGlossarySubtitle: String
-    val notifDisabledTitle: String
-    val notifDisabledBody: String
 
     val bookmarksTitle: String
     val noBookmarksTitle: String
@@ -467,7 +404,6 @@ interface Strings {
     // giving, and how any of it is allowed to sound.
     val remindersGroupDaily: String
     val remindersGroupGiving: String
-    val remindersGroupSound: String
     val remindersOff: String
     /** Said when the prayer hours themselves will not ring, whatever else does. */
     val noHourWillRingTitle: String
@@ -490,21 +426,15 @@ interface Strings {
     val lineCompact: String
     val lineNormal: String
     val lineRelaxed: String
-    val startTimeLabel: String
-    val endTimeLabel: String
-    val lastBackupLabel: String
     val backgroundRestrictedTitle: String
-    val backgroundRestrictedBody: String
     val allowBackground: String
     val addName: String
-    val addChristianName: String
     val appearance: String
     val themeSystem: String
     val themeLight: String
     val themeDark: String
     val themeVigilBlack: String
     val keepScreenOn: String
-    val keepScreenOnDesc: String
     val languageLabel: String
     val langBilingual: String
     val langSystem: String
@@ -542,24 +472,17 @@ interface Strings {
     // so it lives on EnglishStrings alone. `about` above is the Settings row label and stays translated.
 
     val modesTitle: String
-    val startFromAgpeya: String
-    val startEmpty: String
     val remindersNotFiring: String
     val deleteModeTitle: String
     fun deleteModeBody(name: String, count: Int): String
     val delete: String
     val cancel: String
-    val builtInBadge: String
     fun remindersOn(count: Int): String
     val newModeName: String
 
     val modeNameLabel: String
     val resetTimes: String
     val addReminder: String
-    val prayerLabel: String
-    val timeLabel: String
-    val daysLabel: String
-    val everyDay: String
     val save: String
     val noDaySelected: String
     val daysSummaryDaily: String
@@ -567,8 +490,6 @@ interface Strings {
     val customizeTitle: String
     val customizeIntro: String
     val resetLayout: String
-    val showSection: String
-    val hideSection: String
     val moveUp: String
     val moveDown: String
 
@@ -598,20 +519,16 @@ interface Strings {
     val zewotrTselot: String
     val wudaseMariam: String
     val wudaseLangAmharic: String
-    val translationPickerLabel: String
     val wudaseLangGeez: String
     fun psalterEditionSwitch(other: String): String
     val contentUnavailable: String
     val retryAction: String
     val mementoMoriGloss: String
-    val fastingPast: String
     val fastingUpcoming: String
     val fastingTitle: String
     val fastingToday: String
-    val fastingNone: String
     val fastingWeekly: String
     val fastingWeeklyNote: String
-    fun fastingYearHeader(ethYear: Int): String
     fun fastingDays(n: Int): String
     fun fastingDayOf(day: Int, total: Int): String
     val restorePreviewTitle: String
@@ -637,18 +554,14 @@ interface Strings {
     val quietHours: String
     val quietHoursDesc: String
     fun quietHoursRange(from: String, to: String): String
-    /** Warning: [count] reminders are timed inside the quiet window. */
-    fun quietHoursConflict(count: Int): String
     val filterAll: String
     /** Screen-reader state for a completed habit dot. */
     val doneLabel: String
     val currentHourBadge: String
     val remindersDayTitle: String
-    fun remindersDaySubtitle(n: Int): String
     fun reminderKindLabel(kind: com.sinq.app.data.DaySchedule.Kind): String
     val reminderSilenced: String
     val reminderNotToday: String
-    fun remindersQuietWarning(n: Int): String
     val introLevelTitle: String
     val introLevelBody: String
     fun introLevelDesc(level: com.sinq.app.data.PrayerLevel): String
@@ -675,14 +588,11 @@ interface Strings {
     val choosePsalm: String
     val remove: String
     val manageHours: String
-    val manageHoursSubtitle: String
     val newHour: String
     /** The row menu on ሰዓታት, and what a hidden hour says instead of a time. */
     val moreActions: String
-    val hiddenHourNote: String
     val hourNameLabel: String
     val rename: String
-    val manageHoursIntro: String
 
     val journeyViewTitle: String
     val journeyViewGrid: String
@@ -690,7 +600,6 @@ interface Strings {
     val followSystemFontScaleTitle: String
     val followSystemFontScaleSubtitle: String
     val fastingDayLabel: String
-    fun hoursPrayedCount(done: Int, total: Int): String
 
 
     // Profile (local only)
@@ -723,11 +632,8 @@ interface Strings {
     val next: String
     val skip: String
     val onboardingStepLanguageTitle: String
-    val onboardingStepLanguageBody: String
     val onboardingStepTypographyTitle: String
-    val onboardingStepTypographyBody: String
     val onboardingStepRemindersTitle: String
-    val onboardingStepRemindersBody: String
     val onboardingReminderOptIn: String
     val onboardingReminderOptInDesc: String
 
@@ -766,7 +672,6 @@ interface Strings {
     val exactAlarmWarningBody: String
     val grantExactAlarmPermission: String
     val reminderSetupTitle: String
-    val reminderSetupBody: String
     val reminderSetupNotifications: String
     val reminderSetupNotificationsBody: String
     val reminderSetupBattery: String
@@ -816,9 +721,7 @@ interface Strings {
     // Settings groups. The screen is long enough that it has to be scannable by
     // heading rather than by reading every row.
     val settingsGroupReading: String
-    val settingsGroupPrayer: String
     val prayerLevelTitle: String
-    val prayerLevelDescription: String
     val prayerLevelPsalm50Description: String
     val prayerLevelBeginningDescription: String
     val prayerLevelGrowthDescription: String
@@ -846,10 +749,7 @@ interface Strings {
 
     // Prayer list — people to remember in prayer.
     val prayerListTitle: String
-    val addPerson: String
     val editPerson: String
-    /** Where the note and ነፍሳተ ሙታን live, now that adding is only a name. */
-    val personAddHint: String
     val personNameLabel: String
     val prayerNoteLabel: String
     val noPrayerListTitle: String
@@ -866,9 +766,7 @@ interface Strings {
     // Scheduled intentions (ምጽዋት / ንስሐ): reminders configured in Settings.
     // Deliberately not habits — nothing is recorded or streaked.
     val settingsAlmsReminder: String
-    val settingsAlmsReminderDesc: String
     val settingsRepentReminder: String
-    val settingsRepentReminderDesc: String
     val almsReminderTitle: String
     val almsReminderBody: String
     val almsChannelName: String
@@ -884,11 +782,7 @@ interface Strings {
     val breathReminderTitle: String
     val breathChannelName: String
 
-    /** The next day a scheduled intention's reminder will fire. */
-    fun nextDue(date: String): String
 
-    /** The schedule row + editor: how often a special habit is due. */
-    val scheduleLabel: String
     val scheduleWeekly: String
     val scheduleEveryOtherDay: String
     val scheduleMonthly: String
@@ -897,7 +791,6 @@ interface Strings {
 
     // A person can keep several ምጽዋት / ንስሐ reminders, each with its own name.
     val addSpecialReminder: String
-    val reminderNameLabel: String
     val reminderNameHintAlms: String
     val reminderNameHintRepent: String
     val untitledReminder: String
@@ -906,36 +799,22 @@ interface Strings {
     val journalTitle: String
     val journalEmpty: String
     val journalTodayHeader: String
-    val newEntry: String
     val entryBodyHint: String
     val journalKindReflection: String
     val journalKindPassage: String
     val journalKindChecklist: String
     val journalKindKenona: String
     val journalKindConfession: String
-    val journalKindConfessionNote: String
     val journalFilterAll: String
-    fun journalWrittenDays(written: String, total: String): String
-    val journalNewEntryPrompt: String
-    val journalFutureDateNotice: String
     val journalKindReflectionDesc: String
-    val journalKindChecklistDesc: String
-    val journalKindKenonaDesc: String
-    val journalKindPassageDesc: String
-    val journalKindConfessionDesc: String
     val kenonaPresetMetanias: String
     val kenonaPresetWudase: String
     val kenonaPresetPsalter: String
     val kenonaPresetHours: String
     val kenonaPresetKirielayson: String
     val kenonaPresetSynaxarium: String
-    val checklistProgress: String
     val checklistAddItemHint: String
     val checklistNotesHint: String
-    val checklistEmpty: String
-    val checklistCompletedAll: String
-    val checklistWhenFor: String
-    val checklistReminderSwitch: String
     val checklistReminderTitle: String
     val checklistChannelName: String
     val checklistHourMorning: String
@@ -949,8 +828,6 @@ interface Strings {
     val checklistAlarmOff: String
     val checklistTaskDone: String
     val checklistTaskPending: String
-    val confessedAction: String
-    val confessedConfirm: String
     val deleteEntryConfirm: String
     /** The Church's day an entry was written on, joined for the entry header. */
     fun writtenOn(date: String): String
@@ -996,10 +873,6 @@ interface Strings {
     // currency the person names themselves, so the label is a string, not a
     // hardcoded ብር.
 
-    val settingsTitheTitle: String
-    val settingsTitheDesc: String
-    val settingsVowTitle: String
-    val settingsVowDesc: String
     val titheReminderTitle: String
     val titheReminderBody: String
     val titheChannelName: String
@@ -1016,14 +889,10 @@ interface Strings {
 
     // The አስራት page: a reckoning over a period, then the ledger behind it.
     val titheTitle: String
-    val titheIntro: String
     val periodMonth: String
     val periodYear: String
     val titheIncome: String
-    val titheDue: String
-    val titheGiven: String
     val titheOwed: String
-    val titheSurplus: String
     val titheSettledNote: String
     val tithePercentLabel: String
     val addIncome: String
@@ -1036,8 +905,6 @@ interface Strings {
     val titheLedgerHeader: String
     val noTitheEntries: String
     val titheRemindersRow: String
-    /** Subtitle of the reminders row: how many are switched on. */
-    fun remindersOnCount(count: Int): String
     val previousPeriod: String
     val nextPeriod: String
 
@@ -1046,12 +913,8 @@ interface Strings {
     val vowsIntro: String
     val addVow: String
     val noVows: String
-    val vowNameLabel: String
     val vowNameHint: String
-    val vowPledgeLabel: String
     val vowPledged: String
-    val vowGiven: String
-    val vowRemaining: String
     val vowSettled: String
     val vowOneTime: String
     val vowOneTimeDesc: String
@@ -1069,7 +932,6 @@ interface Strings {
     val feastMovableNote: String
     /** The saint kept on this day of every Ethiopian month. */
     fun monthlyFeastOf(name: String): String
-    val noSpecialReminders: String
 
     /** Header of the widget's second card: tomorrow's ግጻዌ, for preparing. */
     val tomorrowLabel: String
@@ -1104,13 +966,11 @@ interface Strings {
     // ── ቀኖና (penance) ────────────────────────────────────────────────────────
 
     val settingsPenanceTitle: String
-    val settingsPenanceDesc: String
     val penanceTitle: String
     val penanceIntro: String
     val penanceAdd: String
     val noPenances: String
     val penanceNameLabel: String
-    val penanceNameHint: String
     val penanceKindLabel: String
     val penanceKindProstrations: String
     val penanceKindFastingDays: String
@@ -1118,8 +978,6 @@ interface Strings {
     val penanceKindPrayers: String
     val penanceKindOther: String
     val penanceQuotaLabel: String
-    val penanceDone: String
-    val penanceRemaining: String
     val penanceSettled: String
     val penanceLogProgress: String
     val penanceProgressHeader: String
@@ -1148,8 +1006,6 @@ interface Strings {
     val rateAppSubtitle: String
     val supportEmailTitle: String
     val supportEmailSubtitle: String
-    val aboutLicenceTitle: String
-    val aboutLicenceBody: String
     val readingTitle: String
     val readingIntro: String
     val readingChoose: String
@@ -1208,7 +1064,6 @@ interface Strings {
     /** The hours strip under the hero: "ቀጥሎ …" and the way to all seven. */
     val hoursNext: String
     val hoursAll: String
-    val whatsNewTour: String
     val updateDownload: String
     val updateDismiss: String
     /** Play has downloaded the new build and only the restart is left. */
@@ -1230,12 +1085,253 @@ interface Strings {
     val wazemaRolloverTimeLabel: String
     val homeHorizonModeHeatmap: String
     val homeHorizonModeSeason: String
-    val confessionAbsolved: String
     val confessionAbsolvedConfirm: String
     val confessionAbsolveAction: String
     val andemtaSummaryTitle: String
     val andemtaCrossReferences: String
     val desertFatherWisdomTitle: String
+    fun contentsAt(at: Int, of: Int): String
+    fun readerPrevious(label: String): String
+    fun readerNext(label: String): String
+    val contentsFind: String
+    val textAppearance: String
+    val pageByPage: String
+    val prayedTodayTitle: String
+    fun nextHourAt(name: String, time: String): String
+    val backHome: String
+    val psalmsGroup: String
+    val openingGroup: String
+    val closingGroup: String
+    val levelForThisPrayer: String
+    val psalterDayDone: String
+    fun chapterOf(at: Int, of: Int): String
+    val nextReadingToday: String
+    val notInThisBook: String
+    fun partOf(at: Int, of: Int): String
+    val needsInternet: String
+    val openPsalm: String
+    val finishReadings: String
+    val sameBookOther: String
+    val recentlyRead: String
+    val firstReadTitle: String
+    val canonRowTitle: String
+    val yesterdayLabel: String
+    fun inDays(n: Int): String
+    val nextFeast: String
+    fun goToMonth(month: String): String
+    val nextOne: String
+    val passedOne: String
+    fun seasonBegins(date: String): String
+    val seasonOtherDays: String
+    val bookSearchHint: String
+    val beingPrepared: String
+    val geezOnly: String
+    val openLabel: String
+    val unreadOnly: String
+    val readOnly: String
+    fun dayRange(from: Int, to: Int): String
+    fun dayRead(read: Int, of: Int): String
+    val nothingUnread: String
+    val shareMapPicture: String
+    fun untilDate(date: String): String
+    val nextFast: String
+    val fastsPast: String
+    val fastsWeeklyTitle: String
+    val wednesdayFriday: String
+    val fastEveTitle: String
+    val fastEveBody: String
+    fun fastBeginsTomorrow(name: String): String
+    val fastMovable: String
+    val fastFixed: String
+    val fastFrom: String
+    val fastTo: String
+    val feastsAndFasts: String
+    val howCalculated: String
+    val yearHint: String
+    fun ameteAlemHow(y: Int, v: Int): String
+    fun remainderHow(a: Int, by: Int, v: Int): String
+    fun wenberHow(m: Int, v: Int): String
+    fun cycleHow(w: Int, by: Int, v: Int): String
+    val metqiDateHow: String
+    val mebajaHow: String
+    fun readOf(n: Int, of: Int): String
+    val topicPrayer: String
+    val topicHumility: String
+    val topicSilence: String
+    val topicObedience: String
+    val topicFasting: String
+    val topicPatience: String
+    val topicJudging: String
+    val topicLove: String
+    val topicRepentance: String
+    val topicThoughts: String
+    val topicPoverty: String
+    val topicAnger: String
+    val topicWork: String
+    val topicDeath: String
+    val filterFather: String
+    val filterTopic: String
+    val findFather: String
+    val sayingsInEnglish: String
+    fun sayingsCount(n: Int): String
+    fun removedNotice(what: String): String
+    val exportMarksFile: String
+    val nameColours: String
+    val marksEmptyTitle: String
+    val marksEmptyBody: String
+    val marksSample: String
+    val moreChoices: String
+    val whileReading: String
+    val resetReaderDone: String
+    val fontReadingOnly: String
+    val goesWithVerse: String
+    val tapToCopy: String
+    val whenTitle: String
+    val dayHalf: String
+    val nightHalf: String
+    val minuteLabel: String
+    val minuteLess: String
+    val minuteMore: String
+    val scheduleOnce: String
+    val weekdaysShortcut: String
+    fun ringsNext(at: String): String
+    val neverRings: String
+    val findFeast: String
+    val dragToReorder: String
+    val setupOneLeft: String
+    val setupReason: String
+    val laterAction: String
+    val allowAction: String
+    val cannotRing: String
+    val cannotRingBody: String
+    val relatedHeader: String
+    val titheNoIncome: String
+    fun titheOf(due: String, given: String): String
+    fun titheGift(amount: String): String
+    val gaveShort: String
+    val tithePercentHint: String
+    val deleteTitheConfirm: String
+    val nextVow: String
+    val fulfilledHeader: String
+    fun paidOf(paid: String, of: String): String
+    val vowToWhom: String
+    val vowWhichDay: String
+    val vowWhatPromised: String
+    val vowNoMoneyHint: String
+    val vowDone: String
+    val nextStep: String
+    val remindMe: String
+    val penancePrivateShort: String
+    val penanceAll: String
+    val amountOpen: String
+    fun countOf(done: String, of: String): String
+    val hiddenByLock: String
+    fun inProgress(n: Int): String
+    fun titheLeftThisMonth(amount: String): String
+    val backupNever: String
+    fun backupLast(date: String): String
+    fun bookmarksCountLine(n: Int): String
+    val suggestAlms: String
+    val suggestRepent: String
+    val suggestTithe: String
+    val living: String
+    val addNameHint: String
+    val prayView: String
+    val livingShort: String
+    val departedShort: String
+    val shownInJourney: String
+    val hiddenGroup: String
+    val monthView: String
+    val yearView: String
+    fun daysPrayed(n: Int): String
+    val notesOnDay: String
+    fun hoursPart(done: String, of: String): String
+    fun journalEntriesCount(n: Int): String
+    val expandedLabel: String
+    val collapsedLabel: String
+    val writeAction: String
+    val searchNotesHint: String
+    val noNotesFound: String
+    val showPassphrase: String
+    val hidePassphrase: String
+    val passphraseUnderstood: String
+    val confessionPrivateLine: String
+    val taskNoReminder: String
+    val laterButton: String
+    val allWillRing: String
+    val groupAppearance: String
+    val groupOther: String
+    val duringQuiet: String
+    val newMode: String
+    val startEmptyShort: String
+    fun copyOf(name: String): String
+    val changePrayers: String
+    val hideHour: String
+    val showHour: String
+    fun partsAndMinutes(parts: String, minutes: String): String
+    val layoutReset: String
+    val deleteHourBody: String
+    val noneSelected: String
+    val quietFrom: String
+    val quietTo: String
+    val resetTimesBody: String
+    val introWelcome: String
+    val introWhenTitle: String
+    val introWhenBody: String
+    val introFirstTitle: String
+    val introFirstBody: String
+    val introGoHome: String
+    fun stepOf(n: String, total: String): String
+    val helpTitle: String
+    val helpSearch: String
+    val helpGoThere: String
+    val helpNone: String
+    val helpStart: String
+    val helpReading: String
+    val helpYours: String
+    val helpSlides: String
+    val helpBellQ: String
+    val helpBellA: String
+    val helpSilentQ: String
+    val helpSilentA: String
+    val helpSizeQ: String
+    val helpSizeA: String
+    val helpPlanQ: String
+    val helpPlanA: String
+    val helpMarkQ: String
+    val helpMarkA: String
+    val helpBothQ: String
+    val helpBothA: String
+    val helpMoveQ: String
+    val helpMoveA: String
+    val helpLockQ: String
+    val helpLockA: String
+    fun releaseNow(v: String): String
+    val seeInPictures: String
+    val olderReleases: String
+    val newInThisRelease: String
+    val aboutPlain: String
+    val aboutPlainSub: String
+    val aboutTexts: String
+    val aboutReach: String
+    fun aboutVersion(v: String): String
+    val reportMistake: String
+    val reportMistakeSub: String
+    fun reportMistakeBody(place: String): String
+    val licTexts: String
+    val licFonts: String
+    val licCode: String
+    val licFullText: String
+    val lookGreen: String
+    val lookParchment: String
+    val lookBlack: String
+    val shapeSquare: String
+    val shapeTall: String
+    val asText: String
+    val sharePicture: String
+    val sharePictures: String
+    val shareSplit: String
+    val hourPrayed: String
 }
 
 

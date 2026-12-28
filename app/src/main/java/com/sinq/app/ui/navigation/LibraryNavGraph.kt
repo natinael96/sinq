@@ -130,6 +130,7 @@ fun NavGraphBuilder.libraryGraph(
             onOpenNewTestament = { navController.navigate("scripture/books/new") { launchSingleTop = true } },
             onOpenPsalms = { navController.navigate("psalter?whole=true") { launchSingleTop = true } },
             onContinue = { key -> navController.navigate(bibleBookRoute(key)) { launchSingleTop = true } },
+            onOpenChapter = { key, chapter -> navController.navigate(bibleChapterRoute(key, chapter)) { launchSingleTop = true } },
         )
     }
     composable("scripture/books/{testament}") { backStackEntry ->
@@ -137,6 +138,7 @@ fun NavGraphBuilder.libraryGraph(
             testament = backStackEntry.arguments?.getString("testament") ?: "new",
             onBack = { navController.popBackStack() },
             onOpenBook = { key -> navController.navigate(bibleBookRoute(key)) { launchSingleTop = true } },
+            onOpenChapter = { key, chapter -> navController.navigate(bibleChapterRoute(key, chapter)) { launchSingleTop = true } },
             onSearch = { navController.navigate("search") { launchSingleTop = true } },
         )
     }
@@ -201,6 +203,7 @@ fun NavGraphBuilder.libraryGraph(
         BookShelfScreen(
             onBack = { navController.popBackStack() },
             onOpenShelf = { key -> navController.navigate("books/$key") { launchSingleTop = true } },
+            onOpenBook = { id -> navController.navigate("book/$id") { launchSingleTop = true } },
             onOpenKidase = { navController.navigate("kidase") { launchSingleTop = true } },
             onOpenMahlets = { navController.navigate("mahlets") { launchSingleTop = true } },
         )
@@ -318,3 +321,6 @@ fun NavGraphBuilder.libraryGraph(
 /** A book opened as a book, where it was left. The Psalms have one reader, the Psalter. */
 private fun bibleBookRoute(key: String): String =
     if (key == "psalms") "psalter?whole=true" else "scripture/$key/0"
+
+private fun bibleChapterRoute(key: String, chapter: Int): String =
+    if (key == "psalms") "psalter?section=${chapter - 1}" else "scripture/$key/$chapter"

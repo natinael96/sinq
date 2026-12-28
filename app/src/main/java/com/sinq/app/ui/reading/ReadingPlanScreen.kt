@@ -28,12 +28,10 @@ import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.sinq.app.ui.common.SinqPrimaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -80,8 +78,6 @@ import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
 import com.sinq.app.ui.theme.sinqColors
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 /**
  * ንባብ — the day's reading, for every plan being kept.
@@ -348,18 +344,10 @@ fun ReadingPlanScreen(
     }
 
     stopping?.let { plan ->
-        AlertDialog(
-            onDismissRequest = { stopping = null },
-            title = { Text("${s.readingStop} · ${plan.title}") },
-            text = { Text(s.readingStopConfirm) },
-            confirmButton = {
-                TextButton(onClick = {
-                    stopping = null
-                    action.run { ReadingPlanRepository.stop(context, plan.id) }
-                }) { Text(s.readingStop) }
-            },
-            dismissButton = { TextButton(onClick = { stopping = null }) { Text(s.cancel) } },
-        )
+        com.sinq.app.ui.common.ConfirmSheet(
+            "${s.readingStop} · ${plan.title}", s.readingStopConfirm, s.readingStop,
+            onDismiss = { stopping = null },
+        ) { action.run { ReadingPlanRepository.stop(context, plan.id) } }
     }
 
     catching?.let { (active, plan) ->

@@ -1,7 +1,6 @@
 package com.sinq.app.ui.habits
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,12 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
@@ -49,7 +45,6 @@ import com.sinq.app.data.HabitsRepository
 import com.sinq.app.ui.common.EthiopianDatePickerDialog
 import com.sinq.app.ui.common.EthiopianDate
 import com.sinq.app.ui.common.formatEthiopian
-import com.sinq.app.ui.reading.geezNumeral
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.Spacing
 import java.time.LocalDate
@@ -124,7 +119,6 @@ fun JourneyListView(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = manuscriptBg,
-        border = BorderStroke(1.5.dp, manuscriptBorder),
         shadowElevation = if (isDark) 4.dp else 2.dp,
     ) {
         Column(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
@@ -198,7 +192,6 @@ fun JourneyListView(
                         Surface(
                             shape = MaterialTheme.shapes.small,
                             color = if (hasToday) goldFillet.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                            border = BorderStroke(1.dp, if (hasToday) goldFillet else manuscriptBorder.copy(alpha = 0.5f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .semantics(mergeDescendants = true) {

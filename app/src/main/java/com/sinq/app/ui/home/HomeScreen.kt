@@ -1,5 +1,10 @@
 package com.sinq.app.ui.home
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.filled.CheckCircle
 import com.sinq.app.model.excerpt
 import com.sinq.app.model.author
 import androidx.compose.material.icons.outlined.DonutLarge
@@ -11,15 +16,11 @@ import android.os.PowerManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.sinq.app.ui.reading.geezNumeral
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,7 +36,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -45,14 +45,11 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VolunteerActivism
 import com.sinq.app.ui.common.ReminderSetupSheet
@@ -60,16 +57,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -93,18 +86,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.ContentRepository
-import com.sinq.app.data.DayReadings
-import com.sinq.app.data.GitsaweRepository
 import com.sinq.app.data.HabitsRepository
 import com.sinq.app.data.HomeHorizonMode
 import com.sinq.app.data.HoursRepository
 import com.sinq.app.data.PrayerJourney
 import com.sinq.app.model.HabitsState
 import com.sinq.app.model.Hour
-import com.sinq.app.model.HoursConfig
 import com.sinq.app.model.toBookmark
 import com.sinq.app.ui.common.Candle
 import com.sinq.app.ui.common.HeroCard
@@ -155,7 +144,7 @@ fun HomeScreen(
     openDailyQuote: Boolean = false,
     dailyQuoteId: String? = null,
     onDailyQuoteConsumed: (() -> Unit)? = null,
-    onOpenTour: () -> Unit = {},
+    onOpenRoute: (String) -> Unit = {},
     homeViewModel: HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
 ) {
     val context = LocalContext.current
@@ -260,7 +249,7 @@ fun HomeScreen(
     val lastTourVersion = uiState.prefs.lastTourVersion
     val onboarded by com.sinq.app.data.SettingsRepository.onboarded(context)
         .collectAsState(initial = true)
-    var showWhatsNewDialog by rememberSaveable { mutableStateOf(false) }
+    var newTour by remember { mutableStateOf<com.sinq.app.model.Tour?>(null) }
 
     // Notices wait for the opening page to finish, and come one per opening.
     val openingDone = com.sinq.app.ui.common.LocalOpeningDone.current
@@ -270,8 +259,14 @@ fun HomeScreen(
 
     LaunchedEffect(whatsNewDue, openingDone) {
         if (openingDone && whatsNewDue && !noticeShown) {
-            noticeShown = true
-            showWhatsNewDialog = true
+            val tours = com.sinq.app.data.TourRepository.content(context).tours
+            val tour = com.sinq.app.data.TourRepository.pending(tours, lastTourVersion, installedVersionCode)
+            // A release with nothing to look at passes without a word.
+            if (tour == null) com.sinq.app.data.SettingsRepository.setLastTourVersion(context, installedVersionCode)
+            else {
+                noticeShown = true
+                newTour = tour
+            }
         }
     }
 
@@ -427,12 +422,12 @@ fun HomeScreen(
     }
 
     if (showHours) {
-        ModalBottomSheet(onDismissRequest = { showHours = false }) {
-            AllHoursSheet(hours, currentHourId) {
-                showHours = false
-                onOpenHour(it)
-            }
-        }
+        HoursSheet(
+            hours, currentHourId, doneToday,
+            onDismiss = { showHours = false },
+            onOpenHour = { showHours = false; onOpenHour(it) },
+            onManage = { showHours = false; onManageHours() },
+        )
     }
     if (showAlarmSoundNotice) {
         val dismissNotice: () -> Unit = {
@@ -440,100 +435,40 @@ fun HomeScreen(
             scope.launch { com.sinq.app.data.SettingsRepository.dismissAlarmSoundNotice(context) }
         }
         var selectedAlert by remember { mutableStateOf(alarmAlert) }
-        val options = listOf(
-            Triple(
-                Icons.Outlined.NotificationsActive,
-                strings.alertChoiceAlarmTitle to strings.alertChoiceAlarmBody,
-                com.sinq.app.data.AlarmAlert.SOUND_VIBRATE,
-            ),
-            Triple(
-                Icons.Outlined.Vibration,
-                strings.alertChoiceVibrateTitle to strings.alertChoiceVibrateBody,
-                com.sinq.app.data.AlarmAlert.VIBRATE_ONLY,
-            ),
-            Triple(
-                Icons.Outlined.Notifications,
-                strings.alertChoiceNotificationTitle to strings.alertChoiceNotificationBody,
-                com.sinq.app.data.AlarmAlert.SILENT,
-            ),
-        )
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = dismissNotice,
-            title = { Text(strings.alertChoiceTitle) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text(
-                        strings.alertChoiceBody,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(Spacing.xs))
-                    options.forEach { (icon, texts, alert) ->
-                        val isSel = selectedAlert == alert
-                        Surface(
-                            onClick = { selectedAlert = alert },
-                            shape = MaterialTheme.shapes.medium,
-                            color = if (isSel) MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            border = if (isSel) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary) else null,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(Spacing.md),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-                            ) {
-                                Icon(
-                                    icon,
-                                    contentDescription = null,
-                                    tint = if (isSel) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(IconSize.small),
-                                )
-                                Column(Modifier.weight(1f)) {
-                                    Text(texts.first, style = MaterialTheme.typography.titleSmall)
-                                    Text(texts.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                RadioButton(selected = isSel, onClick = null)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
+        com.sinq.app.ui.common.SinqSheet(strings.alertChoiceTitle, dismissNotice) {
+            Text(strings.alertChoiceBody, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            com.sinq.app.ui.common.RowGroup(
+                listOf(
+                    Triple(strings.alertChoiceAlarmTitle, strings.alertChoiceAlarmBody, com.sinq.app.data.AlarmAlert.SOUND_VIBRATE),
+                    Triple(strings.alertChoiceVibrateTitle, strings.alertChoiceVibrateBody, com.sinq.app.data.AlarmAlert.VIBRATE_ONLY),
+                    Triple(strings.alertChoiceNotificationTitle, strings.alertChoiceNotificationBody, com.sinq.app.data.AlarmAlert.SILENT),
+                ).map { (title, body, alert) ->
+                    { com.sinq.app.ui.settings.SettingsRadioRow(title, selectedAlert == alert, body) { selectedAlert = alert } }
+                },
+                Modifier.padding(vertical = Spacing.lg),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                com.sinq.app.ui.common.SinqSoftButton(dismissNotice, Modifier.weight(1f)) { Text(strings.notNow) }
+                com.sinq.app.ui.common.SinqPrimaryButton(
+                    {
                         showAlarmSoundNotice = false
                         scope.launch {
                             com.sinq.app.data.SettingsRepository.setAlarmAlert(context, selectedAlert)
                             com.sinq.app.data.SettingsRepository.dismissAlarmSoundNotice(context)
                         }
                     },
+                    Modifier.weight(1f),
                 ) { Text(strings.save) }
-            },
-            dismissButton = {
-                TextButton(onClick = dismissNotice) {
-                    Text(strings.notNow)
-                }
-            },
-        )
+            }
+        }
     }
-    if (showWhatsNewDialog) {
-        com.sinq.app.ui.intro.WhatsNewUpdateDialog(
-            versionName = com.sinq.app.BuildConfig.VERSION_NAME,
-            onDismiss = {
-                showWhatsNewDialog = false
-                scope.launch {
-                    com.sinq.app.data.SettingsRepository.setLastTourVersion(context, installedVersionCode)
-                }
-            },
-            onOpenTour = {
-                showWhatsNewDialog = false
-                scope.launch {
-                    com.sinq.app.data.SettingsRepository.setLastTourVersion(context, installedVersionCode)
-                }
-                onOpenTour()
-            },
-        )
+    newTour?.let { tour ->
+        val seen = {
+            newTour = null
+            scope.launch { com.sinq.app.data.SettingsRepository.setLastTourVersion(context, installedVersionCode) }
+            Unit
+        }
+        com.sinq.app.ui.intro.WhatsNewSheet(tour, onDismiss = seen, onOpenRoute = { seen(); onOpenRoute(it) })
     }
     if (showReminderSetup) {
         ReminderSetupSheet(
@@ -1264,44 +1199,53 @@ private fun ZewotrCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
     )
 }
 
+/** The day's hours: prayed, now, and still to come. One that has passed unprayed is only a time, never a reproach. */
 @Composable
-private fun AllHoursSheet(hours: List<Hour>, currentHourId: String?, onOpenHour: (String) -> Unit) {
+private fun HoursSheet(
+    hours: List<Hour>,
+    currentHourId: String?,
+    done: Set<String>,
+    onDismiss: () -> Unit,
+    onOpenHour: (String) -> Unit,
+    onManage: () -> Unit,
+) {
     val s = LocalStrings.current
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen).padding(bottom = Spacing.xxl)) {
-        Text(s.hoursHeader, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
-        Spacer(Modifier.height(Spacing.md))
-        if (hours.isEmpty()) {
-            Text(s.manageHours, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            hours.forEachIndexed { index, hour ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(MaterialTheme.shapes.small).clickable { onOpenHour(hour.id) }.padding(vertical = Spacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        val hourTitle = PrayerDisplay.hourName(
-                            hour.id,
-                            rawName = hour.name,
-                            transliteration = hour.transliteration,
-                            mode = s.languageMode,
-                            compact = false,
+    com.sinq.app.ui.common.SinqSheet(s.hoursHeader, onDismiss) {
+        com.sinq.app.ui.common.RowGroup(
+            hours.map { hour ->
+                {
+                    val prayed = HabitsRepository.hourHabitId(hour.id) in done
+                    val current = hour.id == currentHourId
+                    com.sinq.app.ui.common.ListRow(
+                        PrayerDisplay.hourName(
+                            hour.id, rawName = hour.name, transliteration = hour.transliteration,
+                            mode = s.languageMode, compact = true,
+                        ),
+                        Modifier.semantics {
+                            if (prayed) stateDescription = s.hourPrayed
+                        },
+                        leadingIcon = when {
+                            prayed -> Icons.Filled.CheckCircle
+                            current -> Icons.Outlined.WbSunny
+                            else -> Icons.Outlined.RadioButtonUnchecked
+                        },
+                        onClick = { onOpenHour(hour.id) },
+                    ) {
+                        if (current) Text(
+                            s.currentHourBadge, Modifier.padding(end = Spacing.sm),
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary,
                         )
-                        Text(hourTitle, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                        if (hour.id == currentHourId) {
-                            Spacer(Modifier.width(Spacing.sm))
-                            Text(
-                                s.currentHourBadge,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f)).padding(horizontal = Spacing.sm, vertical = Spacing.xxs),
-                            )
-                        }
+                        // An hour someone made themselves has only the hint they gave it.
+                        val at = com.sinq.app.widget.PrayerClock.hours.firstOrNull { it.id == hour.id }
+                        Text(at?.let { com.sinq.app.ui.common.clockTime(it.hour * 60, s.isAmharic) } ?: hour.timeHint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(hour.timeHint, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (index < hours.lastIndex) SinqDivider()
-            }
-        }
+            },
+        )
+        com.sinq.app.ui.common.RowGroup(
+            listOf { com.sinq.app.ui.common.NavRow(s.manageHours, onManage, leadingIcon = Icons.Outlined.Tune) },
+            Modifier.padding(top = Spacing.md),
+        )
     }
 }
 

@@ -1,25 +1,19 @@
 package com.sinq.app.ui.library
 
+import com.sinq.app.ui.common.readerBars
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,22 +24,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.VolunteerActivism
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,24 +45,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.HorizontalDivider
 import com.sinq.app.data.BookRepository
 import com.sinq.app.model.Book
-import com.sinq.app.model.BookBlock
 import com.sinq.app.ui.reading.geezNumeral
 import com.sinq.app.ui.books.Rubrication
 import com.sinq.app.ui.theme.sinqColors
@@ -95,7 +72,6 @@ import com.sinq.app.ui.theme.ReadingMaxWidth
 import com.sinq.app.ui.theme.inReadingFont
 import com.sinq.app.ui.theme.readingBodyStyle
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 private val FONT_STEPS_SP = com.sinq.app.data.SettingsRepository.FONT_STEPS_SP
 
@@ -203,8 +179,11 @@ fun WudaseMaryamScreen(
     val motion = com.sinq.app.ui.theme.LocalMotion.current
     val distractionFree = com.sinq.app.ui.common.rememberDistractionFreeState()
     val isImmersive = distractionFree.isImmersive
+    val bars = com.sinq.app.ui.common.rememberReaderBars()
+    var atEnd by remember { mutableStateOf(false) }
 
     Scaffold(
+        modifier = if (isImmersive) Modifier else Modifier.readerBars(bars),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             AnimatedVisibility(
@@ -218,24 +197,17 @@ fun WudaseMaryamScreen(
                         title = s.wudaseMariam,
                         subtitle = shown?.let { if (geez) it.titleGe else it.titleAm },
                         onBack = onBack,
+                        scrollBehavior = bars.top,
                         actions = {
-                            com.sinq.app.ui.common.EditionMenu(
-                                options = listOf(
-                                    com.sinq.app.ui.common.EditionOption(false, s.wudaseLangAmharic),
-                                    com.sinq.app.ui.common.EditionOption(true, s.wudaseLangGeez),
-                                ),
-                                selected = geez,
-                                onSelect = { ge ->
-                                    chosenGeez = ge
-                                    scope.launch {
-                                        SettingsRepository.setReaderEdition(context, "wudase", if (ge) "gez" else "am")
+                            com.sinq.app.ui.common.ReaderToolsMenu(
+                                editions = listOf(false to s.wudaseLangAmharic, true to s.wudaseLangGeez).map { (ge, label) ->
+                                    com.sinq.app.ui.common.ReaderEdition(label, ge == geez) {
+                                        chosenGeez = ge
+                                        scope.launch {
+                                            SettingsRepository.setReaderEdition(context, "wudase", if (ge) "gez" else "am")
+                                        }
                                     }
                                 },
-                            )
-                            com.sinq.app.ui.common.ReaderToolsMenu(
-                                fontStep = fontStep,
-                                maxFontStep = FONT_STEPS_SP.lastIndex,
-                                onFontChange = { step -> scope.launch { SettingsRepository.setFontStep(context, step) } },
                                 onWriteNote = shown?.let { pageItem -> onWriteNote?.let { write -> {
                                     when (pageItem) {
                                         is WudasePage.Portioned ->
@@ -316,11 +288,16 @@ fun WudaseMaryamScreen(
             ) { page ->
                 val pageItem = pages.getOrNull(page) ?: return@HorizontalPager
                 val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                if (page == selected) androidx.compose.runtime.LaunchedEffect(listState) {
+                    androidx.compose.runtime.snapshotFlow { !listState.canScrollForward && listState.canScrollBackward }
+                        .collect { atEnd = it }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .pointerInput(Unit) {
                             detectTapGestures(
+                                onTap = { bars.show() },
                                 onDoubleTap = { distractionFree.toggle() },
                             )
                         },
@@ -333,7 +310,7 @@ fun WudaseMaryamScreen(
                             start = Spacing.screen,
                             end = Spacing.screen,
                             top = if (!isImmersive) innerPadding.calculateTopPadding() else Spacing.sm,
-                            bottom = Spacing.huge,
+                            bottom = com.sinq.app.ui.common.ReaderBarRoom,
                         ),
                     ) {
                     if (pageItem is WudasePage.Portioned) {
@@ -455,7 +432,6 @@ fun WudaseMaryamScreen(
                         }
                     }
 
-                    item { Spacer(Modifier.height(Spacing.huge)) }
                 }
                 com.sinq.app.ui.common.ReadingProgressBar(
                     progress = com.sinq.app.ui.common.rememberLazyListProgress(listState),
@@ -464,6 +440,14 @@ fun WudaseMaryamScreen(
                 )
             }
         }
+        com.sinq.app.ui.common.ReaderBottomBar(
+            visible = !isImmersive && (bars.visible || atEnd),
+            middle = pages[dailyIndex].label,
+            onMiddle = { goToSection(dailyIndex) },
+            previous = pages.getOrNull(selected - 1)?.let { com.sinq.app.ui.common.ReaderTurn(it.label) { goToSection(selected - 1) } },
+            next = pages.getOrNull(selected + 1)?.let { com.sinq.app.ui.common.ReaderTurn(it.label) { goToSection(selected + 1) } },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 }

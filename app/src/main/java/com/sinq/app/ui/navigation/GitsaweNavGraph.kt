@@ -97,7 +97,15 @@ fun NavGraphBuilder.gitsaweGraph(
                 end = end.takeIf { it >= 1 },
             )
         }
+        val role = args?.getString("role")
+        val chant = args?.getString("chant")
+        val chantAm = args?.getString("chantAm")
         GitsawePassageScreen(
+            route = GitsaweLinks.passageRoute(target, role, chant, chantAm),
+            // Turning to the next reading is not a page to come back through.
+            onTurnTo = { route ->
+                navController.navigate(route) { popUpTo(backStackEntry.destination.id) { inclusive = true } }
+            },
             onWriteNote = { route, label ->
                 navController.navigate(writeNoteRoute(route, label)) { launchSingleTop = true }
             },
@@ -106,10 +114,10 @@ fun NavGraphBuilder.gitsaweGraph(
             chapter = chapter,
             start = start,
             end = end,
-            role = args?.getString("role"),
+            role = role,
             onOpenCatena = { route -> navController.navigate(route) { launchSingleTop = true } },
-            chant = args?.getString("chant"),
-            chantAmharic = args?.getString("chantAm"),
+            chant = chant,
+            chantAmharic = chantAm,
             onBack = { navController.popBackStack() },
             onOpenBook = {
                 navController.navigate(GitsaweLinks.bookRoute(target)) { launchSingleTop = true }

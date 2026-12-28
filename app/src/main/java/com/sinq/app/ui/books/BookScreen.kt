@@ -1,28 +1,24 @@
 package com.sinq.app.ui.books
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.text.style.TextAlign
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.common.rememberReaderBars
+import com.sinq.app.ui.common.readerBars
+import com.sinq.app.ui.common.ReaderTurn
+import com.sinq.app.ui.common.ReaderBottomBar
 import com.sinq.app.data.UserDataRepository
 import androidx.compose.foundation.selection.selectable
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -34,28 +30,22 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.BookRepository
 import com.sinq.app.data.SettingsRepository
-import com.sinq.app.model.Book
 import com.sinq.app.model.BookBlock
-import com.sinq.app.model.BookMeta
 import com.sinq.app.ui.common.Passage
-import com.sinq.app.ui.common.SelectPill
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.reading.ReadingColumn
 import com.sinq.app.ui.reading.SelectionBar
@@ -63,7 +53,6 @@ import com.sinq.app.ui.reading.advanceFlatSelection
 import com.sinq.app.ui.reading.flatSelectionRange
 import com.sinq.app.ui.reading.geezNumeral
 import com.sinq.app.ui.strings.LocalStrings
-import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
 import com.sinq.app.ui.theme.inReadingFont
 import com.sinq.app.ui.theme.readingBodyStyle
@@ -142,6 +131,8 @@ fun BookScreen(
     var chaptersOpen by remember { mutableStateOf(false) }
     // Which stanza is at the top of the screen. derivedStateOf so the top bar
     // recomposes when the number changes and not on every frame of the scroll.
+    val bars = rememberReaderBars()
+    val atEnd by remember(listState) { derivedStateOf { !listState.canScrollForward && listState.canScrollBackward } }
     val atBlock by remember(blocks.size, leadingItems) {
         derivedStateOf {
             (listState.firstVisibleItemIndex - leadingItems + 1).coerceIn(1, blocks.size.coerceAtLeast(1))
@@ -168,7 +159,10 @@ fun BookScreen(
                 bookId, chapter, (listState.firstVisibleItemIndex - leadingItems).coerceAtLeast(0),
             )
         },
-        save = { UserDataRepository.savePosition(context, "book:$bookId", it.index, it.sectionId, it.offset) },
+        save = {
+            UserDataRepository.savePosition(context, "book:$bookId", it.index, it.sectionId, it.offset)
+            UserDataRepository.savePosition(context, UserDataRepository.LAST_BOOK, it.index, bookId)
+        },
     )
     var selA by rememberSaveable(bookId, chapter) { mutableIntStateOf(-1) }
     var selB by rememberSaveable(bookId, chapter) { mutableIntStateOf(-1) }
@@ -180,10 +174,20 @@ fun BookScreen(
         }
         .ifBlank { null }
 
+    fun turnTo(to: Int) {
+        chapter = to
+        selA = -1
+        selB = -1
+        bars.show()
+        scope.launch { listState.scrollToItem(0) }
+    }
+
     Scaffold(
+        modifier = Modifier.readerBars(bars),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SinqTopBar(
+                scrollBehavior = bars.top,
                 title = book?.title ?: meta?.title.orEmpty(),
                 // Which scanned copy this chapter came from, when the book was
                 // merged from several — the reader should never have to guess.
@@ -191,24 +195,10 @@ fun BookScreen(
                 onBack = onBack,
                 actions = {
                     com.sinq.app.ui.common.ReaderToolsMenu(
-                        fontStep = fontStep, maxFontStep = SettingsRepository.FONT_STEPS_SP.lastIndex,
-                        onFontChange = { step -> scope.launch { SettingsRepository.setFontStep(context, step) } },
                         sharePayload = { com.sinq.app.ui.common.SharePayload(
                             body = blocks.joinToString("\n\n") { it.text }, title = shown?.title, kicker = book?.title,
                         ) },
                         onWriteNote = { onWriteNote("book/$bookId?ch=${chapter + 1}&blk=${atBlock - 1}", book?.title.orEmpty()) },
-                    )
-                },
-                titleContent = {
-                    com.sinq.app.ui.common.ReaderTitleBar(
-                        title = book?.title ?: meta?.title.orEmpty(),
-                        chapterLabel = shown?.title?.takeIf { it.isNotBlank() }
-                            ?: geezNumeral(chapter + 1).takeIf { chapters.size > 1 },
-                        pickable = chapters.size > 1,
-                        onPick = { chaptersOpen = true },
-                        position = if (blocks.size > 1) {
-                            "${geezNumeral(atBlock)} / ${geezNumeral(blocks.size)}"
-                        } else null,
                     )
                 },
             )
@@ -238,32 +228,45 @@ fun BookScreen(
                     val others = m.variants + listOfNotNull(m.variantOf)
                     if (others.isNotEmpty()) {
                         item(key = "variants") {
-                            Row(
-                                Modifier.fillMaxWidth().padding(bottom = Spacing.sm),
-                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                            ) {
-                                others.forEach { other ->
-                                    Text(
-                                        s.booksOtherRecension(other.title),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .clickable { onOpenBook(other.id) }
-                                            .padding(horizontal = Spacing.xs, vertical = Spacing.xs),
-                                    )
-                                }
-                            }
+                            RowGroup(
+                                others.map { other ->
+                                    {
+                                        com.sinq.app.ui.common.NavRow(
+                                            title = s.booksOtherRecension(other.title),
+                                            subtitle = s.sameBookOther,
+                                            onClick = {
+                                                scope.launch {
+                                                    // The place goes along where the two are divided alike.
+                                                    val parts = BookRepository.book(context, other.id)?.chapters?.size
+                                                    if (parts == chapters.size) UserDataRepository.savePosition(
+                                                        context, "book:${other.id}", chapter, other.id, atBlock - 1,
+                                                    )
+                                                    onOpenBook(other.id)
+                                                }
+                                            },
+                                        )
+                                    }
+                                },
+                                Modifier.padding(bottom = Spacing.md),
+                            )
                         }
                     }
                 }
                 items(blocks.size, key = { "$chapter:$it" }) { index ->
+                    if (index == 0 && chapters.size > 1) {
+                        Text(
+                            shown?.title?.takeIf { it.isNotBlank() } ?: s.partOf(chapter + 1, chapters.size),
+                            style = MaterialTheme.typography.titleLarge.inReadingFont(),
+                            color = MaterialTheme.colorScheme.secondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = Spacing.md, bottom = Spacing.md),
+                        )
+                    }
                     BookBlockRow(
                         block = blocks[index],
                         bilingual = meta?.lang == "mixed",
                         scope = rubricScopeFor(meta?.shelf),
+                        hanging = meta?.shelf == "melkie",
                         bodyFontSp = bodyFontSp,
                         selected = index in selRange,
                         onTap = {
@@ -273,39 +276,26 @@ fun BookScreen(
                         },
                     )
                 }
-                // The end of a chapter is a junction, not a dead end. The Bible
-                // reader has said so since 1.9.0; these books had to be scrolled
-                // back to the strip at the top, which in ሥርዓተ ቅዳሴ is two
-                // thousand paragraphs away.
-                if (chapters.size > 1) {
-                    item(key = "stepper") {
-                        com.sinq.app.ui.common.ChapterStepper(
-                            previousLabel = chapters.getOrNull(chapter - 1)?.title
-                                ?.takeIf { it.isNotBlank() } ?: s.previousChapter,
-                            nextLabel = chapters.getOrNull(chapter + 1)?.title
-                                ?.takeIf { it.isNotBlank() } ?: s.nextChapter,
-                            onPrevious = if (chapter > 0) {
-                                { chapter -= 1; selA = -1; selB = -1; scope.launch { listState.scrollToItem(0) } }
-                            } else null,
-                            onNext = if (chapter < chapters.size - 1) {
-                                { chapter += 1; selA = -1; selB = -1; scope.launch { listState.scrollToItem(0) } }
-                            } else null,
-                        )
-                    }
-                }
-                item { Spacer(Modifier.height(Spacing.huge)) }
             }
             com.sinq.app.ui.common.ReadingProgressBar(
                 progress = com.sinq.app.ui.common.rememberLazyListProgress(listState),
                 topPadding = inner.calculateTopPadding(),
                 modifier = Modifier.align(Alignment.TopCenter),
             )
+            if (chapters.size > 1) ReaderBottomBar(
+                visible = selA < 0 && (bars.visible || atEnd),
+                middle = s.contentsAt(chapter + 1, chapters.size),
+                onMiddle = { chaptersOpen = true },
+                previous = ReaderTurn(s.previousHour) { turnTo(chapter - 1) }.takeIf { chapter > 0 },
+                next = ReaderTurn(s.nextHour) { turnTo(chapter + 1) }.takeIf { chapter < chapters.lastIndex },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
         if (chaptersOpen) {
             com.sinq.app.ui.common.ChapterSheet(
                 count = chapters.size,
                 current = chapter,
-                onPick = { chaptersOpen = false; chapter = it; selA = -1; selB = -1; scope.launch { listState.scrollToItem(0) } },
+                onPick = { chaptersOpen = false; turnTo(it) },
                 onDismiss = { chaptersOpen = false },
                 labelFor = { chapters[it].title.takeIf { t -> t.isNotBlank() } },
             )
@@ -351,6 +341,8 @@ private fun BookBlockRow(
     block: BookBlock,
     bilingual: Boolean,
     scope: Rubrication.Scope,
+    /** A long line of verse runs on set in, so each new line is seen to begin. */
+    hanging: Boolean,
     bodyFontSp: Int,
     selected: Boolean,
     onTap: () -> Unit,
@@ -461,7 +453,9 @@ private fun BookBlockRow(
         }
         Text(
             body,
-            style = readingBodyStyle(bodyFontSp),
+            style = readingBodyStyle(bodyFontSp).let {
+                if (hanging) it.copy(textIndent = TextIndent(firstLine = 0.sp, restLine = it.fontSize)) else it
+            },
             color = if (isGloss) MaterialTheme.colorScheme.secondary
             else MaterialTheme.colorScheme.onBackground,
         )

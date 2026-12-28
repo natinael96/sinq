@@ -1,10 +1,12 @@
 package com.sinq.app.ui.gitsawe
 
+import com.sinq.app.ui.common.numeral
+import androidx.compose.material.icons.outlined.Today
+import androidx.compose.runtime.derivedStateOf
+import com.sinq.app.ui.common.CollapsibleHeader
+import com.sinq.app.ui.common.readerBars
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,23 +16,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,10 +53,8 @@ import androidx.compose.ui.unit.sp
 import com.sinq.app.data.SettingsRepository
 import com.sinq.app.data.SynaxariumRepository
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Menu
 import com.sinq.app.model.SynaxariumDay
 import com.sinq.app.model.SynaxariumEdition
-import com.sinq.app.model.SynaxariumEntry
 import com.sinq.app.model.SynaxariumReading
 import com.sinq.app.ui.common.EthiopianDate
 import com.sinq.app.ui.common.formatEthiopianWithGregorian
@@ -81,8 +74,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 
 private val FONT_STEPS_SP = SettingsRepository.FONT_STEPS_SP
 
@@ -151,6 +142,11 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
     var epochDay by rememberSaveable(epochDay) { androidx.compose.runtime.mutableLongStateOf(epochDay) }
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var showContents by rememberSaveable { mutableStateOf(false) }
+    var annualOpen by rememberSaveable { mutableStateOf(false) }
+    var monthlyOpen by rememberSaveable { mutableStateOf(false) }
+    // The languages stand on the page until one has been chosen, and in ⋮ after.
+    val languageChosen by SettingsRepository.readerEdition(context, "sinksar-chosen").collectAsState(initial = "yes")
+    val bars = com.sinq.app.ui.common.rememberReaderBars()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     var loadAttempt by rememberSaveable(epochDay) { mutableIntStateOf(0) }
 
@@ -179,6 +175,22 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
     val day = dayResult?.getOrNull()
     val entries = day?.entries.orEmpty()
     val pieces = remember(day) { day?.pieces().orEmpty() }
+
+    val atEnd by remember(listState) { derivedStateOf { !listState.canScrollForward && listState.canScrollBackward } }
+    val atEntry by remember(entries) {
+        derivedStateOf { (listState.firstVisibleItemIndex - 1).coerceIn(0, (entries.size - 1).coerceAtLeast(0)) }
+    }
+    val editions = listOf(
+        SynaxariumEdition.AMHARIC to s.sinksarAmharic,
+        SynaxariumEdition.GEEZ to s.sinksarGeez,
+        SynaxariumEdition.ENGLISH to s.sinksarEnglish,
+    )
+    fun choose(next: String) {
+        scope.launch {
+            SettingsRepository.setSynaxariumEdition(context, next)
+            SettingsRepository.setReaderEdition(context, "sinksar-chosen", next)
+        }
+    }
 
     val fontStep by SettingsRepository.fontStep(context).collectAsState(initial = SettingsRepository.DEFAULT_FONT_STEP)
     val bodyFontSp = FONT_STEPS_SP[fontStep.coerceIn(0, FONT_STEPS_SP.lastIndex)]
@@ -238,39 +250,26 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
     }
 
     Scaffold(
+        modifier = Modifier.readerBars(bars),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Column {
                 SinqTopBar(
                     title = s.synaxariumTitle,
                     subtitle = formatEthiopianWithGregorian(date, s),
                     onBack = onBack,
+                    scrollBehavior = bars.top,
                     actions = {
                         if (day != null) {
-                            if (entries.size > 2) {
-                                IconButton(onClick = { showContents = true }) {
-                                    Icon(
-                                        Icons.Outlined.Menu,
-                                        contentDescription = s.contents,
-                                        modifier = Modifier.size(com.sinq.app.ui.theme.IconSize.medium),
-                                    )
-                                }
-                            }
-                            com.sinq.app.ui.common.EditionMenu(
-                                options = listOf(
-                                    com.sinq.app.ui.common.EditionOption(SynaxariumEdition.AMHARIC, s.sinksarAmharic),
-                                    com.sinq.app.ui.common.EditionOption(SynaxariumEdition.GEEZ, s.sinksarGeez),
-                                    com.sinq.app.ui.common.EditionOption(SynaxariumEdition.ENGLISH, s.sinksarEnglish),
-                                ),
-                                selected = edition,
-                                onSelect = { next ->
-                                    scope.launch { SettingsRepository.setSynaxariumEdition(context, next) }
-                                },
-                            )
                             com.sinq.app.ui.common.ReaderToolsMenu(
-                                fontStep = fontStep,
-                                maxFontStep = FONT_STEPS_SP.lastIndex,
-                                onFontChange = { step -> scope.launch { SettingsRepository.setFontStep(context, step) } },
+                                editions = editions.map { (value, label) ->
+                                    com.sinq.app.ui.common.ReaderEdition(label, value == edition) { choose(value) }
+                                },
+                                actions = buildList {
+                                    add(com.sinq.app.ui.common.MenuAction(s.gitsaweChangeDay, Icons.Outlined.CalendarMonth) { showPicker = true })
+                                    if (date != today) add(
+                                        com.sinq.app.ui.common.MenuAction(s.todayLabel, Icons.Outlined.Today) { epochDay = today.toEpochDay() },
+                                    )
+                                },
                                 onWriteNote = onWriteNote?.let { write -> {
                                     write("synaxarium/$shownDay", "${s.synaxariumTitle} · ${com.sinq.app.ui.common.formatEthiopian(date, s)}")
                                 } },
@@ -287,21 +286,6 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
                         }
                     },
                 )
-                if (day != null) {
-                    SynaxariumControlBar(
-                        ethDate = eth,
-                        onPreviousDay = { epochDay -= 1 },
-                        onNextDay = { epochDay += 1 },
-                        onPickDate = { showPicker = true },
-                        isToday = date == today,
-                        onToday = { epochDay = today.toEpochDay() },
-                    )
-                    androidx.compose.material3.HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                        thickness = 0.5.dp,
-                    )
-                }
-            }
         },
     ) { innerPadding ->
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -322,10 +306,15 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
             else -> LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().padding(innerPadding).widthIn(max = ReadingMaxWidth),
-                contentPadding = PaddingValues(horizontal = Spacing.screen),
+                contentPadding = PaddingValues(
+                    start = Spacing.screen, end = Spacing.screen, bottom = com.sinq.app.ui.common.ReaderBarRoom,
+                ),
             ) {
                 item(key = "topSpacer") {
                     Spacer(Modifier.height(Spacing.sm))
+                    if (languageChosen.isEmpty()) {
+                        com.sinq.app.ui.common.SwitchBar(editions, edition, ::choose, Modifier.padding(bottom = Spacing.md))
+                    }
                 }
 
                 itemsIndexed(entries, key = { _, e -> e.id }) { i, entry ->
@@ -363,11 +352,19 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
                         }
                         entry.arke?.let { hymn ->
                             val key = base + entry.paragraphs.size
-                            ArkeLabel()
-                            // Every stanza of it, centered — the hymn is now a
-                            // block of its own in the source, so there is no
-                            // longer any case where it falls through as prose.
-                            ArkeVerse(formatSinksarText(hymn, sinksarpunctuation), bodyFontSp, selected = key in selRange) { tapAt(key) }
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.large)
+                                    .background(com.sinq.app.ui.common.groupedCardColor())
+                                    .padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
+                            ) {
+                                ArkeLabel()
+                                // Every stanza of it, centered — the hymn is now a
+                                // block of its own in the source, so there is no
+                                // longer any case where it falls through as prose.
+                                ArkeVerse(formatSinksarText(hymn, sinksarpunctuation), bodyFontSp, selected = key in selRange) { tapAt(key) }
+                            }
                         }
                         Spacer(Modifier.height(Spacing.xl))
                     }
@@ -376,12 +373,12 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
                 if (day.feasts.isNotEmpty() || day.monthly.isNotEmpty()) {
                     item(key = "feasts") {
                         if (day.feasts.isNotEmpty()) {
-                            EntryTitle(s.sinksarAnnualFeasts)
-                            FeastList(day.feasts.map { formatSinksarText(it, sinksarpunctuation) }, bodyFontSp)
+                            CollapsibleHeader(s.sinksarAnnualFeasts, annualOpen, { annualOpen = !annualOpen }, badge = s.numeral(day.feasts.size))
+                            if (annualOpen) FeastList(day.feasts.map { formatSinksarText(it, sinksarpunctuation) }, bodyFontSp)
                         }
                         if (day.monthly.isNotEmpty()) {
-                            EntryTitle(s.sinksarMonthlyFeasts)
-                            FeastList(day.monthly.map { formatSinksarText(it, sinksarpunctuation) }, bodyFontSp)
+                            CollapsibleHeader(s.sinksarMonthlyFeasts, monthlyOpen, { monthlyOpen = !monthlyOpen }, badge = s.numeral(day.monthly.size))
+                            if (monthlyOpen) FeastList(day.monthly.map { formatSinksarText(it, sinksarpunctuation) }, bodyFontSp)
                         }
                     }
                 }
@@ -395,7 +392,23 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
                 }
 
                 item { ClosingPrayer(bodyFontSp, liturgicalPunctuation = sinksarpunctuation) }
-                item { Spacer(Modifier.height(Spacing.huge)) }
+                if (date == today) item(key = "read") {
+                    // Read to the end: a small flame, and it is already on ጉዞ.
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = Spacing.xl),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        com.sinq.app.ui.common.Candle(
+                            lit = true,
+                            contentDescription = s.readingDone,
+                            bodyColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            flameColor = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(width = 13.dp, height = 22.dp),
+                        )
+                        Text(s.readingDone, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
         // ስንክሳር builds its own list rather than using ReadingColumn, so the
@@ -431,17 +444,26 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
             )
         }
         if (showContents) {
-            androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showContents = false }) {
-                SynaxariumContents(
-                    entries = entries,
-                    liturgicalPunctuation = sinksarpunctuation,
-                    onSelect = { index ->
-                        showContents = false
-                        scope.launch { listState.scrollToItem(index + 1) }
-                    },
-                )
-            }
+            com.sinq.app.ui.common.ChapterSheet(
+                count = entries.size,
+                current = atEntry,
+                onPick = {
+                    showContents = false
+                    scope.launch { listState.scrollToItem(it + 1) }
+                },
+                onDismiss = { showContents = false },
+                marked = (0 until atEntry).toSet(),
+                labelFor = { formatSinksarText(entries[it].title ?: entries[it].heading, sinksarpunctuation) },
+            )
         }
+        if (day != null) com.sinq.app.ui.common.ReaderBottomBar(
+            visible = selA < 0 && (bars.visible || atEnd),
+            middle = if (entries.size > 1) s.contentsAt(atEntry + 1, entries.size) else com.sinq.app.ui.common.formatEthiopian(date, s),
+            onMiddle = { if (entries.size > 1) showContents = true else showPicker = true },
+            previous = com.sinq.app.ui.common.ReaderTurn(dayName(date.minusDays(1), s)) { epochDay -= 1 },
+            next = com.sinq.app.ui.common.ReaderTurn(dayName(date.plusDays(1), s)) { epochDay += 1 },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
         com.sinq.app.ui.reading.SelectionBar(
             visible = selA >= 0,
             onDismiss = { selA = -1; selB = -1 },
@@ -526,24 +548,6 @@ private fun ClosingPrayer(fontSp: Int, liturgicalPunctuation: Boolean = true) {
             modifier = Modifier.fillMaxWidth(),
         )
     }
-}
-
-/**
- * The label over a list or a quotation.
- *
- * Not gold and not centered. A centred gold line reads as a title, and none of
- * these are titles: "ወርኀዊ በዓላት" labels the list under it and "ሉቃ ፬፥፲፯" is a
- * citation. Setting them like headings made the day look like a stack of
- * separate documents instead of a page of one book.
- */
-@Composable
-private fun EntryTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge.inReadingFont(),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.xs),
-    )
 }
 
 /** The saint's name as the book prints it over an account, in the rubric colour. */
@@ -797,148 +801,9 @@ private fun synaxariumShareBody(day: SynaxariumDay): String = buildString {
     }
 }.trim()
 
-/**
- * The day's commemorations, to jump by.
- *
- * The longest day of the year is twelve entries and sixteen thousand
- * characters — about twenty screenfuls — and there was nothing to move through
- * it with. Each row is a life, titled by the sentence its account opens with.
- */
-@Composable
-private fun SynaxariumContents(
-    entries: List<SynaxariumEntry>,
-    liturgicalPunctuation: Boolean = true,
-    onSelect: (Int) -> Unit,
-) {
-    val s = LocalStrings.current
-    androidx.compose.foundation.lazy.LazyColumn(
-        contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.sm),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        item {
-            Text(
-                s.contents,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(Spacing.sm))
-        }
-        itemsIndexed(entries) { index, entry ->
-            val title = formatSinksarText(entry.heading, liturgicalPunctuation)
-            if (title.isBlank()) return@itemsIndexed
-            com.sinq.app.ui.common.ListRow(
-                title = title,
-                subtitle = if (entry.arke != null) ARKE_LABEL else null,
-                onClick = { onSelect(index) },
-            )
-        }
-        item { Spacer(Modifier.height(Spacing.xxl)) }
-    }
-}
-
-/**
- * Pinned liturgical sub-bar for Synaxarium.
- * Features a capsule day stepper with date picker trigger, optional "ዛሬ" badge,
- * and the segmented [አማርኛ | ግእዝ] edition switcher.
- */
-@Composable
-private fun SynaxariumControlBar(
-    ethDate: EthiopianDate,
-    onPreviousDay: () -> Unit,
-    onNextDay: () -> Unit,
-    onPickDate: () -> Unit,
-    isToday: Boolean,
-    onToday: () -> Unit,
-) {
-    val s = LocalStrings.current
-    val gold = MaterialTheme.colorScheme.secondary
-    val outline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-
-    androidx.compose.material3.Surface(
-        color = MaterialTheme.colorScheme.background,
-        tonalElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.screen, vertical = 6.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Day Stepper Capsule: [ ‹ ] [ መስከረም ፲፱ 📅 ] [ › ] + optional [ ዛሬ ]
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        .border(1.dp, outline, CircleShape)
-                        .padding(horizontal = 2.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = onPreviousDay,
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = s.previousDay,
-                            tint = gold,
-                            modifier = Modifier.size(com.sinq.app.ui.theme.IconSize.small),
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(CircleShape)
-                            .clickable(
-                                onClickLabel = s.gitsaweChangeDay,
-                                onClick = onPickDate,
-                            )
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        val monthName = s.ethMonths.getOrElse(ethDate.month - 1) { "" }
-                        Text(
-                            text = "$monthName ${geezNumeral(ethDate.day)}",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                        )
-                        Icon(
-                            Icons.Outlined.CalendarMonth,
-                            contentDescription = null,
-                            tint = gold,
-                            modifier = Modifier.size(15.dp),
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onNextDay,
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = s.nextDay,
-                            tint = gold,
-                            modifier = Modifier.size(com.sinq.app.ui.theme.IconSize.small),
-                        )
-                    }
-                }
-
-                if (!isToday) {
-                    com.sinq.app.ui.common.SelectPill(
-                        label = s.todayLabel,
-                        selected = false,
-                        onClick = onToday,
-                    )
-                }
-            }
-        }
-    }
+/** The day beside this one, by its number; the month only where it turns. */
+private fun dayName(date: LocalDate, s: com.sinq.app.ui.strings.Strings): String {
+    val eth = EthiopianDate.from(date)
+    val turns = eth.day == 1 || EthiopianDate.from(date.plusDays(1)).day == 1
+    return if (turns) com.sinq.app.ui.common.formatEthiopian(date, s) else s.numeral(eth.day)
 }

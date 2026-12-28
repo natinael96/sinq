@@ -5,6 +5,24 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.11.0] — 2026-12-28
+
+_versionCode 137 · a new look for every page_
+
+### Changed
+- Every reader — the Bible, the Psalter, the Synaxarium, Mahlet, the Liturgy and the Church books — now works the same way: the bars step aside while you read, and Contents is in the middle of the bar.
+- The day’s readings, Scriptures, the shelves, the year calculator, fasts, search and My marks have new, simpler pages.
+- Reminders: one line for each, one way to choose a time, and a line at the top when your phone is blocking them. Every reminder says when it rings next.
+- The new reminder for the eve of a fast is off until you turn it on.
+- The hours: choose several psalms at once, see how long the prayer takes, and undo a reset.
+- The Journey shows the month and the year, with Ethiopian month names, and the hours are ticked in one place.
+- The journal is a plain page with a strip of days, search and types. Deleting a note can be undone.
+- Tithe, vows, penance, the prayer list and habits are shorter, and most deletions can be undone.
+- Sharing: three looks, and a long passage becomes two pictures.
+- “Report a mistake” in every reader writes an email with the place already filled in.
+- Help is now short questions that lead to the right page.
+- The opening page is shown in full once a day.
+
 ## [1.10.1] — 2026-12-27
 
 _versionCode 136 · ስንክሳር and ቅዳሴ read line by line_

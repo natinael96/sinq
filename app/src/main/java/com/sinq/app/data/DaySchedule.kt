@@ -4,7 +4,6 @@ import android.content.Context
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
-import com.sinq.app.reminders.ReadingReminderScheduler
 import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -46,6 +45,7 @@ object DaySchedule {
             SettingsRepository.streakReminderTime(context), SettingsRepository.gitsaweReminder(context),
             SettingsRepository.gitsaweReminderTime(context),
             SettingsRepository.breathReminder(context), SettingsRepository.readingReminder(context),
+            SettingsRepository.readingReminderTimes(context),
             SettingsRepository.almsReminders(context), SettingsRepository.repentanceReminders(context),
             SettingsRepository.titheReminders(context), OfferingRepository.vows(context),
             PenanceRepository.penances(context), ReadingPlanRepository.state(context),
@@ -89,8 +89,7 @@ object DaySchedule {
                     ReadingPlanRepository.content(context), ReadingPlanRepository.current(context), date,
                 ).isNotEmpty()
             }.getOrDefault(false)
-            ReadingReminderScheduler.REMINDER_TIMES.forEach { time ->
-                val minute = time.hour * 60 + time.minute
+            SettingsRepository.readingReminderTimes(context).first().forEach { minute ->
                 out += Entry(Kind.READING, "", minute, silenced(minute), today = pending)
             }
         }

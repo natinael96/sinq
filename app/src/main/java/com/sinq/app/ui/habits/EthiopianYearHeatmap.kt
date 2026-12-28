@@ -8,7 +8,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Velocity
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +15,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,7 +34,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +61,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sinq.app.data.FastingCalendar
 import com.sinq.app.data.HabitsRepository
 import com.sinq.app.ui.common.EthiopianDate
@@ -410,7 +406,6 @@ fun EthiopianYearHeatmap(
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = if (isDark) Color(0x28000000) else Color(0x08000000),
-                border = BorderStroke(1.dp, manuscriptBorder.copy(alpha = 0.45f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .pointerInput(onInteracting) {
@@ -456,7 +451,8 @@ fun EthiopianYearHeatmap(
                             Row(Modifier.height(monthHeaderHeight), verticalAlignment = Alignment.CenterVertically) {
                                 monthSpans.forEach { (m, cols) ->
                                     Text(
-                                        text = if (m in 1..13) s.ethMonths[m - 1] else "",
+                                        // The months keep their own letters in either language.
+                                        text = if (m in 1..13) com.sinq.app.ui.strings.AmharicStrings.ethMonths[m - 1] else "",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = goldFillet,
                                         maxLines = 1,

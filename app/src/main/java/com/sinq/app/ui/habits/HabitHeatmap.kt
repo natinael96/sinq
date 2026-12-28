@@ -1,32 +1,17 @@
 package com.sinq.app.ui.habits
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -40,215 +25,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.sinq.app.data.FastingCalendar
 import com.sinq.app.data.HabitsRepository
 import com.sinq.app.ui.strings.LocalStrings
-import com.sinq.app.ui.theme.Spacing
 import java.time.LocalDate
-
-/**
- * Manuscript Folio contribution grid: 7 rows (Mon–Sun) × [weeksBack] weeks.
- * Carries the "● የብራና ሰሌዳ · Sacred Manuscript Folio" vellum framing,
- * center dot (●) and perforated/dashed edges for fasting days.
- */
-@Composable
-fun HabitHeatmap(
-    records: Map<String, Set<String>>,
-    today: LocalDate,
-    modifier: Modifier = Modifier,
-    weeksBack: Long = 52,
-    showLegend: Boolean = true,
-    cell: Dp = 12.dp,
-    gap: Dp = 1.5.dp,
-    onDayTap: ((LocalDate) -> Unit)? = null,
-) {
-    val weeks = remember(today, weeksBack) {
-        val start = today.minusWeeks(weeksBack).let { it.minusDays((it.dayOfWeek.value - 1).toLong()) }
-        val list = mutableListOf<List<LocalDate>>()
-        var col = start
-        while (!col.isAfter(today)) {
-            list.add((0..6).map { col.plusDays(it.toLong()) })
-            col = col.plusWeeks(1)
-        }
-        list
-    }
-
-    val sinq = com.sinq.app.ui.theme.sinqColors
-    val manuscriptBg = sinq.manuscriptBg
-    val manuscriptBorder = sinq.manuscriptBorder
-    val fastingBorder = sinq.fastingBorder
-    val fastingDot = sinq.fastingDot
-    val fastingWash = sinq.fastingWash
-
-    val empty = MaterialTheme.colorScheme.surfaceVariant
-    val primary = MaterialTheme.colorScheme.secondary
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.2f
-    val todayBorderColor = sinq.todayRing
-
-    fun cellColor(date: LocalDate, isFast: Boolean, level: Int): Color {
-        if (date.isAfter(today)) return Color.Transparent
-        return when (level) {
-            0 -> if (isFast) fastingWash else empty
-            1 -> primary.copy(alpha = 0.30f)
-            2 -> primary.copy(alpha = 0.50f)
-            3 -> primary.copy(alpha = 0.75f)
-            else -> primary
-        }
-    }
-
-    val scroll = rememberScrollState()
-    LaunchedEffect(weeks.size) { scroll.scrollTo(scroll.maxValue) }
-
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = manuscriptBg,
-        border = BorderStroke(1.5.dp, manuscriptBorder),
-    ) {
-        Column(Modifier.padding(Spacing.sm)) {
-            Row(Modifier.horizontalScroll(scroll)) {
-                weeks.forEach { week ->
-                    Column {
-                        week.forEach { date ->
-                            val tappable = onDayTap != null && !date.isAfter(today)
-                            val isFast = FastingCalendar.isWeeklyFastDay(date) || FastingCalendar.fastOn(date) != null
-                            val isToday = date == today
-                            val level = if (date.isAfter(today)) -1 else HabitsRepository.level(HabitsRepository.dayCount(records, date))
-                            val shape = RoundedCornerShape(2.5.dp)
-
-                            Box(
-                                modifier = Modifier
-                                    .padding(gap)
-                                    .size(cell)
-                                    .clip(shape)
-                                    .background(cellColor(date, isFast, level.coerceAtLeast(0)))
-                                    .then(if (tappable) Modifier.clickable { onDayTap!!(date) } else Modifier)
-                                    .then(if (isToday) Modifier.border(1.8.dp, todayBorderColor, shape) else Modifier)
-                                    .drawBehind {
-                                        if (isFast && !date.isAfter(today)) {
-                                            val dashPx = 2.4.dp.toPx()
-                                            val gapPx = 1.6.dp.toPx()
-                                            drawRoundRect(
-                                                color = fastingBorder,
-                                                size = size,
-                                                cornerRadius = CornerRadius(2.dp.toPx()),
-                                                style = Stroke(
-                                                    width = 1.1.dp.toPx(),
-                                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashPx, gapPx)),
-                                                ),
-                                            )
-                                            val dotColor = if (level > 0) Color.White.copy(alpha = 0.92f) else fastingDot
-                                            drawCircle(
-                                                color = dotColor,
-                                                radius = 1.3.dp.toPx(),
-                                                center = Offset(size.width / 2f, size.height / 2f),
-                                            )
-                                        }
-                                    },
-                            )
-                        }
-                    }
-                }
-            }
-            if (showLegend) {
-                Spacer(Modifier.height(Spacing.xs))
-                val s = LocalStrings.current
-                val lessLabel = s.heatLess
-                val moreLabel = s.heatThreePlus
-                val fastLabel = s.heatFasting
-                val todayLabel = s.todayLabel
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(lessLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        listOf(0, 1, 2, 3, 4).forEach { level ->
-                            val c = heatColor(level, empty, primary)
-                            Box(Modifier.size(cell).clip(RoundedCornerShape(2.dp)).background(c))
-                        }
-                        Text(moreLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(cell)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(fastingWash)
-                                .drawBehind {
-                                    drawRoundRect(
-                                        color = fastingBorder,
-                                        size = size,
-                                        cornerRadius = CornerRadius(2.dp.toPx()),
-                                        style = Stroke(
-                                            width = 1.dp.toPx(),
-                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 1.5.dp.toPx())),
-                                        ),
-                                    )
-                                    drawCircle(
-                                        color = fastingDot,
-                                        radius = 1.2.dp.toPx(),
-                                        center = Offset(size.width / 2f, size.height / 2f),
-                                    )
-                                }
-                        )
-                        Text(fastLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(cell)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(todayBorderColor.copy(alpha = 0.12f))
-                                .border(1.6.dp, todayBorderColor, RoundedCornerShape(2.dp))
-                        )
-                        Text(todayLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(cell)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(primary)
-                                .drawBehind {
-                                    val cx = size.width / 2f
-                                    val cy = size.height / 2f
-                                    val arm = 1.4.dp.toPx()
-                                    val stroke = 0.8.dp.toPx()
-                                    drawLine(Color.White, Offset(cx - arm, cy), Offset(cx + arm, cy), strokeWidth = stroke)
-                                    drawLine(Color.White, Offset(cx, cy - arm), Offset(cx, cy + arm), strokeWidth = stroke)
-                                }
-                        )
-                        Text(
-                            text = s.heatFull,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 /**
  * The last [weeks] weeks as a single drawing on the "● የብራና ሰሌዳ · Sacred Manuscript Folio",

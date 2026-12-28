@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,12 +51,10 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.sinq.app.R
 import com.sinq.app.ui.strings.AmharicStrings
 import com.sinq.app.ui.strings.EnglishStrings
 import com.sinq.app.ui.strings.LocalStrings
@@ -65,7 +62,6 @@ import com.sinq.app.ui.theme.Abyssinica
 import com.sinq.app.ui.theme.LocalMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
 import com.sinq.app.ui.theme.Waldba
 import com.sinq.app.ui.theme.sinqColors
@@ -79,6 +75,8 @@ private const val WRITE_MS = 560       // the pen crosses "Memento Mori"
 private const val FLOURISH_MS = 220     // the underline signs it off
 private const val SUBTITLE_MS = 240     // the gloss lines rise
 private const val HOLD_AFTER_MS = 200L  // a breath once it's whole
+private const val STILL_MS = 600L       // the whole picture, for a phone asked not to move
+private const val AGAIN_MS = 250L       // and for a second opening on the same day
 
 private const val TITLE = "Memento Mori"
 
@@ -89,22 +87,26 @@ private const val TITLE = "Memento Mori"
  * underlined by hand; the gloss ([Strings.mementoMoriGloss] in the app language,
  * its counterpart beneath) settles under it. Held a moment, then the app opens.
  *
+ * It is written out once a day. A later opening the same day ([again]) shows it
+ * already written, for a moment only.
+ *
  * [onDone] is called exactly once, whether by timeout or by tap.
  */
 @Composable
-fun MementoMoriScreen(onDone: () -> Unit) {
+fun MementoMoriScreen(again: Boolean = false, onDone: () -> Unit) {
     val s = LocalStrings.current
     var dismissed by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
 
     // 0..1 dawn logo progress; pen progress across the title; underline; gloss fade.
-    val dawnAnim = remember { Animatable(0f) }
-    val write = remember { Animatable(0f) }
-    val flourish = remember { Animatable(0f) }
-    val subtitle = remember { Animatable(0f) }
+    val start = if (again) 1f else 0f
+    val dawnAnim = remember { Animatable(start) }
+    val write = remember { Animatable(start) }
+    val flourish = remember { Animatable(start) }
+    val subtitle = remember { Animatable(start) }
 
     // With animations turned off system-wide, every duration collapses to zero:
-    // the words appear already written and the splash simply holds its breath.
+    // the words appear already written and are held long enough to be seen.
     val motion = LocalMotion.current
 
     fun finish() {
@@ -116,6 +118,11 @@ fun MementoMoriScreen(onDone: () -> Unit) {
 
     LaunchedEffect(Unit) {
         shown = true
+        if (again) {
+            delay(AGAIN_MS)
+            finish()
+            return@LaunchedEffect
+        }
         launch {
             dawnAnim.animateTo(1f, tween(motion.millis(DAWN_MS), easing = FastOutSlowInEasing))
         }
@@ -125,12 +132,12 @@ fun MementoMoriScreen(onDone: () -> Unit) {
             flourish.animateTo(1f, tween(motion.millis(FLOURISH_MS), easing = FastOutSlowInEasing))
         }
         subtitle.animateTo(1f, tween(motion.millis(SUBTITLE_MS), easing = FastOutSlowInEasing))
-        delay(motion.millis(HOLD_AFTER_MS.toInt()).toLong())
+        delay(if (motion.millis(WRITE_MS) == 0) STILL_MS else HOLD_AFTER_MS)
         finish()
     }
 
     val bloom by animateFloatAsState(
-        targetValue = if (shown) 1f else 0f,
+        targetValue = if (shown || again) 1f else 0f,
         animationSpec = tween(durationMillis = motion.millis(FADE_IN_MS), easing = LinearEasing),
         label = "memento-bloom",
     )

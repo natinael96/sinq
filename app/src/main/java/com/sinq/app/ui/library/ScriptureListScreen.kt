@@ -1,42 +1,52 @@
 package com.sinq.app.ui.library
 
-import androidx.compose.foundation.clickable
+import kotlinx.coroutines.launch
+import com.sinq.app.ui.common.numeral
+import com.sinq.app.ui.common.SwitchBar
+import com.sinq.app.ui.common.SelectPill
+import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.common.GroupedRow
+import com.sinq.app.ui.common.ChapterSheet
+import com.sinq.app.data.UserDataRepository
+import com.sinq.app.data.ReadingPlanRepository
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.ScriptureRepository
 import com.sinq.app.model.ScriptureBookMeta
-import com.sinq.app.ui.reading.geezNumeral
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.common.SectionHeader
 import com.sinq.app.ui.common.SinqTopBar
@@ -107,32 +117,47 @@ internal fun inTestament(book: ScriptureBookMeta, testament: String): Boolean {
 internal fun canonSectionKey(book: ScriptureBookMeta): String =
     EOTC_SECTION[book.key] ?: book.section.ifBlank { "ChurchOrder" }
 
-/** One testament from the unified Amharic 1980 Bible, grouped by canon section. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The Bible's books, one testament at a time, grouped by canon section. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ScriptureListScreen(
     testament: String,
     onBack: () -> Unit,
     onOpenBook: (String) -> Unit,
     onSearch: (() -> Unit)? = null,
+    onOpenChapter: (bookKey: String, chapter: Int) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
+    val scope = rememberCoroutineScope()
     val booksLoad = com.sinq.app.ui.common.rememberContentLoad { ScriptureRepository.books(context) }
     val books = booksLoad.value.orEmpty()
     if (com.sinq.app.ui.common.contentLoadScreen(booksLoad, s.scripturesTitle, onBack, books.isEmpty())) return
+    var shown by rememberSaveable { mutableStateOf(testament) }
+    val places by UserDataRepository.positions(context).collectAsState(initial = emptyMap())
+    val planState by ReadingPlanRepository.state(context).collectAsState(initial = com.sinq.app.model.ReadingPlanState())
     // Books are already in canonical order, so the groups are too.
-    val groups = books
-        .filter { inTestament(it, testament) }
-        .groupBy(::canonSectionKey)
-        .toList()
+    val groups = remember(books, shown) {
+        books.filter { inTestament(it, shown) }.groupBy(::canonSectionKey).toList()
+    }
+    // Where each section's heading sits: the headings and the books are items alike.
+    val starts = remember(groups) { groups.runningFold(0) { at, (_, inIt) -> at + 1 + inIt.size }.dropLast(1) }
+    val listState = rememberLazyListState()
+    val atGroup by remember(starts, listState) {
+        derivedStateOf {
+            if (!listState.canScrollForward && listState.canScrollBackward) starts.lastIndex
+            else starts.indexOfLast { it <= listState.firstVisibleItemIndex }.coerceAtLeast(0)
+        }
+    }
+    val pills = rememberLazyListState()
+    LaunchedEffect(atGroup) { pills.animateScrollToItem(atGroup) }
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SinqTopBar(
                 title = s.scripturesTitle,
-                subtitle = if (testament == "old") s.oldTestamentLabel else s.newTestamentLabel,
                 onBack = onBack,
                 actions = {
                     if (onSearch != null) {
@@ -148,59 +173,83 @@ fun ScriptureListScreen(
             )
         },
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter,
+        Column(
+            Modifier.fillMaxSize().padding(innerPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 840.dp),
+            SwitchBar(
+                options = listOf("old" to s.oldTestamentLabel, "new" to s.newTestamentLabel),
+                selected = shown,
+                onSelect = { shown = it; scope.launch { listState.scrollToItem(0) } },
+                modifier = Modifier.widthIn(max = 840.dp).padding(horizontal = Spacing.screen),
+            )
+            LazyRow(
+                state = pills,
+                modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
-                groups.forEach { (label, groupBooks) ->
-                    if (groupBooks.isEmpty()) return@forEach
-                    item(key = "h_$label") {
+                items(groups.size, key = { groups[it].first }) { i ->
+                    SelectPill(s.canonSection(groups[i].first), i == atGroup, { scope.launch { listState.scrollToItem(starts[i]) } })
+                }
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).widthIn(max = 840.dp),
+                contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xxl),
+            ) {
+                groups.forEach { (label, inIt) ->
+                    stickyHeader(key = "h_$label") {
                         SectionHeader(
                             text = s.canonSection(label),
-                            modifier = Modifier.padding(top = Spacing.xl, bottom = Spacing.xs),
+                            modifier = Modifier.background(MaterialTheme.colorScheme.background)
+                                .padding(top = Spacing.md, bottom = Spacing.sm),
+                            trailing = {
+                                Text(
+                                    s.numeral(inIt.size),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
                         )
                     }
-                    items(groupBooks, key = { it.key }) { book ->
-                        BookRow(book = book, unit = s.chapterUnit, onClick = { onOpenBook(book.key) })
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+                    itemsIndexed(inIt, key = { _, b -> b.key }) { i, book ->
+                        val read = remember(planState, book) {
+                            (1..book.chapters).count { ReadingPlanRepository.chapterKey(book.key, it) in planState.readChapters }
+                        }
+                        // Begun when a place is kept in it or a plan has read from it.
+                        val started = read > 0 || "bible:${book.key}" in places || (book.key == "psalms" && "psalter" in places)
+                        GroupedRow(first = i == 0, last = i == inIt.lastIndex) {
+                            NavRow(
+                                title = if (s.isAmharic) book.nameAm else book.nameEn,
+                                subtitle = listOfNotNull(
+                                    "${s.numeral(book.chapters)} ${s.chapterUnit}",
+                                    places["bible:${book.key}"]?.let { "${s.continueReading} ${s.numeral(it.index)}" },
+                                    s.readingDone.takeIf { read >= book.chapters && read > 0 },
+                                ).joinToString(" · "),
+                                onClick = { if (started || book.key == "psalms" || book.chapters == 1) onOpenBook(book.key) else picking = book.key },
+                            )
+                        }
                     }
                 }
-                item { Spacer(Modifier.height(Spacing.screen)) }
             }
         }
     }
-}
-
-@Composable
-private fun BookRow(book: ScriptureBookMeta, unit: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 15.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(book.nameAm, modifier = Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "${geezNumeral(book.chapters)} $unit",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Icon(
-                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    picking?.let { key ->
+        val book = books.firstOrNull { it.key == key } ?: return@let
+        ChapterSheet(
+            count = book.chapters,
+            current = -1,
+            onPick = { picking = null; onOpenChapter(key, it + 1) },
+            onDismiss = { picking = null },
+            header = {
+                Text(
+                    if (s.isAmharic) book.nameAm else book.nameEn,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = Spacing.md),
+                )
+            },
+        )
     }
 }

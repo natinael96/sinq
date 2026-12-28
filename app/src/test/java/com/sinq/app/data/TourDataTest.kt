@@ -44,5 +44,8 @@ class TourDataTest {
         }
     }
 
-
+    @Test
+    fun `every picture is in the app`() {
+        for (p in content.tours.flatMap { it.pages }) p.image?.let { find("src/main/assets/content/tour/$it") }
+    }
 }

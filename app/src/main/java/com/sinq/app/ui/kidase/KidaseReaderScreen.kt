@@ -1,13 +1,16 @@
 package com.sinq.app.ui.kidase
 
+import com.sinq.app.ui.common.rememberReaderBars
+import com.sinq.app.ui.common.readerBars
+import com.sinq.app.ui.common.ReaderEdition
+import com.sinq.app.ui.common.ReaderTurn
+import com.sinq.app.ui.common.ReaderBottomBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -49,12 +52,8 @@ import com.sinq.app.model.KidaseReference
 import com.sinq.app.model.KidaseText
 import com.sinq.app.ui.books.Rubrication
 import com.sinq.app.ui.common.ChapterSheet
-import com.sinq.app.ui.common.ChapterStepper
-import com.sinq.app.ui.common.EditionMenu
-import com.sinq.app.ui.common.EditionOption
 import com.sinq.app.ui.common.KeepPlace
 import com.sinq.app.ui.common.Passage
-import com.sinq.app.ui.common.ReaderTitleBar
 import com.sinq.app.ui.common.ReaderToolsMenu
 import com.sinq.app.ui.common.SharePayload
 import com.sinq.app.ui.common.SinqTopBar
@@ -147,6 +146,8 @@ fun KidaseReaderScreen(
     val atRow by remember(rows, leading) {
         derivedStateOf { (listState.firstVisibleItemIndex - leading).coerceIn(0, rows.lastIndex.coerceAtLeast(0)) }
     }
+    val bars = rememberReaderBars()
+    val atEnd by remember(listState) { derivedStateOf { !listState.canScrollForward && listState.canScrollBackward } }
     val current = rows.getOrNull(atRow)?.section ?: 0
     fun numberAt(row: Int) = rows.take(row + 1).lastOrNull { (it.line?.n ?: 0) > 0 }?.line?.n ?: 0
 
@@ -205,38 +206,25 @@ fun KidaseReaderScreen(
     }
 
     Scaffold(
+        modifier = Modifier.readerBars(bars),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SinqTopBar(
+                scrollBehavior = bars.top,
                 title = text.title,
                 onBack = onBack,
-                titleContent = {
-                    ReaderTitleBar(
-                        title = text.title,
-                        chapterLabel = text.sections.getOrNull(current)?.title?.takeIf { text.sections.size > 1 },
-                        pickable = text.sections.size > 1,
-                        onPick = { contentsOpen = true },
-                    )
-                },
                 actions = {
-                    if (!notice) {
-                        EditionMenu(
-                            options = listOf(
-                                EditionOption(KidaseRepository.AMHARIC, s.wudaseLangAmharic),
-                                EditionOption(KidaseRepository.GEEZ, s.wudaseLangGeez),
-                            ),
-                            selected = wanted ?: text.edition,
-                            onSelect = { edition ->
+                    ReaderToolsMenu(
+                        editions = if (notice) emptyList() else listOf(
+                            KidaseRepository.AMHARIC to s.wudaseLangAmharic,
+                            KidaseRepository.GEEZ to s.wudaseLangGeez,
+                        ).map { (edition, label) ->
+                            ReaderEdition(label, edition == (wanted ?: text.edition)) {
                                 follow = numberAt(atRow) to atRow.toFloat() / rows.size.coerceAtLeast(1)
                                 chosen = edition
                                 scope.launch { SettingsRepository.setReaderEdition(context, "kidase", edition) }
-                            },
-                        )
-                    }
-                    ReaderToolsMenu(
-                        fontStep = fontStep,
-                        maxFontStep = SettingsRepository.FONT_STEPS_SP.lastIndex,
-                        onFontChange = { step -> scope.launch { SettingsRepository.setFontStep(context, step) } },
+                            }
+                        },
                         sharePayload = {
                             text.sections.getOrNull(current)?.let { section ->
                                 SharePayload(
@@ -309,21 +297,20 @@ fun KidaseReaderScreen(
                         )
                     }
                 }
-                item(key = "stepper") {
-                    val previous = order.getOrNull(place - 1)
-                    ChapterStepper(
-                        previousLabel = previous?.titleIn(text.edition),
-                        nextLabel = next?.second,
-                        onPrevious = previous?.let { { onTurnTo(it.id) } },
-                        onNext = next?.let { { onTurnTo(it.first) } },
-                    )
-                }
-                item { Spacer(Modifier.height(Spacing.huge)) }
             }
             com.sinq.app.ui.common.ReadingProgressBar(
                 progress = com.sinq.app.ui.common.rememberLazyListProgress(listState),
                 topPadding = inner.calculateTopPadding(),
                 modifier = Modifier.align(Alignment.TopCenter),
+            )
+            val before = order.getOrNull(place - 1)
+            ReaderBottomBar(
+                visible = selA < 0 && (bars.visible || atEnd),
+                middle = if (text.sections.size > 1) s.contentsAt(current + 1, text.sections.size) else text.title,
+                onMiddle = { contentsOpen = true }.takeIf { text.sections.size > 1 },
+                previous = before?.let { ReaderTurn(it.titleIn(text.edition)) { onTurnTo(it.id) } },
+                next = next?.let { ReaderTurn(it.second) { onTurnTo(it.first) } },
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }

@@ -1,14 +1,43 @@
 package com.sinq.app.ui.library
 
+import com.sinq.app.ui.common.numeral
+import com.sinq.app.ui.common.groupedCardColor
+import com.sinq.app.ui.common.formatGregorianShort
+import com.sinq.app.ui.common.formatEthiopianShort
+import com.sinq.app.ui.common.SoftField
+import com.sinq.app.ui.common.SinqStepperButton
+import com.sinq.app.ui.common.SinqSheet
+import com.sinq.app.ui.common.SinqPrimaryButton
+import com.sinq.app.ui.common.SectionHeader
+import com.sinq.app.ui.common.RowGroup
+import com.sinq.app.ui.reading.ReadingColumn
+import com.sinq.app.ui.common.ListRow
+import com.sinq.app.ui.common.LeadCard
+import com.sinq.app.ui.common.CollapsibleHeader
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.*
@@ -16,23 +45,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.BahreHasab
 import com.sinq.app.ui.common.*
-import com.sinq.app.ui.reading.geezNumeral
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.*
 import java.time.LocalDate
 import com.sinq.app.ui.theme.Spacing
-
-private const val FUTURE_YEAR_COUNT = 25
-
-internal fun bahreHasabYearsFrom(currentYear: Int): IntRange =
-    currentYear..currentYear + FUTURE_YEAR_COUNT
 
 internal data class BahreHasabYear(
     val year: Int,
@@ -80,282 +100,162 @@ fun BahreHasabReferenceScreen(onBack: () -> Unit) {
     val s = LocalStrings.current
     val today by rememberCurrentDate()
     val currentYear = remember(today) { EthiopianDate.from(today).year }
-    val years = remember(currentYear) {
-        bahreHasabYearsFrom(currentYear).map(::calculateBahreHasabYear)
-    }
-    var selectedYear by rememberSaveable(currentYear) { mutableIntStateOf(currentYear) }
-    val selected = remember(selectedYear) { calculateBahreHasabYear(selectedYear) }
-    var showCustomYearDialog by rememberSaveable { mutableStateOf(false) }
-    var customYearText by rememberSaveable { mutableStateOf("") }
-
-    if (showCustomYearDialog) {
-        AlertDialog(
-            onDismissRequest = { showCustomYearDialog = false },
-            title = { Text(s.computusTitle) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text(
-                        s.computusEnterYear,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    OutlinedTextField(
-                        value = customYearText,
-                        onValueChange = { customYearText = it.filter(Char::isDigit).take(4) },
-                        placeholder = { Text("2018") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val y = customYearText.toIntOrNull()
-                        if (y != null && y in 1..9999) {
-                            selectedYear = y
-                            showCustomYearDialog = false
-                        }
-                    },
-                    enabled = customYearText.toIntOrNull() != null,
-                ) {
-                    Text(s.computusCalculate)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCustomYearDialog = false }) {
-                    Text(s.cancel)
-                }
-            },
-        )
-    }
+    var shownYear by rememberSaveable(currentYear) { mutableIntStateOf(currentYear) }
+    val year = remember(shownYear) { calculateBahreHasabYear(shownYear) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var explained by rememberSaveable { mutableStateOf<Int?>(null) }
+    var methodOpen by rememberSaveable { mutableStateOf(false) }
+    // The next of the year's days, only in the year we are in.
+    val next = year.observances.map { it.second }.filter { !it.isBefore(today) }.minOrNull()
+        .takeIf { shownYear == currentYear }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SinqTopBar(
                 title = s.bahreHasabTitle,
-                subtitle = s.bahreHasabRange,
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = {
-                        customYearText = selectedYear.toString()
-                        showCustomYearDialog = true
-                    }) {
-                        Icon(
-                            Icons.Outlined.Calculate,
-                            contentDescription = s.pickYear,
-                        )
-                    }
+                    if (shownYear != currentYear) TextButton(onClick = { shownYear = currentYear }) { Text(s.bahreHasabCurrentYear) }
                 },
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier.fillMaxSize().widthIn(max = ReadingMaxWidth)
-                    .verticalScroll(rememberScrollState()).padding(vertical = Spacing.md),
-            ) {
-                YearRail(
-                    years = years,
-                    selectedYear = selectedYear,
-                    currentYear = currentYear,
-                    onOpenCalculator = {
-                        customYearText = selectedYear.toString()
-                        showCustomYearDialog = true
-                    },
-                    onSelect = { selectedYear = it },
+        ReadingColumn(innerPadding = padding) {
+            item(key = "lead") {
+                val fasika = year.observances.first { it.first == "ትንሣኤ" }.second
+                LeadCard(
+                    kicker = "${s.numeral(year.year)} ${s.eraSuffix} · ${year.evangelist}",
+                    title = "${s.bahreHasabFasika} · ${formatEthiopianShort(fasika, s)}",
+                    body = formatGregorianShort(fasika, s),
+                    modifier = Modifier.padding(top = Spacing.xs),
                 )
-                Spacer(Modifier.height(Spacing.lg))
-                YearHero(selected, selected.year == currentYear)
-                Spacer(Modifier.height(Spacing.xl))
-                SectionLabel(s.bahreHasabCycleValues)
-                Spacer(Modifier.height(Spacing.sm))
-                CycleValues(selected)
-                Text(
-                    s.computusFormulae,
-                    Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.md),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Spacer(Modifier.height(Spacing.xl))
-                SectionLabel(s.bahreHasabMovableDates)
-                Spacer(Modifier.height(Spacing.sm))
-                ObservanceGrid(selected.observances)
-                Spacer(Modifier.height(Spacing.xxl))
-            }
-        }
-    }
-}
-
-@Composable
-private fun YearRail(
-    years: List<BahreHasabYear>,
-    selectedYear: Int,
-    currentYear: Int,
-    onOpenCalculator: () -> Unit,
-    onSelect: (Int) -> Unit,
-) {
-    val s = LocalStrings.current
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.screen),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier.clickable(role = Role.Button, onClick = onOpenCalculator),
-        ) {
-            Row(
-                Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    Icons.Outlined.Calculate,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    s.pickYear,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-        val displayedYears = remember(years, selectedYear) {
-            if (years.any { it.year == selectedYear }) years
-            else (listOf(calculateBahreHasabYear(selectedYear)) + years).sortedBy { it.year }
-        }
-        displayedYears.forEach { year ->
-            val chosen = year.year == selectedYear
-            val current = year.year == currentYear
-            Surface(
-                color = when {
-                    chosen -> MaterialTheme.colorScheme.secondary
-                    current -> MaterialTheme.colorScheme.secondaryContainer
-                    else -> MaterialTheme.colorScheme.surfaceContainerLow
-                },
-                contentColor = if (chosen) MaterialTheme.colorScheme.onSecondary
-                    else MaterialTheme.colorScheme.onSurface,
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.semantics { selected = chosen }
-                    .clickable(role = Role.Tab) { onSelect(year.year) },
-            ) {
-                Text(
-                    geezNumeral(year.year),
-                    Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
-                    style = MaterialTheme.typography.labelLarge.inReadingFont(),
-                    fontWeight = if (chosen || current) FontWeight.Bold else FontWeight.Normal,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun YearHero(year: BahreHasabYear, current: Boolean) {
-    val s = LocalStrings.current
-    val sinq = sinqColors
-    Surface(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
-        shape = MaterialTheme.shapes.large,
-        // The app's own hero green, not colorScheme.primary — in dark theme that
-        // resolves to a pale mint that sits outside the green-and-gold palette
-        // every other surface here is built from.
-        color = sinq.hero,
-        contentColor = sinq.onHero,
-    ) {
-        Column(Modifier.padding(Spacing.xl), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (current) {
-                Text(s.bahreHasabCurrentYear, color = sinq.onHeroMuted,
-                    style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(Spacing.xs))
-            }
-            Text(
-                "${geezNumeral(year.year)} ${s.eraSuffix}",
-                style = MaterialTheme.typography.headlineMedium.inReadingFont(),
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                "${year.evangelist} · ${s.bahreHasabFasika} ${formatEthiopianWithGregorian(year.observances[5].second, s)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = sinq.onHeroMuted,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-@Composable
-private fun CycleValues(year: BahreHasabYear) {
-    val s = LocalStrings.current
-    val metqiDateStr = "${s.ethMonths[year.metqiDate.month - 1]} ${geezNumeral(year.metqiDate.day)}"
-    val values = listOf(
-        (s.ameteAlemLabel) to "${geezNumeral(year.ameteAlem)} (${year.ameteAlem})",
-        (s.evangelistLabel) to year.evangelist,
-        (s.medebLabel) to geezNumeral(year.medeb),
-        (s.wenberLabel) to geezNumeral(year.wenber),
-        (s.abekteLabel) to geezNumeral(year.abekte),
-        (s.metqiLabel) to geezNumeral(year.metqi),
-        (s.metqiDateLabel) to metqiDateStr,
-        (s.mebajaHamerLabel) to geezNumeral(year.mebajaHamer),
-    )
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.screen),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        values.forEach { (label, value) ->
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
-                    Text(label, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary)
-                    Text(value, style = MaterialTheme.typography.titleMedium.inReadingFont())
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = Spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SinqStepperButton(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, s.numeral(shownYear - 1), { shownYear-- }, enabled = shownYear > 1)
+                    TextButton(onClick = { choosing = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text("${s.numeral(shownYear)} · ${s.pickYear}")
+                    }
+                    SinqStepperButton(Icons.AutoMirrored.Outlined.KeyboardArrowRight, s.numeral(shownYear + 1), { shownYear++ }, enabled = shownYear < 9999)
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ObservanceGrid(observances: List<Pair<String, LocalDate>>) {
-    val s = LocalStrings.current
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val window = androidx.compose.ui.platform.LocalWindowInfo.current
-    val width = with(density) { window.containerSize.width.toDp() }
-    val columns = if (width < 360.dp || density.fontScale > 1.2f) 1 else 2
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        observances.chunked(columns).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                pair.forEach { (name, date) ->
-                    Surface(
-                        Modifier.weight(1f), shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) {
-                        Column(Modifier.padding(Spacing.md)) {
-                            Text(name, style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.secondary)
-                            Spacer(Modifier.height(Spacing.xs))
-                            Text(formatEthiopianWithGregorian(date, s),
-                                style = MaterialTheme.typography.bodyMedium.inReadingFont())
+            item(key = "dates") {
+                SectionHeader(s.feastsAndFasts, Modifier.padding(bottom = Spacing.sm))
+                RowGroup(
+                    year.observances.sortedBy { it.second }.map { (name, date) ->
+                        {
+                            val coming = date == next
+                            val away = (date.toEpochDay() - today.toEpochDay()).toInt()
+                            ListRow(
+                                title = name,
+                                subtitle = listOfNotNull(
+                                    formatGregorianShort(date, s),
+                                    (if (away == 0) s.todayLabel else s.inDays(away)).takeIf { coming },
+                                ).joinToString(" · "),
+                                modifier = Modifier.heightIn(min = 56.dp).then(
+                                    if (coming) Modifier.background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f), MaterialTheme.shapes.small)
+                                        .padding(horizontal = Spacing.sm)
+                                    else Modifier,
+                                ),
+                            ) {
+                                Text(
+                                    formatEthiopianShort(date, s),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
+                        }
+                    },
+                )
+            }
+            item(key = "numbers") {
+                SectionHeader(s.bahreHasabCycleValues, Modifier.padding(top = Spacing.xl, bottom = Spacing.sm))
+                val values = cycleValues(year, s)
+                val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 2 else 3
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    values.chunked(columns).forEach { row ->
+                        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            row.forEach { value ->
+                                val at = values.indexOf(value)
+                                Column(
+                                    Modifier.weight(1f).fillMaxHeight().heightIn(min = 72.dp)
+                                        .clip(MaterialTheme.shapes.large)
+                                        .background(
+                                            if (explained == at) MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f) else groupedCardColor(),
+                                        )
+                                        .clickable(role = Role.Button) { explained = at.takeIf { explained != at } }
+                                        .padding(Spacing.sm),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(value.shown, style = MaterialTheme.typography.titleMedium.inReadingFont(), textAlign = TextAlign.Center)
+                                    Text(
+                                        value.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                        // How the tapped number comes about, under its own row.
+                        explained?.let { values.getOrNull(it) }?.takeIf { it in row }?.let {
+                            Text(
+                                "${it.name}፦ ${it.how}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = Spacing.xs, vertical = Spacing.xs),
+                            )
                         }
                     }
                 }
-                if (columns == 2 && pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+            item(key = "method") {
+                CollapsibleHeader(s.howCalculated, methodOpen, { methodOpen = !methodOpen }, Modifier.padding(top = Spacing.lg))
+                if (methodOpen) Text(
+                    s.computusFormulae,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
+
+    if (choosing) SinqSheet(s.pickYear, onDismiss = { choosing = false }) {
+        var typed by rememberSaveable { mutableStateOf("") }
+        val wanted = typed.toIntOrNull()?.takeIf { it in 1..9999 }
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        fun go() { wanted?.let { shownYear = it; choosing = false } }
+        SoftField(
+            typed, { typed = it.filter(Char::isDigit).take(4) }, s.yearHint,
+            Modifier.fillMaxWidth().focusRequester(focus),
+            leadingIcon = null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { go() }),
+        )
+        Spacer(Modifier.height(Spacing.md))
+        SinqPrimaryButton(onClick = ::go, enabled = wanted != null, modifier = Modifier.fillMaxWidth()) { Text(s.computusCalculate) }
+    }
 }
 
-@Composable
-private fun SectionLabel(text: String) {
-    Text(text, Modifier.padding(horizontal = Spacing.screen),
-        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
+/** One number of the year's reckoning, and how it was come by for this year. */
+private class CycleValue(val name: String, val shown: String, val how: String)
+
+private fun cycleValues(year: BahreHasabYear, s: com.sinq.app.ui.strings.Strings): List<CycleValue> {
+    fun n(value: Int) = if (value == 0) "0" else s.numeral(value)
+    val alem = year.ameteAlem
+    return listOf(
+        CycleValue(s.ameteAlemLabel, n(alem), s.ameteAlemHow(year.year, alem)),
+        CycleValue(s.evangelistLabel, year.evangelist, s.remainderHow(alem, 4, alem % 4)),
+        CycleValue(s.medebLabel, n(year.medeb), s.remainderHow(alem, 19, year.medeb)),
+        CycleValue(s.wenberLabel, n(year.wenber), s.wenberHow(year.medeb, year.wenber)),
+        CycleValue(s.abekteLabel, n(year.abekte), s.cycleHow(year.wenber, 11, year.abekte)),
+        CycleValue(s.metqiLabel, n(year.metqi), s.cycleHow(year.wenber, 19, year.metqi)),
+        CycleValue(s.metqiDateLabel, "${s.ethMonths[year.metqiDate.month - 1]} ${n(year.metqiDate.day)}", s.metqiDateHow),
+        CycleValue(s.mebajaHamerLabel, n(year.mebajaHamer), s.mebajaHow),
+    )
 }

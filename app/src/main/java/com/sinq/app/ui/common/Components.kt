@@ -1,13 +1,20 @@
 package com.sinq.app.ui.common
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.selected
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.core.net.toUri
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -31,7 +38,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,7 +54,6 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,7 +78,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -320,7 +324,7 @@ fun SinqCard(
     // On ትጋት's pure black the usual card is all but black itself, and with no
     // line around it there would be nothing left to see.
     val scheme = MaterialTheme.colorScheme
-    val plain = if (scheme.background == Color.Black) scheme.surfaceContainerHighest else scheme.surface
+    val plain = groupedCardColor()
     val fill by animateColorAsState(
         targetValue = if (accented) scheme.secondary.copy(alpha = 0.10f).compositeOver(plain) else plain,
         animationSpec = motion.spec(Motion.standard),
@@ -448,6 +452,77 @@ fun HeroButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit
     ) { Text(label, textAlign = TextAlign.Center) }
 }
 
+/**
+ * The one lead of a page: what it is, its name, how far along, and one button.
+ * [progress] is left out where there is nothing yet to measure.
+ */
+@Composable
+fun LeadCard(
+    kicker: String,
+    title: String,
+    modifier: Modifier = Modifier,
+    body: String? = null,
+    progress: Float? = null,
+    button: String? = null,
+    onClick: (() -> Unit)? = null,
+    extra: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    HeroCard(modifier, onClick = onClick.takeIf { button == null }) {
+        Column(Modifier.weight(1f)) {
+            Text(kicker, style = MaterialTheme.typography.labelMedium, color = sinqColors.onHeroMuted)
+            Text(title, style = MaterialTheme.typography.titleLarge.inReadingFont(), color = sinqColors.onHero)
+            if (!body.isNullOrBlank()) {
+                Text(body, style = MaterialTheme.typography.bodyMedium, color = sinqColors.onHeroMuted)
+            }
+            if (progress != null) {
+                Box(
+                    Modifier.padding(top = Spacing.sm).fillMaxWidth().height(4.dp).clip(CircleShape)
+                        .background(sinqColors.onHero.copy(alpha = 0.18f)),
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(4.dp).clip(CircleShape)
+                            .background(sinqColors.onHeroGold),
+                    )
+                }
+            }
+            extra?.invoke(this)
+            if (button != null && onClick != null) {
+                Spacer(Modifier.height(Spacing.md))
+                HeroButton(button, onClick = onClick)
+            }
+        }
+    }
+}
+
+/** The top bar while it is being searched from: a field in the title's place. */
+@Composable
+fun SearchTopBar(query: String, onQuery: (String) -> Unit, hint: String, onClose: () -> Unit) {
+    val s = LocalStrings.current
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    Row(
+        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)
+            .padding(start = Spacing.xs, end = Spacing.screen, top = Spacing.xs, bottom = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClose) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, s.back, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        SoftField(
+            query, onQuery, hint,
+            Modifier.weight(1f).focusRequester(focus),
+            trailing = if (query.isEmpty()) null else {
+                {
+                    IconButton(onClick = { onQuery("") }) {
+                        Icon(Icons.Outlined.Close, s.clearAction, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            },
+        )
+    }
+}
+
 /** The app's divider: one weight, one colour, everywhere. */
 @Composable
 fun SinqDivider(modifier: Modifier = Modifier) {
@@ -527,6 +602,41 @@ fun NavRow(
         onClick = onClick,
     ) {
         Icon(
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(IconSize.medium),
+        )
+    }
+}
+
+/** A row led by a number rather than an icon: a chapter, a day of the month. */
+@Composable
+fun NumberedRow(
+    number: String,
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            number,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.widthIn(min = 44.dp).padding(end = Spacing.sm),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium.inReadingFont(), color = MaterialTheme.colorScheme.onBackground)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (trailing != null) trailing() else Icon(
             Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -644,92 +754,6 @@ fun SinqSoftButton(
         content()
     }
 }
-/**
- * Liturgical gold & deep green color configuration for Material 3 TimePicker,
- * consistent across bottom sheets and dialogs throughout the app.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun sinqTimePickerColors(): androidx.compose.material3.TimePickerColors = androidx.compose.material3.TimePickerDefaults.colors(
-    clockDialColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    clockDialSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
-    clockDialUnselectedContentColor = MaterialTheme.colorScheme.onSurface,
-    selectorColor = MaterialTheme.colorScheme.primary,
-    timeSelectorSelectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-    timeSelectorSelectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    timeSelectorUnselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    timeSelectorUnselectedContentColor = MaterialTheme.colorScheme.onSurface,
-)
-
-/**
- * Standardized Time Picker Dialog matching Sinq's sacred surface aesthetic.
- *
- * Prevents the double-padding and unalignment that happens when TimePicker
- * is placed into an ordinary AlertDialog's text slot. Ensures the clock face
- * is centered, properly padded, and comfortable on all screen widths.
- */
-@Composable
-fun SinqTimePickerDialog(
-    title: String,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    val s = LocalStrings.current
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier
-                .padding(Spacing.lg)
-                .widthIn(min = 328.dp, max = 360.dp)
-                .fillMaxWidth(0.92f),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = Spacing.lg, vertical = Spacing.xl)
-                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = Spacing.md),
-                )
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    content()
-                }
-                Spacer(Modifier.height(Spacing.lg))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(s.cancel)
-                    }
-                    Spacer(Modifier.width(Spacing.sm))
-                    SinqPrimaryButton(onClick = onConfirm) {
-                        Text(s.save)
-                    }
-                }
-            }
-        }
-    }
-}
 
 /**
  * Semantic button for destructive operations (Delete, Remove).
@@ -779,87 +803,6 @@ fun SinqStepperButton(
 }
 
 // ── Selection ────────────────────────────────────────────────────────────────
-
-/** One edition a reader can be switched to; [short] is what the pill has room for. */
-data class EditionOption<T>(val value: T, val label: String, val short: String = label)
-
-/**
- * The edition being read, and the way to another: one pill naming the current
- * one, opening one menu. Every reader with more than one edition uses this, so
- * the control says the same thing wherever it is met.
- */
-@Composable
-fun <T> EditionMenu(
-    options: List<EditionOption<T>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val s = LocalStrings.current
-    val ink = MaterialTheme.colorScheme.onSecondaryContainer
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(
-                    onClickLabel = s.translationPickerLabel,
-                    role = Role.DropdownList,
-                    onClick = { open = true },
-                )
-                .heightIn(min = 48.dp)
-                // The pill is drawn inside its touch area, so it stays light in
-                // the bar while the finger still gets the full 48dp.
-                .padding(vertical = 6.dp)
-                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
-                .padding(start = 12.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = options.firstOrNull { it.value == selected }?.short.orEmpty(),
-                style = MaterialTheme.typography.labelMedium,
-                color = ink,
-                maxLines = 1,
-            )
-            Icon(
-                Icons.Outlined.ArrowDropDown,
-                contentDescription = null,
-                tint = ink,
-                modifier = Modifier.size(IconSize.small),
-            )
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { option ->
-                val current = option.value == selected
-                DropdownMenuItem(
-                    modifier = Modifier.semantics { this.selected = current },
-                    text = {
-                        Text(
-                            option.label,
-                            color = if (current) MaterialTheme.colorScheme.secondary
-                            else MaterialTheme.colorScheme.onSurface,
-                        )
-                    },
-                    trailingIcon = if (current) {
-                        {
-                            Icon(
-                                Icons.Outlined.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(IconSize.small),
-                            )
-                        }
-                    } else null,
-                    onClick = {
-                        open = false
-                        if (!current) onSelect(option.value)
-                    },
-                )
-            }
-        }
-    }
-}
 
 /**
  * A door at the foot of a reading: where to go on from here.
@@ -937,6 +880,8 @@ fun SelectPill(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A spot of colour before the name, where the choice is a colour. */
+    dot: Color? = null,
 ) {
     val motion = LocalMotion.current
     val background by animateColorAsState(
@@ -960,7 +905,13 @@ fun SelectPill(
             .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (dot != null) {
+                Box(Modifier.size(12.dp).clip(CircleShape).background(dot))
+                Spacer(Modifier.width(Spacing.sm))
+            }
+            Text(label, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+        }
     }
 }
 
@@ -1036,6 +987,12 @@ fun RowGroup(
     }
 }
 
+/** What a card is filled with; ትጋት's black needs the brighter one to show at all. */
+@Composable
+fun groupedCardColor(): Color = MaterialTheme.colorScheme.let {
+    if (it.background == Color.Black) it.surfaceContainerHighest else it.surface
+}
+
 /** One line of the ⋮ menu. */
 data class MenuAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 
@@ -1077,6 +1034,7 @@ fun SinqSheet(
         Column(
             Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(androidx.compose.foundation.rememberScrollState())
                 .padding(horizontal = Spacing.screen)
                 .padding(bottom = Spacing.xxl),
@@ -1094,12 +1052,11 @@ fun SinqSheet(
  */
 @Composable
 fun GroupedRow(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     val top = if (first) 20.dp else 0.dp
     val bottom = if (last) 20.dp else 0.dp
     Surface(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(top, top, bottom, bottom),
-        color = if (scheme.background == Color.Black) scheme.surfaceContainerHighest else scheme.surface,
+        color = groupedCardColor(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = Spacing.lg)) {
@@ -1112,8 +1069,8 @@ fun GroupedRow(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
 // ── States ───────────────────────────────────────────────────────────────────
 
 /**
- * Loading. The spinner waits [afterMillis] before appearing: content that
- * resolves in 40ms should look instant, not flash a spinner at the user.
+ * Loading. Nothing at all for the first [afterMillis]: content that resolves in
+ * 40ms should look instant. Then the soft shape of a page, not a spinner.
  */
 @Composable
 fun LoadingPanel(modifier: Modifier = Modifier, afterMillis: Long = 150) {
@@ -1121,13 +1078,17 @@ fun LoadingPanel(modifier: Modifier = Modifier, afterMillis: Long = 150) {
         delay(afterMillis)
         value = true
     }
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (show) {
-            CircularProgressIndicator(
-                color = MaterialTheme.colorScheme.secondary,
-                strokeWidth = 2.5.dp,
-                modifier = Modifier.size(28.dp),
-            )
+    val label = com.sinq.app.ui.strings.LocalStrings.current.loadingLabel
+    if (!show) Box(modifier.fillMaxSize())
+    else Column(
+        modifier.fillMaxSize().padding(horizontal = Spacing.screen, vertical = Spacing.lg)
+            .semantics { contentDescription = label },
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        val soft = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+        Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(20.dp)).background(soft))
+        listOf(1f, 0.92f, 0.97f, 0.6f).forEach { width ->
+            Box(Modifier.fillMaxWidth(width).height(18.dp).clip(CircleShape).background(soft))
         }
     }
 }
@@ -1206,8 +1167,14 @@ fun SinqTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val s = LocalStrings.current
+    // Tall enough for its second and third lines when the letters are large.
+    val under = listOfNotNull(subtitle, accentLine).size
+    val lines = with(androidx.compose.ui.platform.LocalDensity.current) {
+        MaterialTheme.typography.titleSmall.lineHeight.toDp() + MaterialTheme.typography.labelSmall.lineHeight.toDp() * under
+    } + Spacing.sm
     TopAppBar(
         modifier = modifier,
+        expandedHeight = if (under == 0) TopAppBarDefaults.TopAppBarExpandedHeight else maxOf(TopAppBarDefaults.TopAppBarExpandedHeight, lines),
         title = {
             if (titleContent != null) {
                 titleContent()
@@ -1318,6 +1285,8 @@ fun PeriodStepper(
     modifier: Modifier = Modifier,
     nextEnabled: Boolean = true,
     previousEnabled: Boolean = true,
+    /** Given where a period can also be chosen outright, not only stepped to. */
+    onLabel: (() -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
@@ -1327,7 +1296,8 @@ fun PeriodStepper(
     ) {
         SinqStepperButton(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, previousDescription, onPrevious, enabled = previousEnabled)
         Row(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+                .then(if (onLabel != null) Modifier.clickable(role = Role.Button, onClick = onLabel) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
         ) {
@@ -1340,99 +1310,69 @@ fun PeriodStepper(
     }
 }
 
+/** A switch standing at the end of a row that itself opens something, so it says what it switches. */
+@Composable
+fun SinqSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: String) =
+    Switch(checked, onCheckedChange, Modifier.semantics { contentDescription = label })
+
 /**
- * The way on to the chapter before and the chapter after.
- *
- * It was two bare text buttons in the muted ink, pushed to the far corners of
- * a full-width row — the least emphatic thing on a page whose whole business is
- * moving through chapters, and the two readers carried a copy each. One pair of
- * doors now, in the same gold-tinted shape as every other door in the app, each
- * naming the chapter it opens rather than saying "next".
- *
- * The pair holds its sides: at the first chapter the ‹ side is empty rather
- * than letting › slide across, so the control does not move under the thumb
- * between one chapter and the next.
+ * The page's own act or two, held at its foot above the keyboard. Goes in the
+ * Scaffold's bottomBar.
  */
 @Composable
-fun ChapterStepper(
-    previousLabel: String?,
-    nextLabel: String?,
-    onPrevious: (() -> Unit)?,
-    onNext: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    if (onPrevious == null && onNext == null) return
+fun PageActions(content: @Composable RowScope.() -> Unit) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(top = Spacing.xl),
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = Spacing.screen, vertical = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (onPrevious != null && previousLabel != null) {
-            StepperHalf(
-                label = previousLabel,
-                leading = true,
-                onClick = onPrevious,
-                modifier = Modifier.weight(1f),
-            )
-        } else {
-            Spacer(Modifier.weight(1f))
-        }
-        if (onNext != null && nextLabel != null) {
-            StepperHalf(
-                label = nextLabel,
-                leading = false,
-                onClick = onNext,
-                modifier = Modifier.weight(1f),
-            )
-        } else {
-            Spacer(Modifier.weight(1f))
+        content = content,
+    )
+}
+
+/**
+ * Asked before what cannot be brought back, and only then; anything else is
+ * done at once and offered back by [Undo]. The button names the act itself.
+ */
+@Composable
+fun ConfirmSheet(title: String, body: String, act: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    SinqSheet(title, onDismiss) {
+        Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.xl), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            SinqSoftButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text(com.sinq.app.ui.strings.LocalStrings.current.cancel) }
+            SinqDestructiveButton(onClick = { onDismiss(); onConfirm() }, modifier = Modifier.weight(1f)) { Text(act) }
         }
     }
 }
 
+/** One short value written in a sheet: a name, a number. */
 @Composable
-private fun StepperHalf(
-    label: String,
-    leading: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+fun TextSheet(
+    title: String,
+    initial: String,
+    hint: String,
+    onDismiss: () -> Unit,
+    keyboard: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
+    valid: (String) -> Boolean = { true },
+    onSave: (String) -> Unit,
 ) {
-    val gold = MaterialTheme.colorScheme.secondary
-    Row(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(gold.copy(alpha = 0.14f))
-            .clickable(onClick = onClick)
-            .semantics { role = Role.Button }
-            .heightIn(min = 48.dp)
-            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (leading) Arrangement.Start else Arrangement.End,
-    ) {
-        if (leading) {
-            Icon(
-                Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                contentDescription = null,
-                tint = gold,
-                modifier = Modifier.size(IconSize.small),
-            )
-            Spacer(Modifier.width(Spacing.xs))
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+    var text by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(initial) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val done = { if (valid(text)) onSave(text.trim()) }
+    SinqSheet(title, onDismiss) {
+        SoftField(
+            text, { text = it }, hint, Modifier.fillMaxWidth().focusRequester(focus), leadingIcon = null,
+            isError = text.isNotBlank() && !valid(text),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboard, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { done() }),
         )
-        if (!leading) {
-            Spacer(Modifier.width(Spacing.xs))
-            Icon(
-                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = gold,
-                modifier = Modifier.size(IconSize.small),
-            )
+        SinqPrimaryButton(onClick = done, enabled = valid(text), modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg)) {
+            Text(com.sinq.app.ui.strings.LocalStrings.current.save)
         }
     }
+    androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }

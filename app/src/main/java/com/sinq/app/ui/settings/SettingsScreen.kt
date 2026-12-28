@@ -2,77 +2,24 @@
 
 package com.sinq.app.ui.settings
 
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.foundation.background
 
+import com.sinq.app.ui.common.SinqCard
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Remove
-import com.sinq.app.ui.common.SinqPrimaryButton
-import com.sinq.app.ui.common.SinqStepperButton
-import androidx.compose.material.icons.outlined.FormatAlignCenter
-import androidx.compose.material.icons.outlined.FormatAlignJustify
-import androidx.compose.material.icons.automirrored.outlined.FormatAlignLeft
-import androidx.compose.material.icons.automirrored.outlined.FormatAlignRight
 import androidx.compose.material.icons.outlined.Upload
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.outlined.Church
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.FormatQuote
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.VolunteerActivism
-import androidx.compose.runtime.CompositionLocalProvider
-import com.sinq.app.ui.common.SinqCard
-import com.sinq.app.ui.common.SinqDivider
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,39 +30,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import com.sinq.app.data.SettingsRepository
-import com.sinq.app.data.PrayerLevel
-import com.sinq.app.data.ThemeChoice
-import com.sinq.app.data.HomeHorizonMode
-import com.sinq.app.ui.common.AgpeyaBottomBar
 import com.sinq.app.ui.common.NavRow
-import com.sinq.app.ui.common.SectionHeader
-import com.sinq.app.ui.common.Tab
-import com.sinq.app.ui.common.ToggleRow
-import com.sinq.app.ui.theme.LocalMotion
-import com.sinq.app.ui.theme.Motion
-import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Surface
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 
 
 
@@ -148,43 +71,11 @@ internal fun EditableRow(
             modifier = Modifier.weight(1f, fill = false),
         )
     }
-    if (editing) {
-        var text by remember(value) { mutableStateOf(value) }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { editing = false },
-            title = { Text(label) },
-            text = {
-                androidx.compose.material3.OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    onSave(text)
-                    editing = false
-                }) { Text(s.save) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { editing = false }) { Text(s.cancel) }
-            },
-        )
+    if (editing) com.sinq.app.ui.common.TextSheet(label, value, emptyLabel, onDismiss = { editing = false }) {
+        onSave(it)
+        editing = false
     }
 }
-
-/** The bundled reader faces, each shown rendered in itself. */
-internal val FONT_CHOICES = listOf(
-    com.sinq.app.data.ReadingFont.ABYSSINICA to "Abyssinica SIL",
-    com.sinq.app.data.ReadingFont.ABAY_LIGHT to "Ethiopic Abay Light",
-    com.sinq.app.data.ReadingFont.BELA_BEREKA to "Bela Bereka",
-    com.sinq.app.data.ReadingFont.ZEMENAY to "Zemenay",
-    com.sinq.app.data.ReadingFont.ABBA_GARIMA to "Abba Garima",
-)
-
-/** A sample line of the script the choice actually affects. */
-internal const val FONT_SAMPLE = "አቡነ ዘበሰማያት ፩፪፫"
-
 
 @Composable
 internal fun BackupRows(s: com.sinq.app.ui.strings.Strings) {
@@ -265,62 +156,31 @@ internal fun BackupRows(s: com.sinq.app.ui.strings.Strings) {
     // Preview: what's in the file, and what a restore would actually add.
     val summary = preview
     if (summary != null) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { preview = null; pending = null },
-            title = { Text(s.restorePreviewTitle) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if (summary.created.isNotBlank()) {
-                        Text(
-                            s.backupCreated(summary.created),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                    }
-                    Text(s.backupContains(summary.days, summary.bookmarks, summary.highlights))
-                    Spacer(Modifier.height(Spacing.sm))
-                    Text("${s.exportSectionPrayerList}: ${summary.prayerPeople}")
-                    Text("${s.exportSectionJournal}: ${summary.journalEntries}")
-                    Text("${s.exportSectionOfferings}: ${summary.offeringEntries}")
-                    Text("${s.readingTitle}: ${summary.readChapters}")
-                    if (summary.hasSetup) Text(s.exportSectionSetup)
-                    Text(s.restoreWillAdd(summary.newDays, summary.newBookmarks),
-                        color = MaterialTheme.colorScheme.secondary)
-                    Spacer(Modifier.height(Spacing.sm))
-                    Text(
-                        s.restoreMergeNote,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    TextButton(onClick = {
-                        val uri = pending
-                        preview = null
-                        pending = null
-                        if (uri != null) scope.launch {
-                            val ok = com.sinq.app.data.BackupRepository.restore(context, uri, replaceAll = false)
-                            message = if (ok) s.restoreDone to null else s.restoreFailed to s.restoreFailedBody
-                        }
-                    }) { Text(s.restoreOptionMerge) }
-                    TextButton(onClick = {
-                        val uri = pending
-                        preview = null
-                        pending = null
-                        if (uri != null) scope.launch {
-                            val ok = com.sinq.app.data.BackupRepository.restore(context, uri, replaceAll = true)
-                            message = if (ok) s.restoreDone to null else s.restoreFailed to s.restoreFailedBody
-                        }
-                    }) { Text(s.restoreOptionReplace) }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { preview = null; pending = null }) { Text(s.cancel) }
-            },
-        )
+        fun restore(replaceAll: Boolean) {
+            val uri = pending
+            preview = null
+            pending = null
+            if (uri != null) scope.launch {
+                val ok = com.sinq.app.data.BackupRepository.restore(context, uri, replaceAll = replaceAll)
+                message = if (ok) s.restoreDone to null else s.restoreFailed to s.restoreFailedBody
+            }
+        }
+        com.sinq.app.ui.common.SinqSheet(s.restorePreviewTitle, { preview = null; pending = null }) {
+            val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+            if (summary.created.isNotBlank()) Text(s.backupCreated(summary.created), style = MaterialTheme.typography.bodyMedium, color = quiet)
+            SinqCard(Modifier.fillMaxWidth().padding(vertical = Spacing.md)) {
+                Text(s.backupContains(summary.days, summary.bookmarks, summary.highlights))
+                Text("${s.exportSectionPrayerList}: ${summary.prayerPeople}")
+                Text("${s.exportSectionJournal}: ${summary.journalEntries}")
+                Text("${s.exportSectionOfferings}: ${summary.offeringEntries}")
+                Text("${s.readingTitle}: ${summary.readChapters}")
+                if (summary.hasSetup) Text(s.exportSectionSetup)
+                Text(s.restoreWillAdd(summary.newDays, summary.newBookmarks), color = MaterialTheme.colorScheme.secondary)
+            }
+            Text(s.restoreMergeNote, style = MaterialTheme.typography.bodyMedium, color = quiet)
+            com.sinq.app.ui.common.SinqPrimaryButton({ restore(replaceAll = false) }, Modifier.fillMaxWidth().padding(top = Spacing.lg)) { Text(s.restoreOptionMerge) }
+            com.sinq.app.ui.common.SinqDestructiveButton({ restore(replaceAll = true) }, Modifier.fillMaxWidth().padding(top = Spacing.sm)) { Text(s.restoreOptionReplace) }
+        }
     }
 
     fun launchWriter() = createDoc.launch(com.sinq.app.data.BackupRepository.defaultBackupFilename())
@@ -345,7 +205,6 @@ internal fun BackupRows(s: com.sinq.app.ui.strings.Strings) {
         com.sinq.app.ui.journal.PassphrasePrompt(
             title = s.exportSectionJournal,
             body = s.exportJournalWarning,
-            s = s,
             onDismiss = { askingPassphrase = false },
             onVerified = {
                 askingPassphrase = false
@@ -355,12 +214,10 @@ internal fun BackupRows(s: com.sinq.app.ui.strings.Strings) {
     }
 
     message?.let { (headline, detail) ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { message = null },
-            confirmButton = { TextButton(onClick = { message = null }) { Text(s.ok) } },
-            title = { Text(headline) },
-            text = { if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium) },
-        )
+        com.sinq.app.ui.common.SinqSheet(headline, { message = null }) {
+            if (detail != null) Text(detail, Modifier.padding(bottom = Spacing.lg), style = MaterialTheme.typography.bodyLarge)
+            com.sinq.app.ui.common.SinqPrimaryButton({ message = null }, Modifier.fillMaxWidth()) { Text(s.ok) }
+        }
     }
 }
 
@@ -389,58 +246,23 @@ private fun ExportPickerDialog(
         Triple(s.exportSectionJournal, selection.journal) { selection.copy(journal = it) },
     )
     val anyChosen = rows.any { it.second }
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(s.exportChooseTitle) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    s.exportChooseBody,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                rows.forEach { (label, checked, toggle) ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .toggleable(
-                                value = checked,
-                                role = androidx.compose.ui.semantics.Role.Checkbox,
-                                onValueChange = { onSelection(toggle(it)) },
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = null)
-                        Spacer(Modifier.width(Spacing.sm))
-                        Text(label, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-                if (selection.journal) {
-                    Spacer(Modifier.height(Spacing.sm))
-                    Text(
-                        s.exportJournalWarning,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                if (!anyChosen) {
-                    Spacer(Modifier.height(Spacing.sm))
-                    Text(
-                        s.exportNothingChosen,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = anyChosen, onClick = onConfirm) { Text(s.continueAction) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
-    )
+    com.sinq.app.ui.common.SinqSheet(s.exportChooseTitle, onDismiss) {
+        Text(s.exportChooseBody, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        com.sinq.app.ui.common.RowGroup(
+            rows.map { (label, checked, toggle) -> { com.sinq.app.ui.common.ToggleRow(label, checked, { onSelection(toggle(it)) }) } },
+            Modifier.padding(vertical = Spacing.md),
+        )
+        val warning = when {
+            !anyChosen -> s.exportNothingChosen
+            selection.journal -> s.exportJournalWarning
+            else -> null
+        }
+        if (warning != null) Text(
+            warning, Modifier.padding(bottom = Spacing.md),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+        )
+        com.sinq.app.ui.common.SinqPrimaryButton(onConfirm, Modifier.fillMaxWidth(), enabled = anyChosen) { Text(s.backupExport) }
+    }
 }
 
 /**

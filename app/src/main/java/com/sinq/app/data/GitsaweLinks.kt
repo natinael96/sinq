@@ -38,6 +38,14 @@ sealed interface ReadingTarget {
  */
 object GitsaweLinks {
 
+    /**
+     * The service whose readings are being opened, as passage routes in the
+     * order they are read, so the passage page can lead from one to the next.
+     * Only ever a convenience: a page opened from elsewhere is not in it and
+     * simply stands alone.
+     */
+    var readingRun: List<Pair<String, String>> = emptyList()
+
     fun target(verse: VerseRef): ReadingTarget? {
         val title = verse.bookTitle ?: return null
         val chapter = verse.chapter ?: return null
