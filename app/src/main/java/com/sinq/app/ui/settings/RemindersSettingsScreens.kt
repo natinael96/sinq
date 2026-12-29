@@ -335,7 +335,7 @@ private fun QuietHoursSheet(quiet: QuietHours, onDismiss: () -> Unit, onSave: (Q
             listOf(false to "${s.quietFrom} ${clockTime(from, s.isAmharic)}", true to "${s.quietTo} ${clockTime(until, s.isAmharic)}"),
             end, { end = it }, Modifier.padding(vertical = Spacing.md),
         )
-        TimeDial(if (end) until else from, s) { if (end) until = it else from = it }
+        DayLine(if (end) until else from, s) { if (end) until = it else from = it }
         SinqPrimaryButton(
             onClick = { onSave(quiet.copy(enabled = true, startMinute = from, endMinute = until)) }, enabled = from != until,
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
@@ -357,7 +357,7 @@ private fun ReadingTimesSheet(initial: List<Int>, onDismiss: () -> Unit, onSave:
             times.forEachIndexed { i, minute -> SelectPill(clockTime(minute, s.isAmharic), i == at, { at = i }) }
             if (times.size < 5) SelectPill("+", false, { times = times + (times.last() + 180) % 1440; at = times.lastIndex }, Modifier.semantics { contentDescription = s.addReminderTime })
         }
-        TimeDial(times[at], s) { minute -> times = times.mapIndexed { i, it -> if (i == at) minute else it } }
+        DayLine(times[at], s) { minute -> times = times.mapIndexed { i, it -> if (i == at) minute else it } }
         if (times.size > 1) TextButton(
             onClick = { times = times.filterIndexed { i, _ -> i != at }; at = 0 }, modifier = Modifier.fillMaxWidth(),
         ) { Text(s.remove, color = MaterialTheme.colorScheme.error) }

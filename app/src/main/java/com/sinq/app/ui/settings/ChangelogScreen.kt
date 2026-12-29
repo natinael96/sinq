@@ -56,6 +56,23 @@ internal data class ReleaseNote(
 
 internal val releaseHistory = listOf(
     ReleaseNote(
+        version = "1.12.0",
+        title = "A New Home Page",
+        titleAm = "አዲስ የቤት ገጽ",
+        changes = listOf(
+            "On Home the prayer for now is larger, the readings and today share one card, and the saying of the Fathers is easier to read.",
+            "On the bottom bar the candle flame stands above the page you are on.",
+            "The Journey opens on the yearly map, above today's list. The month is one tap away.",
+            "Choose the time of a reminder by carrying a flame along the day, from dawn into the night.",
+        ),
+        changesAm = listOf(
+            "በቤት ገጽ የሰዓቱ ጸሎት ጎልቶ ይታያል፤ የዕለቱ ግጻዌና ዛሬ በአንድ ካርድ ሆነዋል፤ የአበው ምክርም ለማንበብ ቀሏል።",
+            "ከታች ባለው አሞሌ የሻማው ነበልባል ካሉበት ገጽ በላይ ይቆማል።",
+            "ጉዞ ሲከፈት የዓመቱን ሰንጠረዥ ከዛሬው ዝርዝር በላይ ያሳያል፤ ወሩን በአንድ ንክኪ ያገኛሉ።",
+            "የማስታወሻን ሰዓት ነበልባሉን ከንጋት እስከ ሌሊት ባለው የቀኑ መስመር ላይ በማንቀሳቀስ ይመርጣሉ።",
+        ),
+    ),
+    ReleaseNote(
         version = "1.11.0",
         title = "A New Look for Every Page",
         titleAm = "አዲስ መልክ ለሁሉም ገጾች",

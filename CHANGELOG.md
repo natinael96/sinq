@@ -5,6 +5,25 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.12.0] — Unreleased
+
+_versionCode 138 · a new Home, and the Journey opens on the year_
+
+### Changed
+- Home: the prayer for now is larger, the readings (ግጻዌ) and today (ዛሬ) share one
+  card, and the saying of the Fathers stands large on the page itself.
+- The bottom bar has a straight edge. The candle flame stands on it and lights the
+  page you are on.
+- The Journey opens on the yearly map, now a card above today's list. The month is one
+  tap away and has the same heading, with its days prayed and a way to choose a day.
+- The yearly map is quieter: a dot marks a fast and a ring marks today.
+- A time is chosen on one line of the day: carry the flame from dawn, over noon, into the
+  night. Dots mark the hours of prayer, and two buttons move it by five minutes.
+
+### Fixed
+- On rows with a switch, such as the tithe reminder, long text no longer runs up against the
+  switch.
+
 ## [1.11.0] — 2026-12-28
 
 _versionCode 137 · a new look for every page_

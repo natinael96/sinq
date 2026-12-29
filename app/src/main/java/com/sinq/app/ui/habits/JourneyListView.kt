@@ -15,11 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -42,12 +39,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sinq.app.data.FastingCalendar
 import com.sinq.app.data.HabitsRepository
-import com.sinq.app.ui.common.EthiopianDatePickerDialog
 import com.sinq.app.ui.common.EthiopianDate
 import com.sinq.app.ui.common.formatEthiopian
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.Spacing
 import java.time.LocalDate
+import androidx.compose.foundation.layout.PaddingValues
+import com.sinq.app.ui.common.SinqCard
 
 /**
  * Accessible non-visual alternative to the EthiopianYearHeatmap.
@@ -61,29 +59,12 @@ fun JourneyListView(
     today: LocalDate,
     ecYear: Int,
     selectedDay: LocalDate?,
+    earliest: LocalDate,
     modifier: Modifier = Modifier,
-    earliestYear: Int = APP_EPOCH_EC.year,
     onYearChange: (Int) -> Unit,
     onDaySelect: (LocalDate) -> Unit,
 ) {
     val s = LocalStrings.current
-    val earliest = remember(records) {
-        minOf(APP_EPOCH_EC.toGregorian(), records.keys.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.minOrNull() ?: today)
-    }
-    var pickingDate by remember { mutableStateOf(false) }
-    if (pickingDate) {
-        EthiopianDatePickerDialog(
-            initial = selectedDay ?: today,
-            onDismiss = { pickingDate = false },
-            onSelect = { date ->
-                val bounded = date.coerceIn(earliest, today)
-                onYearChange(EthiopianDate.from(bounded).year)
-                onDaySelect(bounded)
-                pickingDate = false
-            },
-        )
-    }
-
     val start = remember(ecYear) { EthiopianDate(ecYear, 1, 1).toGregorian() }
     val end = remember(ecYear) { EthiopianDate(ecYear + 1, 1, 1).toGregorian().minusDays(1) }
     val selectableRange = remember(ecYear, today, earliest) { journeyYearSelectableRange(ecYear, today, earliest) }
@@ -107,61 +88,24 @@ fun JourneyListView(
     }
     fun inFast(date: LocalDate): Boolean = fasts.any { it.contains(date) } || FastingCalendar.isWeeklyFastDay(date)
 
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.2f
     val sinq = com.sinq.app.ui.theme.sinqColors
-    val manuscriptBg = sinq.manuscriptBg
-    val manuscriptBorder = sinq.manuscriptBorder
     val goldFillet = sinq.goldFillet
     val fastingBorder = sinq.fastingBorder
     val fastingDot = sinq.fastingDot
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = manuscriptBg,
-        shadowElevation = if (isDark) 4.dp else 2.dp,
-    ) {
-        Column(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
-            // Header with year switcher
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    Text(text = "፨", style = MaterialTheme.typography.titleMedium, color = goldFillet)
-                    Text(
-                        text = "${s.yearJourneyHeader} (${s.journeyViewList})",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    EthiopianYearSwitcher(
-                        ecYear = ecYear,
-                        today = today,
-                        earliestYear = earliestYear,
-                        buttonSize = 48.dp,
-                        onYearChange = onYearChange,
-                    )
-                    IconButton(
-                        onClick = { pickingDate = true },
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            Icons.Outlined.CalendarMonth,
-                            contentDescription = s.dateLabel,
-                            tint = goldFillet,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-
+    SinqCard(modifier, contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm, bottom = Spacing.md)) {
+            JourneyMapHeader(
+                label = ethiopianYearLabel(ecYear),
+                daysPrayed = remember(records, start, end, today) { daysPrayedBetween(records, start, end, today) },
+                previousDescription = s.previousYear,
+                nextDescription = s.nextYear,
+                previousEnabled = ecYear > EthiopianDate.from(earliest).year,
+                nextEnabled = ecYear < EthiopianDate.from(today).year,
+                onPrevious = { onYearChange(ecYear - 1) },
+                onNext = { onYearChange(ecYear + 1) },
+                earliest = earliest, today = today, selectedDay = selectedDay,
+                onPickDay = { onYearChange(EthiopianDate.from(it).year); onDaySelect(it) },
+            )
             Spacer(Modifier.height(Spacing.xs))
 
             // Scrollable list of weeks
@@ -324,6 +268,5 @@ fun JourneyListView(
                     }
                 }
             }
-        }
     }
 }

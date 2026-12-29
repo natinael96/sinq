@@ -15,10 +15,12 @@ import com.sinq.app.ui.home.SayingPart
 import com.sinq.app.ui.home.sayingParts
 import com.sinq.app.ui.reading.hourGroups
 import com.sinq.app.ui.reading.shortBookName
-import com.sinq.app.ui.settings.halfAndHour
-import com.sinq.app.ui.settings.minuteOfDay
+import com.sinq.app.ui.settings.alongTheDay
+import com.sinq.app.ui.settings.minuteAlong
 import com.sinq.app.ui.settings.nextRing
 import com.sinq.app.ui.settings.releaseHistory
+import com.sinq.app.ui.settings.stepFive
+import com.sinq.app.ui.settings.tappedMinute
 import com.sinq.app.ui.settings.versionLabel
 import com.sinq.app.ui.strings.EnglishStrings
 import java.time.LocalDate
@@ -53,11 +55,32 @@ class PageLogicTest {
     }
 
     @Test
-    fun `taking a time apart and putting it together gives the same minute`() {
-        for (amharic in listOf(true, false)) for (minute in 0 until 1440 step 5) {
-            val (second, hour) = halfAndHour(minute, amharic)
-            assertEquals(minute, minuteOfDay(second, hour, minute % 60, amharic))
-        }
+    fun `the line of the day runs from dawn to dawn`() {
+        assertEquals(0f, alongTheDay(6 * 60))
+        assertEquals(0.25f, alongTheDay(12 * 60))
+        assertEquals(0.5f, alongTheDay(18 * 60))
+        assertEquals(0.75f, alongTheDay(0))
+        for (minute in 0 until 1440 step 15) assertEquals(minute, minuteAlong(alongTheDay(minute)))
+        // A finger past either end stays on the line.
+        assertEquals(6 * 60, minuteAlong(-0.3f))
+        assertEquals(5 * 60 + 45, minuteAlong(1.4f))
+    }
+
+    @Test
+    fun `a tap close to an hour of prayer means that hour`() {
+        val prayers = listOf(6 * 60, 12 * 60, 18 * 60)
+        assertEquals(12 * 60, tappedMinute(alongTheDay(12 * 60 + 30), prayers))
+        assertEquals(13 * 60, tappedMinute(alongTheDay(13 * 60), prayers))
+        assertEquals(13 * 60, tappedMinute(alongTheDay(13 * 60), emptyList()))
+    }
+
+    @Test
+    fun `the buttons land on fives and go round midnight`() {
+        assertEquals(0, stepFive(23 * 60 + 55, true))
+        assertEquals(23 * 60 + 55, stepFive(0, false))
+        assertEquals(10, stepFive(7, true))
+        assertEquals(5, stepFive(7, false))
+        assertEquals(60, stepFive(55, true))
     }
 
     @Test

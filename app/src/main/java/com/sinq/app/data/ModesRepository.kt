@@ -54,6 +54,9 @@ object ModesRepository {
         Triple("veil", 22, false),
     )
 
+    /** When each hour of prayer is kept, in minutes of the ordinary day. */
+    val PRAYER_MINUTES: Map<String, Int> = DEFAULT_TIMES.associate { (id, hour, _) -> id to hour * 60 }
+
     const val BUILT_IN_NAME = "ሰዓታት"
 
     fun builtInMode(): PrayerMode = PrayerMode(

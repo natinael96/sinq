@@ -7,6 +7,8 @@ import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.filled.CheckCircle
 import com.sinq.app.model.excerpt
 import com.sinq.app.model.author
+import com.sinq.app.model.withoutSpeaker
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.outlined.DonutLarge
 import androidx.compose.material.icons.outlined.GridOn
 import android.Manifest
@@ -41,7 +43,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Bookmarks
@@ -80,7 +81,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -104,6 +104,7 @@ import com.sinq.app.ui.common.PrayerDisplay
 import com.sinq.app.ui.common.liturgicalSeasonLabel
 import com.sinq.app.ui.habits.CompactHeatmap
 import com.sinq.app.ui.habits.journeyLine
+import com.sinq.app.ui.common.numeral
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.theme.Spacing
@@ -139,7 +140,6 @@ fun HomeScreen(
     onOpenGitsawe: (Long?) -> Unit = {},
     onOpenBatteryHelp: () -> Unit,
     onSelectTab: (Tab) -> Unit,
-    onOpenDesertFathersHub: () -> Unit = {},
     onReflectQuote: ((com.sinq.app.model.DailyQuote) -> Unit)? = null,
     openDailyQuote: Boolean = false,
     dailyQuoteId: String? = null,
@@ -403,7 +403,6 @@ fun HomeScreen(
                     }
                 },
                 onOpenDailyQuote = { openedQuote = dailyQuote },
-                onOpenDesertFathersHub = onOpenDesertFathersHub,
             )
         }
       }
@@ -588,7 +587,6 @@ private fun HomeDashboard(
     isDailyQuoteBookmarked: Boolean = false,
     onToggleDailyQuoteBookmark: () -> Unit = {},
     onOpenDailyQuote: () -> Unit = {},
-    onOpenDesertFathersHub: () -> Unit = {},
 ) {
     val cardScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
 
@@ -620,23 +618,25 @@ private fun HomeDashboard(
                 else -> EmptyHoursCard(onManageHours)
             }
         }
-        GitsaweCard(
-            state = readingsState,
-            isWazema = isWazema,
-            onClick = onOpenGitsawe,
-        )
-        TodayAndQuoteSection(
-            records = habitState.records,
-            today = today,
-            onClick = onOpenJourney,
-            scale = cardScale,
-            horizonMode = horizonMode,
-            dailyQuote = dailyQuote,
-            isDailyQuoteBookmarked = isDailyQuoteBookmarked,
-            onToggleDailyQuoteBookmark = onToggleDailyQuoteBookmark,
-            onOpenDailyQuote = onOpenDailyQuote,
-            onOpenDesertFathersHub = onOpenDesertFathersHub,
-        )
+        SinqCard(contentPadding = PaddingValues(vertical = Spacing.xxs)) {
+            GitsaweRow(state = readingsState, isWazema = isWazema, onClick = onOpenGitsawe)
+            SinqDivider(Modifier.padding(horizontal = Spacing.lg))
+            TodayRow(
+                records = habitState.records,
+                today = today,
+                onClick = onOpenJourney,
+                scale = cardScale,
+                horizonMode = horizonMode,
+            )
+        }
+        if (dailyQuote != null) {
+            DailySaying(
+                quote = dailyQuote,
+                isBookmarked = isDailyQuoteBookmarked,
+                onToggleBookmark = onToggleDailyQuoteBookmark,
+                onClick = onOpenDailyQuote,
+            )
+        }
         ShortcutsRow(
             stacked = stackReadingCards,
             today = today,
@@ -706,16 +706,17 @@ private fun DayHeader(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                com.sinq.app.ui.common.formatEthiopian(today, s),
-                style = MaterialTheme.typography.titleMedium,
+                "${s.weekdayNames[today.dayOfWeek.value - 1]}፣ ${com.sinq.app.ui.common.formatEthiopianShort(today, s)}",
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // The greeting leads in gold and survives the ellipsis; the season
-            // and the Gregorian date follow it, quietly, on the same line.
+            // The greeting leads in gold and survives the ellipsis; the year, the
+            // Gregorian date and the season follow it, quietly.
             val greeting = callName.takeIf { it.isNotBlank() }?.let { s.greeting(it) }
             val tail = listOfNotNull(
+                "${s.numeral(com.sinq.app.ui.common.EthiopianDate.from(today).year)} ${s.eraSuffix}",
                 com.sinq.app.ui.common.formatGregorianShort(today, s).takeIf { it.isNotBlank() },
                 seasonLabel,
             ).joinToString("  ·  ")
@@ -729,9 +730,10 @@ private fun DayHeader(
                     }
                     append(tail)
                 },
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                // A greeting takes the room the season needs, so it may wrap.
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -793,7 +795,7 @@ private fun NowCard(
     HeroCard(
         onClick = onClick,
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.xl),
+        contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.screen),
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -809,20 +811,18 @@ private fun NowCard(
                         compact = false,
                     )
                     Text(
-                        buildAnnotatedString {
-                            append(hourDisplayName)
-                            if (hour.timeHint.isNotBlank()) {
-                                withStyle(SpanStyle(color = sinq.onHeroMuted)) { append("  ·  ${hour.timeHint}") }
-                            }
-                        },
-                        style = MaterialTheme.typography.headlineSmall,
+                        hourDisplayName,
+                        style = MaterialTheme.typography.displaySmall,
                         color = sinq.onHero,
-                        // ጸሎተ መንፈቀ ሌሊት with its time hint does not fit one line
-                        // on a narrow phone, and clipping the name of the hour
-                        // you are being sent to is the wrong thing to clip.
+                        // ጸሎተ መንፈቀ ሌሊት does not fit one line on a narrow phone,
+                        // and clipping the name of the hour you are being sent
+                        // to is the wrong thing to clip.
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (hour.timeHint.isNotBlank()) {
+                        Text(hour.timeHint, style = MaterialTheme.typography.bodyMedium, color = sinq.onHeroMuted)
+                    }
                 }
                 Spacer(Modifier.width(Spacing.sm))
                 if (prayed) {
@@ -850,73 +850,57 @@ private fun NowCard(
 }
 
 /**
- * The hours line: what is being prayed now, what follows it, and the way to all
- * of them — on the page itself, between the hero and the ግጻዌ, fenced by a
- * hairline top and bottom.
- *
- * It lived here before and was folded into the hero's foot; it is back out on
- * the page, but without repeating the hour the hero has just named in full.
- * The hero says what is due now, the strip says what comes after it, and
- * ሁሉም opens the rest — each thing said once.
+ * What follows the hour in the hero, and the way to all of them. The hero says
+ * what is due now, this line says what comes after it, and ሁሉም opens the rest.
  */
 @Composable
 private fun HoursLine(next: Hour?, onOpenAll: () -> Unit, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
-    // One block on the page, so its two hairlines and the strip between them
-    // travel together — see [HomeDashboard].
-    Column(modifier.fillMaxWidth()) {
-        SinqDivider()
+    Row(
+        modifier = modifier.fillMaxWidth().padding(start = Spacing.xl),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Text(
+            text = next?.let {
+                val nextName = PrayerDisplay.hourName(
+                    it.id,
+                    rawName = it.name,
+                    transliteration = it.transliteration,
+                    mode = s.languageMode,
+                    compact = true,
+                )
+                listOf("${s.hoursNext} $nextName", it.timeHint)
+                    .filter { part -> part.isNotBlank() }.joinToString("  ·  ")
+            }.orEmpty(),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        // Its own target, so tapping "all" never opens the current hour.
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
+            modifier = Modifier
+                .clip(MaterialTheme.shapes.small)
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onOpenAll)
+                .padding(horizontal = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            Box(
-                Modifier.size(5.dp).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondary),
-            )
             Text(
-                text = next?.let {
-                    val nextName = PrayerDisplay.hourName(
-                        it.id,
-                        rawName = it.name,
-                        transliteration = it.transliteration,
-                        mode = s.languageMode,
-                        compact = true,
-                    )
-                    listOf("${s.hoursNext} $nextName", it.timeHint)
-                        .filter { part -> part.isNotBlank() }.joinToString("  ·  ")
-                }.orEmpty(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                s.hoursAll,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.secondary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
             )
-            // Its own target, so tapping "all" never opens the current hour.
-            Row(
-                modifier = Modifier
-                    .clip(MaterialTheme.shapes.small)
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClick = onOpenAll)
-                    .padding(start = Spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    s.hoursAll,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                    maxLines = 1,
-                )
-                Icon(
-                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(IconSize.small),
-                )
-            }
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(IconSize.small),
+            )
         }
-        SinqDivider()
     }
 }
 
@@ -931,9 +915,9 @@ private fun EmptyHoursCard(onClick: () -> Unit) {
 
 
 
-/** Preserves the full feast and reading content from the existing Home card. */
+/** The day's ግጻዌ: its feast, then its reading. The upper half of the day's card. */
 @Composable
-private fun GitsaweCard(
+private fun GitsaweRow(
     state: HomeReadingsState,
     isWazema: Boolean = false,
     onClick: () -> Unit,
@@ -954,119 +938,58 @@ private fun GitsaweCard(
         else -> null
     }
 
-    SinqCard(
-        onClick = onClick,
-        fillMaxHeight = false,
-        modifier = modifier,
-        contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg),
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 92.dp)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.MenuBook,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(IconSize.large),
+        Column(Modifier.weight(1f)) {
+            Text(s.gitsaweTitle, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            if (kickerText != null) {
+                Text(
+                    text = kickerText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.width(Spacing.md))
-                Column(Modifier.weight(1f)) {
-                    if (kickerText != null) {
+            }
+            when (state) {
+                HomeReadingsState.Loading -> Text(s.loadingLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HomeReadingsState.Unavailable -> Text(s.contentMissingTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                is HomeReadingsState.Ready -> {
+                    lectionaryTitle?.let {
                         Text(
-                            text = kickerText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            maxLines = 1,
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.height(Spacing.xxs))
                     }
-                    Text(s.gitsaweTitle, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    when (state) {
-                        HomeReadingsState.Loading -> Text(s.loadingLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        HomeReadingsState.Unavailable -> Text(s.contentMissingTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        is HomeReadingsState.Ready -> {
-                            lectionaryTitle?.let {
-                                Spacer(Modifier.height(Spacing.xxs))
-                                Text(
-                                    text = it,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            mezmur?.let {
-                                Spacer(Modifier.height(Spacing.xxs))
-                                Text(
-                                    text = "${s.sundayMezmurTitle} · $it",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                    mezmur?.let {
+                        Text(
+                            text = "${s.sundayMezmurTitle} · $it",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
-                Spacer(Modifier.width(Spacing.sm))
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-    }
-}
-/**
- * Merged Today (ዛሬ) and Desert Father saying (የአበው ምክር) section.
- *
- * Today sits upper and Desert Father below, sharing a single middle dividing
- * hairline to eliminate duplicate parallel divider lines.
- */
-@Composable
-private fun TodayAndQuoteSection(
-    records: Map<String, Set<String>>,
-    today: LocalDate,
-    onClick: () -> Unit,
-    scale: Float,
-    horizonMode: HomeHorizonMode,
-    dailyQuote: com.sinq.app.model.DailyQuote?,
-    isDailyQuoteBookmarked: Boolean,
-    onToggleDailyQuoteBookmark: () -> Unit,
-    onOpenDailyQuote: () -> Unit,
-    onOpenDesertFathersHub: () -> Unit = {},
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        SinqDivider()
-        TodayRowContent(
-            records = records,
-            today = today,
-            onClick = onClick,
-            scale = scale,
-            horizonMode = horizonMode,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 60.dp),
-        )
-        if (dailyQuote != null) {
-            SinqDivider()
-            DailyQuoteRowContent(
-                quote = dailyQuote,
-                isBookmarked = isDailyQuoteBookmarked,
-                onToggleBookmark = onToggleDailyQuoteBookmark,
-                onClick = onOpenDailyQuote,
-                onOpenHub = onOpenDesertFathersHub,
-            )
-        }
-        SinqDivider()
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/** ዛሬ: today's candle, the fast and the days prayed, and the last weeks beside them. */
 @Composable
-private fun TodayRowContent(
+private fun TodayRow(
     records: Map<String, Set<String>>,
     today: LocalDate,
     onClick: () -> Unit,
@@ -1083,17 +1006,18 @@ private fun TodayRowContent(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .semantics { role = Role.Button }
-            .padding(vertical = Spacing.sm),
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 92.dp)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     s.todayLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
                 Spacer(Modifier.width(Spacing.sm))
@@ -1105,15 +1029,15 @@ private fun TodayRowContent(
                     modifier = Modifier.size(width = 13.dp * glyphScale, height = 22.dp * glyphScale),
                 )
             }
+            // The day of the fast, then the days prayed, each on its own line.
             Text(
-                journeyLine(summary, s),
-                style = MaterialTheme.typography.labelSmall,
+                journeyLine(summary, s).replace(" — ", "\n"),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.width(Spacing.xs))
         when (horizonMode) {
             HomeHorizonMode.DEVOTIONAL_HEATMAP -> {
                 CompactHeatmap(
@@ -1140,39 +1064,25 @@ private fun ShortcutCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // SinqCard lays its content out in a Column, so the row has to be one:
-    // Modifier.weight in a column whose height is its content measures to
-    // zero, which is why these cards shipped in 1.8.1 drawing nothing at all.
     SinqCard(
         onClick = onClick,
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm),
+        contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
     ) {
-      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                caption,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.secondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(Spacing.sm))
-        Icon(
-            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(IconSize.small),
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-      }
+        Text(
+            caption,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.secondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1249,95 +1159,55 @@ private fun HoursSheet(
     }
 }
 
-/**
- * Ultra-compact single-line hairline row content for today's Desert Father saying (የአበው ምክር).
- */
+/** The day's saying of the Fathers (የአበው ምክር), set large on the page itself. A tap opens the whole of it. */
 @Composable
-private fun DailyQuoteRowContent(
+private fun DailySaying(
     quote: com.sinq.app.model.DailyQuote,
-    isBookmarked: Boolean = false,
-    onToggleBookmark: () -> Unit = {},
+    isBookmarked: Boolean,
+    onToggleBookmark: () -> Unit,
     onClick: () -> Unit,
-    onOpenHub: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val s = LocalStrings.current
     val gold = MaterialTheme.colorScheme.secondary
-    val author = quote.author(s.isAmharic)
+    val saying = remember(quote) { quote.copy(quote = quote.withoutSpeaker()).excerpt(110) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .semantics { role = Role.Button }
-            .padding(horizontal = Spacing.xs, vertical = Spacing.xs),
+            .clip(MaterialTheme.shapes.large)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.md),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    text = "☩",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = gold,
-                )
-                Spacer(Modifier.width(Spacing.xs))
-                Text(
-                    text = s.dailyQuoteChannelName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = gold,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.width(Spacing.xs))
-                Text(
-                    text = "·",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(Spacing.xs))
-                Text(
-                    text = author,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onToggleBookmark,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                        contentDescription = s.bookmarkAction,
-                        tint = if (isBookmarked) gold else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(IconSize.small),
-                    )
-                }
+        Text(s.dailyQuoteChannelName, style = MaterialTheme.typography.labelMedium, color = gold)
+        if (saying.isNotBlank()) {
+            Text(
+                "«$saying»",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = Spacing.xs),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // As wide as the bookmark, so the name stands under the middle of the saying.
+            Spacer(Modifier.width(48.dp))
+            Text(
+                quote.author(s.isAmharic),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            IconButton(onClick = onToggleBookmark, modifier = Modifier.size(48.dp)) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                    contentDescription = s.bookmarkAction,
+                    tint = if (isBookmarked) gold else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(IconSize.small),
                 )
             }
-        }
-        val quoteText = remember(quote) { quote.excerpt(200) }
-        if (quoteText.isNotBlank()) {
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = "«$quoteText»",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

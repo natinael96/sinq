@@ -581,7 +581,7 @@ private fun AgpeyaNavHost(
                         }
                     },
                 ) { inner ->
-                    val bottomBarPadding = if (expanded) 0.dp else 100.dp + com.sinq.app.ui.common.bottomBarTextGrowth()
+                    val bottomBarPadding = if (expanded) 0.dp else com.sinq.app.ui.common.bottomBarClearance()
                     androidx.compose.runtime.CompositionLocalProvider(
                         com.sinq.app.ui.common.LocalBottomBarPadding provides bottomBarPadding,
                     ) {
@@ -635,7 +635,6 @@ private fun AgpeyaNavHost(
                                                 },
                                                 onOpenBatteryHelp = { navController.navigate("battery") { launchSingleTop = true } },
                                                 onSelectTab = goToTab,
-                                                onOpenDesertFathersHub = { navController.navigate("desert_fathers") { launchSingleTop = true } },
                                                 onReflectQuote = { quote ->
                                                     navController.navigate(com.sinq.app.ui.navigation.reflectOnSayingRoute(quote, amharic)) {
                                                         launchSingleTop = true

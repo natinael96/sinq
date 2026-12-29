@@ -147,6 +147,7 @@ interface Strings {
     fun daysThisMonth(n: Int): String
     /** Header over the year heatmap — the main historical view. */
     val yearJourneyHeader: String
+    val monthJourneyHeader: String
     /** Legend label for the fasting-season wash on the heatmap. */
     val fastLegendLabel: String
 
@@ -1243,6 +1244,7 @@ interface Strings {
     val hiddenGroup: String
     val monthView: String
     val yearView: String
+    /** Under the year or the month on the map: how many of its days hold a prayer. */
     fun daysPrayed(n: Int): String
     val notesOnDay: String
     fun hoursPart(done: String, of: String): String

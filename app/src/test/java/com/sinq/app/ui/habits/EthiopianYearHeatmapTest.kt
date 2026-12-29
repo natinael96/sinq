@@ -33,4 +33,19 @@ class EthiopianYearHeatmapTest {
 
         assertNull(journeyYearSelectableRange(2017, today))
     }
+
+    @Test
+    fun `days prayed counts each day once and nothing after today`() {
+        val first = EthiopianDate(2019, 4, 1).toGregorian()
+        val today = first.plusDays(9)
+        val records = mapOf(
+            first.minusDays(1).toString() to setOf("hour_morning"),
+            first.toString() to setOf("hour_morning", "hour_sext"),
+            first.plusDays(1).toString() to emptySet(),
+            today.toString() to setOf("hour_morning"),
+            today.plusDays(1).toString() to setOf("hour_morning"),
+        )
+
+        assertEquals(2, daysPrayedBetween(records, first, first.plusDays(29), today))
+    }
 }

@@ -18,7 +18,7 @@ import com.sinq.app.ui.common.ListRow
 import com.sinq.app.ui.common.ConfirmSheet
 import com.sinq.app.ui.theme.IconSize
 import com.sinq.app.ui.settings.rememberReminderSetup
-import com.sinq.app.ui.settings.TimeDial
+import com.sinq.app.ui.settings.DayLine
 import com.sinq.app.reminders.ChecklistReminderScheduler
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.graphics.SolidColor
@@ -505,7 +505,7 @@ private fun TaskTimeSheet(item: ChecklistItem, onDismiss: () -> Unit, onClear: (
             listOf(6 to s.checklistHourMorning, 12 to s.checklistHourNoon, 18 to s.checklistHourVespers, 21 to s.checklistHourCompline)
                 .forEach { (hour, label) -> SelectPill(label.substringBefore(" ("), at == hour * 60, { at = hour * 60 }) }
         }
-        TimeDial(at, s) { at = it }
+        DayLine(at, s) { at = it }
         SinqPrimaryButton(onClick = { onSave(at) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg)) { Text(s.save) }
         if (item.scheduledHour != null || item.hasReminder) {
             TextButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) { Text(s.taskNoReminder) }

@@ -546,7 +546,7 @@ fun ListRow(
     leadingTint: Color? = null,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
-    trailing: @Composable RowScope.() -> Unit = {},
+    trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val titleColor = if (enabled) MaterialTheme.colorScheme.onBackground
     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -581,7 +581,11 @@ fun ListRow(
                 )
             }
         }
-        trailing()
+        // A long subtitle must stop short of the switch or arrow beside it.
+        if (trailing != null) {
+            Spacer(Modifier.width(Spacing.md))
+            trailing()
+        }
     }
 }
 
@@ -926,12 +930,14 @@ fun <T> SwitchBar(
     selected: T,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    /** As narrow as its words, to stand at the end of a heading. */
+    compact: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val motion = LocalMotion.current
     Row(
         modifier
-            .fillMaxWidth()
+            .then(if (compact) Modifier else Modifier.fillMaxWidth())
             .clip(CircleShape)
             .background(scheme.onSurface.copy(alpha = 0.07f))
             .padding(Spacing.xs)
@@ -947,12 +953,12 @@ fun <T> SwitchBar(
             )
             Box(
                 Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
+                    .then(if (compact) Modifier else Modifier.weight(1f))
+                    .heightIn(min = if (compact) 38.dp else 48.dp)
                     .clip(CircleShape)
                     .background(fill)
                     .selectable(selected = on, role = Role.Tab, onClick = { onSelect(value) })
-                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                    .padding(horizontal = if (compact) Spacing.lg else Spacing.sm, vertical = Spacing.xs),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
