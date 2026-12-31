@@ -5,6 +5,25 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.13.0] — Unreleased
+
+_versionCode 140 · a prayer rope, the evening review, and preparing for Holy Communion_
+
+### Added
+- **መቁጠሪያ:** a prayer rope of forty-one knots with እግዚኦ መሐረነ ክርስቶስ. Three quick taps on the date at the
+  top of Home open it. The count is not saved anywhere.
+- **የዕለቱ ምርመራ:** a short evening review in four parts, each with a psalm. Notes stay on the phone and are
+  kept only until the next day.
+- **የቅዱስ ቍርባን ዝግጅት:** the steps before and after Holy Communion, with their prayers in Amharic and Ge'ez.
+  The day, steps, hours and prayers can be changed. Both new pages open from the Journey.
+- **Your own reading plan:** choose the books, the minutes a day or the number of days, and a name. A plan
+  already being read can be changed the same way, and what was read of it is kept.
+
+### Changed
+- The map of the books shows whole names and the number of chapters, with a gold line for what you have read.
+- The bar at the foot of a reading shows only the place, such as ፫/፱, and the Psalter counts its psalms the same way.
+- In ቅዳሴ the priest, the deacon and the people are named in Amharic in both app languages.
+
 ## [1.12.0] — Unreleased
 
 _versionCode 138 · a new Home, and the Journey opens on the year_

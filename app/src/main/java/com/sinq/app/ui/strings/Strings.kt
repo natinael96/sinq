@@ -75,6 +75,26 @@ interface Strings {
     fun readingPerDay(minutes: String): String
     fun readingCost(verses: String, days: String): String
     val readingKeeping: String
+    val readingAdjust: String
+    val readingOwnTitle: String
+    val readingOwnMake: String
+    val readingOwnMakeDesc: String
+    val readingOwnGroup: String
+    val readingOwnBooks: String
+    val readingOwnAll: String
+    val readingOwnNone: String
+    val readingOwnPerDay: String
+    val readingOwnLength: String
+    val readingOwnName: String
+    val readingOwnShorterDay: String
+    val readingOwnLongerDay: String
+    val readingOwnFewerDays: String
+    val readingOwnMoreDays: String
+    val readingOwnKeeps: String
+    val readingOwnDelete: String
+    fun readingOwnMinutes(n: String): String
+    fun readingOwnDays(n: String): String
+    fun readingOwnCount(books: String, chapters: String): String
     val readingBegin: String
     val readingWholeBible: String
     val readingSuggested: String
@@ -309,11 +329,6 @@ interface Strings {
     val kidaseOfDay: String
     val kidaseRead: String
     val kidaseGeezOnly: String
-    val kidasePriest: String
-    val kidaseDeacon: String
-    val kidasePeople: String
-    /** ንፍቅ — the one assisting, before the office. */
-    fun kidaseAssisting(office: String): String
     fun kidaseTimes(times: Int): String
     val booksTitle: String
     val booksSubtitle: String
@@ -1334,6 +1349,51 @@ interface Strings {
     val sharePictures: String
     val shareSplit: String
     val hourPrayed: String
+
+    // Prayer rope, evening review, preparing for Holy Communion
+    fun psalmNamed(n: Int): String
+    val ropeTitle: String
+    val ropeOpen: String
+    val ropeRestart: String
+    val ropeOf: String
+    val ropeHint: String
+    val ropeDone: String
+    val reviewTitle: String
+    val reviewPrivate: String
+    val reviewLead: String
+    val reviewParts: List<String>
+    val reviewPrompts: List<String>
+    fun reviewReadPsalm(n: Int): String
+    val reviewNote: String
+    val reviewNoteHint: String
+    fun reviewLit(n: Int): String
+    val amen: String
+    val communionTitle: String
+    val communionEdit: String
+    val communionArrange: String
+    val communionFinishEdit: String
+    val communionReset: String
+    val communionResetDone: String
+    val communionDay: String
+    val communionDayEarlier: String
+    val communionDayLater: String
+    val communionHourEarlier: String
+    val communionHourLater: String
+    fun communionDaysLeft(n: Int): String
+    fun communionNext(step: String): String
+    fun communionOpen(prayer: String): String
+    val communionSeeHour: String
+    val communionReady: String
+    val communionSteps: List<String>
+    val communionBeforeEve: String
+    val communionAfterwards: String
+    fun communionFrom(time: String): String
+    val communionAskFather: String
+    fun communionStepDone(step: String): String
+    val communionPrayerTitle: String
+    val communionBefore: String
+    val communionAfter: String
+    val communionSource: String
 }
 
 

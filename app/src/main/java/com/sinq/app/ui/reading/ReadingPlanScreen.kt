@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -142,6 +143,7 @@ fun ReadingPlanScreen(
             plan = choice,
             names = bookNames,
             onDismiss = { pending = null },
+            onAdjust = { pending = null; onOpenRoute(ownPlanRoute(choice.id)) },
             onStart = {
                 pending = null
                 action.run {
@@ -172,6 +174,9 @@ fun ReadingPlanScreen(
                                 kept.forEach { (_, plan) ->
                                     add(MenuAction(named(s.readingAllDays, plan), Icons.AutoMirrored.Outlined.EventNote) { onOpenAllDays(plan.id) })
                                 }
+                                kept.forEach { (_, plan) ->
+                                    add(MenuAction(named(s.readingAdjust, plan), Icons.Outlined.Tune) { onOpenRoute(ownPlanRoute(plan.id)) })
+                                }
                                 add(MenuAction(s.readingAdd, Icons.Outlined.Add) { onOpenRoute(READING_CHOOSE_ROUTE) })
                                 // Last: stopping is a decision the page should not press.
                                 kept.forEach { (_, plan) ->
@@ -197,7 +202,7 @@ fun ReadingPlanScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                planChoices(content, state, s) { pending = it }
+                planChoices(content, state, s, onMake = { onOpenRoute(ownPlanRoute()) }) { pending = it }
             } else {
                 // Only one plan leads the page; a second one is kept beside it.
                 val lead = kept.firstOrNull { (_, plan) ->
@@ -616,6 +621,7 @@ internal fun StartSheet(
     plan: ReadingPlan,
     names: Map<String, String>,
     onDismiss: () -> Unit,
+    onAdjust: () -> Unit,
     onStart: () -> Unit,
 ) {
     val s = LocalStrings.current
@@ -644,6 +650,8 @@ internal fun StartSheet(
         )
         Spacer(Modifier.height(Spacing.lg))
         SinqPrimaryButton(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text(s.readingStart) }
+        Spacer(Modifier.height(Spacing.sm))
+        com.sinq.app.ui.common.SinqSoftButton(onAdjust, Modifier.fillMaxWidth()) { Text(s.readingAdjust) }
     }
 }
 
@@ -663,6 +671,7 @@ internal fun LazyListScope.planChoices(
     content: ReadingPlanContent,
     state: ReadingPlanState,
     s: Strings,
+    onMake: () -> Unit,
     onChoose: (ReadingPlan) -> Unit,
 ) {
     val blocked = content.plans.mapNotNull { plan ->
@@ -685,9 +694,15 @@ internal fun LazyListScope.planChoices(
             }
         }
     }
+    item(key = "make") {
+        com.sinq.app.ui.common.RowGroup(
+            listOf { NavRow(s.readingOwnMake, onMake, subtitle = s.readingOwnMakeDesc, leadingIcon = Icons.Outlined.Tune) },
+        )
+    }
     val placed = PLAN_GROUPS.flatMap { it.second }.toSet()
-    val groups = PLAN_GROUPS.map { (title, ids) -> title(s) to ids.mapNotNull { id -> content.plans.firstOrNull { it.id == id } } } +
-        (s.readingOtherPlans to content.plans.filter { it.id !in placed })
+    val (own, bundled) = content.plans.partition { com.sinq.app.data.OwnPlans.isOwn(it.id) }
+    val groups = listOf(s.readingOwnGroup to own) + PLAN_GROUPS.map { (title, ids) -> title(s) to ids.mapNotNull { id -> content.plans.firstOrNull { it.id == id } } } +
+        (s.readingOtherPlans to bundled.filter { it.id !in placed })
     groups.forEach { (title, all) ->
         val plans = all.filter { it.id !in blocked && it.id != suggested?.id }
         if (plans.isEmpty()) return@forEach
@@ -699,7 +714,7 @@ internal fun LazyListScope.planChoices(
                         val keeping = state.plansKept.any { it.planId == plan.id }
                         ListRow(
                             title = plan.title,
-                            subtitle = "${planLine(plan, s)}\n${plan.subtitle}",
+                            subtitle = "${planLine(plan, s)}\n${plan.subtitle}".trim(),
                             onClick = if (keeping) null else ({ onChoose(plan) }),
                         ) {
                             if (keeping) {
@@ -752,7 +767,7 @@ private fun GitsaweSummary(readings: DayReadings?, onOpen: () -> Unit, loading: 
     )
 }
 
-private fun chapterLabel(from: Int, to: Int): String =
+internal fun chapterLabel(from: Int, to: Int): String =
     if (to > from) "${geezNumeral(from)}–${geezNumeral(to)}" else geezNumeral(from)
 
 /** The Psalter's slug in the plans; it is not in the Bible reader's catalogue. */
@@ -796,4 +811,4 @@ internal fun planReadingRoute(slug: String, chapter: Int, planId: String? = null
 internal fun planVersesADay(plan: ReadingPlan): Int = plan.versesADay
 
 internal fun planMinutes(plan: ReadingPlan): Int =
-    if (plan.versesADay <= 0) 0 else maxOf(1, Math.round(plan.versesADay * 18f / 200f))
+    com.sinq.app.data.OwnPlans.minutes(plan.versesADay)

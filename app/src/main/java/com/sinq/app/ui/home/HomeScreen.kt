@@ -1,5 +1,11 @@
 package com.sinq.app.ui.home
 
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
+import android.os.SystemClock
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -390,6 +396,7 @@ fun HomeScreen(
                 onOpenJourney = { onSelectTab(Tab.JOURNEY) },
                 onOpenPsalter = onOpenPsalter,
                 onOpenZewotr = onOpenZewotr,
+                onOpenRope = { onOpenRoute("rope") },
                 dailyQuote = dailyQuote,
                 isDailyQuoteBookmarked = isDailyQuoteBookmarked,
                 onToggleDailyQuoteBookmark = {
@@ -583,6 +590,7 @@ private fun HomeDashboard(
     onOpenJourney: () -> Unit,
     onOpenPsalter: () -> Unit,
     onOpenZewotr: () -> Unit,
+    onOpenRope: () -> Unit,
     dailyQuote: com.sinq.app.model.DailyQuote? = null,
     isDailyQuoteBookmarked: Boolean = false,
     onToggleDailyQuoteBookmark: () -> Unit = {},
@@ -596,7 +604,7 @@ private fun HomeDashboard(
     ) {
         DayHeader(
             today, seasonLabel, onOpenSearch, onOpenFasting, onOpenBookmarks, onOpenPrayerList,
-            horizonMode, onToggleHorizonMode,
+            horizonMode, onToggleHorizonMode, onOpenRope,
         )
         if (suggested != null) {
             NowCard(
@@ -689,6 +697,7 @@ private fun DayHeader(
     onOpenPrayerList: () -> Unit,
     horizonMode: HomeHorizonMode,
     onToggleHorizonMode: () -> Unit,
+    onOpenRope: () -> Unit,
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
@@ -704,7 +713,25 @@ private fun DayHeader(
         Modifier.fillMaxWidth().heightIn(min = com.sinq.app.ui.common.TabHeaderHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        // Three taps on the day open the መቁጠሪያ; one is nothing, so a stray touch leads nowhere.
+        val openRope by rememberUpdatedState(onOpenRope)
+        Column(
+            Modifier
+                .weight(1f)
+                .pointerInput(Unit) {
+                    var taps = 0
+                    var last = 0L
+                    detectTapGestures {
+                        val now = SystemClock.uptimeMillis()
+                        taps = if (now - last <= 500) taps + 1 else 1
+                        last = now
+                        if (taps == 3) { taps = 0; openRope() }
+                    }
+                }
+                .semantics(mergeDescendants = true) {
+                    customActions = listOf(CustomAccessibilityAction(s.ropeOpen) { openRope(); true })
+                },
+        ) {
             Text(
                 "${s.weekdayNames[today.dayOfWeek.value - 1]}፣ ${com.sinq.app.ui.common.formatEthiopianShort(today, s)}",
                 style = MaterialTheme.typography.titleLarge,

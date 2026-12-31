@@ -59,6 +59,27 @@ data class ReadingPlanContent(
     val plans: List<ReadingPlan> = emptyList(),
 )
 
+/** The verses in each chapter of a book (assets/content/reading/verses.json). */
+@Serializable
+data class BookVerses(
+    val b: String = "",
+    val v: List<Int> = emptyList(),
+)
+
+/**
+ * A plan the reader arranged: which books, and across how many days.
+ *
+ * Only the choice is stored. The days are packed from it each time, the same
+ * way the bundled plans are packed, see [com.sinq.app.data.OwnPlans].
+ */
+@Serializable
+data class OwnPlan(
+    val id: String = "",
+    val title: String = "",
+    val books: Set<String> = emptySet(),
+    val days: Int = 0,
+)
+
 /** One plan being kept, and the day it began. */
 @Serializable
 data class ActivePlan(
@@ -119,6 +140,8 @@ data class ReadingPlanState(
      * old numbering is dropped; the chapters read survive it untouched.
      */
     val contentVersion: Int = 0,
+    /** The plans the reader arranged, kept or not. */
+    val own: List<OwnPlan> = emptyList(),
 ) {
     /** The old day-number ledger for one plan; empty once it has been folded in. */
     fun readDays(planId: String): Set<Int> = completedDays[planId] ?: emptySet()

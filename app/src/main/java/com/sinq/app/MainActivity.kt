@@ -652,6 +652,8 @@ private fun AgpeyaNavHost(
                                                 onOpenManageHabits = { navController.navigate("habits") { launchSingleTop = true } },
                                                 onOpenPrayerList = { navController.navigate("prayerlist") { launchSingleTop = true } },
                                                 onOpenHour = { hourId -> navController.navigate("reading/$hourId") { launchSingleTop = true } },
+                                                onOpenReview = { navController.navigate("review") { launchSingleTop = true } },
+                                                onOpenCommunion = { navController.navigate("communion") { launchSingleTop = true } },
                                                 onInteractingHeatmap = { interacting -> tabSwipeEnabled = !interacting },
                                             )
                                         Tab.LIBRARY ->

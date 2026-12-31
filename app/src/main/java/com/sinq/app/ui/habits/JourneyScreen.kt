@@ -10,6 +10,8 @@ import com.sinq.app.ui.common.SinqSheet
 import com.sinq.app.ui.common.RowGroup
 import com.sinq.app.ui.common.OverflowMenu
 import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.devotion.CandleIcon
+import com.sinq.app.ui.devotion.ChaliceIcon
 import com.sinq.app.ui.common.MenuAction
 import com.sinq.app.ui.common.ListRow
 import com.sinq.app.ui.strings.AmharicStrings
@@ -141,6 +143,8 @@ fun JourneyScreen(
     onOpenManageHabits: () -> Unit = {},
     onOpenHour: (String) -> Unit = {},
     onOpenPrayerList: () -> Unit = {},
+    onOpenReview: () -> Unit = {},
+    onOpenCommunion: () -> Unit = {},
     onInteractingHeatmap: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -329,6 +333,8 @@ fun JourneyScreen(
                             )
                         },
                         { NavRow(s.prayerListTitle, onOpenPrayerList, Modifier.heightIn(min = 56.dp), leadingIcon = Icons.Outlined.VolunteerActivism) },
+                        { NavRow(s.reviewTitle, onOpenReview, Modifier.heightIn(min = 56.dp), leadingIcon = CandleIcon) },
+                        { NavRow(s.communionTitle, onOpenCommunion, Modifier.heightIn(min = 56.dp), leadingIcon = ChaliceIcon) },
                     ),
                     Modifier.padding(top = Spacing.md),
                 )

@@ -143,7 +143,7 @@ fun ReaderBottomBar(
                             if (roomy) BarText(it.label, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f, fill = false))
                         }
                     }
-                    BarPart(onMiddle, null, Modifier.weight(1.15f), Arrangement.Center) {
+                    BarPart(onMiddle, onMiddle?.let { "${s.contents}, $middle" }, Modifier.weight(1.15f), Arrangement.Center) {
                         BarText(middle, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f, fill = false))
                     }
                     BarPart(next?.onClick, next?.let { s.readerNext(it.label) }, Modifier.weight(side), Arrangement.End) {

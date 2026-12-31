@@ -19,6 +19,8 @@ import json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BIBLE = os.path.join(ROOT, "app/src/main/assets/content/bible")
 OUT = os.path.join(ROOT, "app/src/main/assets/content/reading/plans.json")
+# Verses per chapter of every book, so the app can pack a reader's own plan.
+VERSES = os.path.join(ROOT, "app/src/main/assets/content/reading/verses.json")
 
 # The nine broader-canon books — ሲኖዶስ, ክሌመንጦስ and the rest: church order and
 # history rather than Scripture read in the same sense. They are part of the 81
@@ -240,6 +242,9 @@ def main():
     json.dump({"contentVersion": 1, "plans": plans},
               open(OUT, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"wrote {OUT} ({os.path.getsize(OUT) / 1024:.0f} KB)")
+    json.dump([{"b": b["slug"], "v": chapter_verses(b["slug"], b["order"])} for b in core],
+              open(VERSES, "w", encoding="utf-8"), separators=(",", ":"))
+    print(f"wrote {VERSES} ({os.path.getsize(VERSES) / 1024:.0f} KB)")
 
 
 if __name__ == "__main__":
