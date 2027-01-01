@@ -1,5 +1,6 @@
 package com.sinq.app.ui.devotion
 
+import android.os.PowerManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -11,16 +12,22 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -42,10 +49,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -62,6 +69,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.sinq.app.data.DevotionRepository
 import com.sinq.app.ui.common.ReaderAwake
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.reading.geezCount
@@ -75,35 +85,54 @@ import com.sinq.app.ui.theme.sinqColors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private const val KNOTS = 41
-
-/** The next count: a finished rope begins again at its first knot. */
-internal fun nextKnot(at: Int): Int = if (at >= KNOTS) 1 else at + 1
-
 /**
  * መቁጠሪያ — a rope of forty-one knots, drawn down through the hand one by one,
  * with እግዚኦ መሐረነ ክርስቶስ beside it. The whole page is the knot, so it can be
- * prayed without looking. What was counted is written nowhere.
+ * prayed without looking, and the volume buttons can take the place of the touch,
+ * with the screen off too. What was counted is written nowhere.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrayerRopeScreen(onBack: () -> Unit) {
     ReaderAwake(always = true)
     val s = LocalStrings.current
-    val haptics = LocalHapticFeedback.current
-    var at by rememberSaveable { mutableIntStateOf(0) }
-    val shown by animateFloatAsState(at.toFloat(), LocalMotion.current.spec(Motion.standard), label = "rope")
-    fun count() {
-        at = nextKnot(at)
-        haptics.performHapticFeedback(if (at == KNOTS) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
+    val context = LocalContext.current
+    // A page newly opened begins a new rope; one that was turned or woken goes on with its own.
+    var begun by rememberSaveable { mutableStateOf(false) }
+    if (!begun) {
+        RopeCount.put(0)
+        begun = true
     }
-    val hint = if (at == KNOTS) s.ropeDone else s.ropeHint
+    val at by RopeCount.at.collectAsState()
+    val vibrates by DevotionRepository.ropeVibrates(context).collectAsState(initial = true)
+    val volumeKeys by DevotionRepository.ropeVolumeKeys(context).collectAsState(initial = false)
+    SideEffect { RopeCount.vibrates = vibrates }
+    LifecycleResumeEffect(volumeKeys) {
+        RopeCount.takesKeys = volumeKeys
+        onPauseOrDispose { RopeCount.takesKeys = false }
+    }
+    LifecycleStartEffect(volumeKeys) {
+        if (volumeKeys) RopeService.start(context, s.ropeTitle, s.ropeVolumeNotice, s.ropeVolumeStop)
+        // Left for another page or app, the buttons are the phone's again. Only a screen turned off keeps the rope.
+        onStopOrDispose {
+            if (context.getSystemService(PowerManager::class.java).isInteractive) RopeService.stop(context)
+        }
+    }
+    val shown by animateFloatAsState(at.toFloat(), LocalMotion.current.spec(Motion.standard), label = "rope")
+    fun count() = RopeCount.next(context)
+    val hint = when {
+        at == KNOTS -> s.ropeDone
+        volumeKeys -> s.ropeVolumeHint
+        else -> s.ropeHint
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SinqTopBar(s.ropeTitle, onBack, actions = {
-                IconButton(onClick = { at = 0 }, enabled = at > 0) {
+                RopeToggle(Icons.Outlined.Vibration, s.ropeVibration, vibrates) { DevotionRepository.setRopeVibrates(context, it) }
+                RopeToggle(Icons.AutoMirrored.Outlined.VolumeUp, s.ropeVolume, volumeKeys) { DevotionRepository.setRopeVolumeKeys(context, it) }
+                IconButton(onClick = { RopeCount.put(0) }, enabled = at > 0) {
                     Icon(Icons.Outlined.Refresh, contentDescription = s.ropeRestart, modifier = Modifier.size(IconSize.medium))
                 }
             })
@@ -159,6 +188,21 @@ fun PrayerRopeScreen(onBack: () -> Unit) {
             )
         }
     }
+}
+
+/** A choice of the page, gold on its own ground while it is on. */
+@Composable
+private fun RopeToggle(icon: ImageVector, name: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    IconToggleButton(
+        checked = on,
+        onCheckedChange = onChange,
+        colors = IconButtonDefaults.iconToggleButtonColors(
+            contentColor = scheme.onSurfaceVariant.copy(alpha = 0.6f),
+            checkedContentColor = scheme.secondary,
+            checkedContainerColor = scheme.secondary.copy(alpha = 0.16f),
+        ),
+    ) { Icon(icon, contentDescription = name, modifier = Modifier.size(IconSize.medium)) }
 }
 
 /** The rope with knot [at] in the hand; a fraction is the rope on its way to the next one. */

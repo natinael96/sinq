@@ -5,9 +5,14 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
-## [1.13.1] — 2027-01-01
+## [1.14.0] — 2027-01-01
 
-_versionCode 142 · small repairs after 1.13.0_
+_versionCode 143 · the prayer rope in the pocket, and small repairs_
+
+### Added
+- **መቁጠሪያ:** the volume buttons can move the knot, and go on doing so with the screen off. Turned on at the
+  top of the page; the buttons go back to the volume when the page is left.
+- **መቁጠሪያ:** the vibration at each knot can be turned on and off at the top of the page.
 
 ### Fixed
 - The year map on the Journey opens with today in view on every screen size.
