@@ -56,6 +56,46 @@ internal data class ReleaseNote(
 
 internal val releaseHistory = listOf(
     ReleaseNote(
+        version = "1.13.0",
+        title = "A Prayer Rope and Two New Pages",
+        titleAm = "መቁጠሪያና ሁለት አዳዲስ ገጾች",
+        changes = listOf(
+            "Prayer rope: tap the date at the top of Home three times quickly to open it.",
+            "Evening review: close the day with four short parts, each with a psalm. Your notes stay on this phone and are kept only until the next day. Open it from the Journey.",
+            "Preparing for Holy Communion: the steps before and after, with their prayers, arranged the way you need. Open it from the Journey.",
+            "Your own reading plan: choose the books, the time and the name, or change a plan you are already reading. What you have read is kept.",
+            "The map of the books shows whole names, and a gold line for what you have read.",
+            "The bar at the foot of a reading shows only your place.",
+            "In the Liturgy, the priest, the deacon and the people are always named in Amharic.",
+        ),
+        changesAm = listOf(
+            "መቁጠሪያ፦ በቤት ገጽ ላይ ያለውን ቀን ሦስት ጊዜ በፍጥነት ሲነኩ ይከፈታል።",
+            "የዕለቱ ምርመራ፦ ቀኑን በአራት አጫጭር ክፍሎችና በመዝሙር ይዝጉ። ማስታወሻዎ በዚህ ስልክ ብቻ ነው፤ እስከ ነገ ብቻ ይቆያል። ከጉዞ ገጽ ይከፈታል።",
+            "የቅዱስ ቍርባን ዝግጅት፦ ከመቀበል በፊትና በኋላ ያለው መንገድ ከጸሎቶቹ ጋር፤ እንደሚያስፈልግዎ ያስተካክሉት። ከጉዞ ገጽ ይከፈታል።",
+            "የራስዎ ንባብ፦ መጻሕፍቱን፣ ጊዜውንና ስሙን ይምረጡ፤ ወይም የጀመሩትን ንባብ ያስተካክሉ። ያነበቡት እንዳለ ይቀራል።",
+            "የመጻሕፍቱ ካርታ ሙሉ ስሞችን ያሳያል፤ የተነበበውም በወርቃማ መስመር ይታያል።",
+            "በንባብ ገጾች ግርጌ ያለው አሞሌ ያሉበትን ቦታ ብቻ ያሳያል።",
+            "በቅዳሴ ካህን፣ ዲያቆንና ሕዝብ ምንጊዜም በአማርኛ ይጻፋሉ።",
+        ),
+    ),
+    ReleaseNote(
+        version = "1.12.0",
+        title = "A New Home Page",
+        titleAm = "አዲስ የቤት ገጽ",
+        changes = listOf(
+            "On Home the prayer for now is larger, the readings and today share one card, and the saying of the Fathers is easier to read.",
+            "On the bottom bar the candle flame stands above the page you are on.",
+            "The Journey opens on the yearly map, above today's list. The month is one tap away.",
+            "Choose the time of a reminder by carrying a flame along the day, from dawn into the night.",
+        ),
+        changesAm = listOf(
+            "በቤት ገጽ የሰዓቱ ጸሎት ጎልቶ ይታያል፤ የዕለቱ ግጻዌና ዛሬ በአንድ ካርድ ሆነዋል፤ የአበው ምክርም ለማንበብ ቀሏል።",
+            "ከታች ባለው አሞሌ የሻማው ነበልባል ካሉበት ገጽ በላይ ይቆማል።",
+            "ጉዞ ሲከፈት የዓመቱን ሰንጠረዥ ከዛሬው ዝርዝር በላይ ያሳያል፤ ወሩን በአንድ ንክኪ ያገኛሉ።",
+            "የማስታወሻን ሰዓት ነበልባሉን ከንጋት እስከ ሌሊት ባለው የቀኑ መስመር ላይ በማንቀሳቀስ ይመርጣሉ።",
+        ),
+    ),
+    ReleaseNote(
         version = "1.11.0",
         title = "A New Look for Every Page",
         titleAm = "አዲስ መልክ ለሁሉም ገጾች",

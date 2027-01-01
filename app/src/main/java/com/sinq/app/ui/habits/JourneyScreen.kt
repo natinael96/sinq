@@ -8,9 +8,10 @@ import com.sinq.app.ui.common.SwitchBar
 import com.sinq.app.ui.common.SinqStepperButton
 import com.sinq.app.ui.common.SinqSheet
 import com.sinq.app.ui.common.RowGroup
-import com.sinq.app.ui.common.PeriodStepper
 import com.sinq.app.ui.common.OverflowMenu
 import com.sinq.app.ui.common.NavRow
+import com.sinq.app.ui.devotion.CandleIcon
+import com.sinq.app.ui.devotion.ChaliceIcon
 import com.sinq.app.ui.common.MenuAction
 import com.sinq.app.ui.common.ListRow
 import com.sinq.app.ui.strings.AmharicStrings
@@ -94,6 +95,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import com.sinq.app.ui.settings.scheduleSummary
+import androidx.compose.foundation.lazy.LazyListScope
+import com.sinq.app.ui.common.SinqCard
 
 private fun builtInName(id: String, s: Strings): String = when (id) {
     "prayer" -> s.habitPrayer
@@ -128,8 +131,8 @@ fun journeyLine(summary: PrayerJourney.Summary, s: Strings): String {
 /**
  * ጉዞ — where have I walked?
  *
- * Today comes first: its candle and one short list to tick. The month, and the
- * year behind it, are the historical view. Nothing on this screen is consecutive,
+ * Today's candle leads, then the year walked so far with the month as its closer
+ * look, then one short list to tick for today. Nothing on this screen is consecutive,
  * so nothing here can "break": a returning user sees the same screen as a
  * faithful one, with today's candle waiting.
  */
@@ -140,6 +143,8 @@ fun JourneyScreen(
     onOpenManageHabits: () -> Unit = {},
     onOpenHour: (String) -> Unit = {},
     onOpenPrayerList: () -> Unit = {},
+    onOpenReview: () -> Unit = {},
+    onOpenCommunion: () -> Unit = {},
     onInteractingHeatmap: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -171,7 +176,6 @@ fun JourneyScreen(
         HabitsRepository.dueHabitIds(state, today).map { it to habitName(it, state, s) }
     }
     val summary = remember(state, today) { PrayerJourney.summarize(state.records, today) }
-    val journalCount by JournalRepository.count(context).collectAsState(initial = 0)
     // Per-habit summaries always count the Ethiopian month, even during a fast:
     // the hero speaks the period's language, the private records stay steady.
     val monthStart = remember(today) {
@@ -183,11 +187,41 @@ fun JourneyScreen(
     val selectedDay = selectedEpochDay?.let(LocalDate::ofEpochDay)
     val journeyViewMode by SettingsRepository.journeyViewMode(context).collectAsState(initial = com.sinq.app.data.JourneyViewMode.GRID)
 
-    var yearly by rememberSaveable { mutableStateOf(false) }
+    // ጉዞ opens on the whole year; the month is the closer look.
+    var yearly by rememberSaveable { mutableStateOf(true) }
     var hoursOpen by rememberSaveable { mutableStateOf(false) }
     val done = state.records[todayKey].orEmpty()
     val earliest = remember(state.records) {
         state.records.filterValues { it.isNotEmpty() }.keys.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.minOrNull()
+    }
+
+    // Not before the third day: a first morning should not open on an empty year.
+    val mapped = earliest != null && !earliest.isAfter(today.minusDays(2))
+    val firstDay = minOf(earliest ?: today, APP_EPOCH_EC.toGregorian())
+    val openDay = { day: LocalDate -> selectedEpochDay = day.toEpochDay() }
+    // The year as a list runs to some fifty rows, which would bury today's under it.
+    val listed = journeyViewMode == com.sinq.app.data.JourneyViewMode.LIST
+    fun LazyListScope.map() {
+        if (mapped) item(key = "map") {
+            SectionHeader(
+                if (yearly) s.yearJourneyHeader else s.monthJourneyHeader,
+                Modifier.padding(top = Spacing.lg, bottom = Spacing.sm),
+            ) {
+                SwitchBar(
+                    options = listOf(true to s.yearView, false to s.monthView),
+                    selected = yearly, onSelect = { yearly = it }, compact = true,
+                )
+            }
+            if (!yearly) JourneyMonth(state.records, today, firstDay, selectedDay, openDay)
+            else if (listed) JourneyListView(
+                records = state.records, today = today, ecYear = displayedEcYear, selectedDay = selectedDay,
+                earliest = firstDay, onYearChange = { displayedEcYear = it }, onDaySelect = openDay,
+            ) else EthiopianYearHeatmap(
+                records = state.records, today = today, ecYear = displayedEcYear, selectedDay = selectedDay,
+                earliest = firstDay, onInteracting = onInteractingHeatmap,
+                onYearChange = { displayedEcYear = it }, onDaySelect = openDay,
+            )
+        }
     }
 
     Scaffold(
@@ -237,6 +271,9 @@ fun JourneyScreen(
                         modifier = Modifier.size(width = 26.dp, height = 44.dp),
                     )
                 }
+            }
+            if (!listed) map()
+            item(key = "list") {
                 val prayed = hourItems.filter { it.first in done }
                 val kept = habitItems.count { it.first in done } + if (prayed.isNotEmpty()) 1 else 0
                 val asked = habitItems.size + if (hourItems.isNotEmpty()) 1 else 0
@@ -277,7 +314,10 @@ fun JourneyScreen(
                         }
                         habitItems.forEach { (id, name) ->
                             add {
-                                TickRow(name, habitDetail(state, id, monthStart, today, s), id in done) {
+                                TickRow(
+                                    name, state.schedules[id]?.let { scheduleSummary(it, s, context) }, id in done,
+                                    kept = habitKept(state, id, monthStart, today, s),
+                                ) {
                                     scope.launch { HabitsRepository.toggle(context, todayKey, id) }
                                 }
                             }
@@ -289,41 +329,23 @@ fun JourneyScreen(
                         {
                             NavRow(
                                 s.journalTitle, onOpenJournal, Modifier.heightIn(min = 56.dp),
-                                subtitle = if (journalCount > 0) s.journalEntriesCount(journalCount) else s.journalKindReflectionDesc,
                                 leadingIcon = Icons.Outlined.EditNote,
                             )
                         },
-                        { NavRow(s.prayerListTitle, onOpenPrayerList, Modifier.heightIn(min = 56.dp), subtitle = s.prayerListDesc, leadingIcon = Icons.Outlined.VolunteerActivism) },
+                        { NavRow(s.prayerListTitle, onOpenPrayerList, Modifier.heightIn(min = 56.dp), leadingIcon = Icons.Outlined.VolunteerActivism) },
+                        { NavRow(s.reviewTitle, onOpenReview, Modifier.heightIn(min = 56.dp), leadingIcon = CandleIcon) },
+                        { NavRow(s.communionTitle, onOpenCommunion, Modifier.heightIn(min = 56.dp), leadingIcon = ChaliceIcon) },
                     ),
                     Modifier.padding(top = Spacing.md),
                 )
             }
 
-            // Not before the third day: a first morning should not open on an empty year.
-            if (earliest != null && !earliest.isAfter(today.minusDays(2))) item(key = "map") {
-                SwitchBar(
-                    options = listOf(false to s.monthView, true to s.yearView),
-                    selected = yearly, onSelect = { yearly = it },
-                    modifier = Modifier.padding(top = Spacing.xl, bottom = Spacing.xs),
-                )
-                val firstDay = minOf(earliest, APP_EPOCH_EC.toGregorian())
-                val openDay = { day: LocalDate -> selectedEpochDay = day.toEpochDay() }
-                if (!yearly) JourneyMonth(state.records, today, firstDay, openDay)
-                else if (journeyViewMode == com.sinq.app.data.JourneyViewMode.LIST) JourneyListView(
-                    records = state.records, today = today, ecYear = displayedEcYear, selectedDay = selectedDay,
-                    earliestYear = EthiopianDate.from(firstDay).year, modifier = Modifier.fillMaxWidth(),
-                    onYearChange = { displayedEcYear = it }, onDaySelect = openDay,
-                ) else EthiopianYearHeatmap(
-                    records = state.records, today = today, ecYear = displayedEcYear, selectedDay = selectedDay,
-                    earliestYear = EthiopianDate.from(firstDay).year, modifier = Modifier.fillMaxWidth(),
-                    onInteracting = onInteractingHeatmap, onYearChange = { displayedEcYear = it }, onDaySelect = openDay,
-                )
-            }
+            if (listed) map()
         }
     }
     if (selectedDay != null) DaySheet(
         selectedDay, state, hourItems, today,
-        earliest = minOf(earliest ?: today, APP_EPOCH_EC.toGregorian()),
+        earliest = firstDay,
         onDay = { selectedEpochDay = it.toEpochDay() },
         onDismiss = { selectedEpochDay = null },
         onOpenEntry = { selectedEpochDay = null; onOpenEntry(it) },
@@ -338,6 +360,8 @@ private fun TickRow(
     detail: String?,
     done: Boolean,
     modifier: Modifier = Modifier,
+    /** At the end of the row: the days kept of the days asked for. */
+    kept: String? = null,
     onOpen: (() -> Unit)? = null,
     onToggle: () -> Unit,
 ) {
@@ -364,6 +388,10 @@ private fun TickRow(
                 Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
                 if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (kept != null) Text(
+                kept, Modifier.padding(start = Spacing.sm),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         if (onOpen != null) IconButton(onClick = onOpen) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = s.openHour(name), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -373,22 +401,37 @@ private fun TickRow(
 
 /** One month, large enough to touch a day of it. */
 @Composable
-private fun JourneyMonth(records: Map<String, Set<String>>, today: LocalDate, earliest: LocalDate, onDay: (LocalDate) -> Unit) {
+private fun JourneyMonth(
+    records: Map<String, Set<String>>,
+    today: LocalDate,
+    earliest: LocalDate,
+    selectedDay: LocalDate?,
+    onDay: (LocalDate) -> Unit,
+) = SinqCard(contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm, bottom = Spacing.lg)) {
     val s = LocalStrings.current
     var back by rememberSaveable { mutableIntStateOf(0) }
     val now = EthiopianDate.from(today)
     val first = EthiopianDate.from(earliest)
     val (year, month) = shiftedEthiopianMonth(now.year, now.month, -back)
     val gold = MaterialTheme.colorScheme.secondary
-    PeriodStepper(
+    val cells = remember(year, month) { ethiopianMonthCells(year, month) }
+    JourneyMapHeader(
         // The Church's own months, in either language, as on the year.
         label = "${AmharicStrings.ethMonths[month - 1]} ${s.numeral(year)}",
+        daysPrayed = remember(records, year, month, today) {
+            val start = EthiopianDate(year, month, 1).toGregorian()
+            daysPrayedBetween(records, start, start.plusDays(cells.count { it != null } - 1L), today)
+        },
         previousDescription = s.previousMonth, nextDescription = s.nextMonth,
-        onPrevious = { back++ }, onNext = { back-- },
         previousEnabled = year * 13 + month > first.year * 13 + first.month, nextEnabled = back > 0,
+        onPrevious = { back++ }, onNext = { back-- },
+        earliest = earliest, today = today, selectedDay = selectedDay,
+        onPickDay = { day ->
+            back = EthiopianDate.from(day).let { (now.year * 13 + now.month) - (it.year * 13 + it.month) }
+            onDay(day)
+        },
     )
-    val cells = remember(year, month) { ethiopianMonthCells(year, month) }
-    Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Row(Modifier.fillMaxWidth().padding(top = Spacing.xs).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         s.dayLabels.forEach {
             Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
@@ -405,7 +448,7 @@ private fun JourneyMonth(records: Map<String, Set<String>>, today: LocalDate, ea
                     Box(
                         Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 40.dp)
                             .clip(MaterialTheme.shapes.small)
                             .background(if (strength > 0f) gold.copy(alpha = strength) else MaterialTheme.colorScheme.onSurface.copy(alpha = if (ahead) 0.03f else 0.07f))
                             .then(if (date == today) Modifier.border(2.dp, sinqColors.todayRing, MaterialTheme.shapes.small) else Modifier)
@@ -484,26 +527,15 @@ private fun DaySheet(
 }
 
 /**
- * What a habit's row says on its right: days kept of the last thirty, in Ge'ez
- * numerals — and for a habit kept on a cadence, days kept of the days it was
- * actually asked for, with the cadence named. Four Sundays out of four is a
- * kept rule; four days out of thirty is not the same fact.
+ * What a habit's row says on its right: days kept of this month's days so far —
+ * or, for a habit kept on a cadence, of the days it was actually asked for. Four
+ * Sundays out of four is a kept rule; four days out of thirty is not the same fact.
  */
-@Composable
-private fun habitDetail(
-    state: HabitsState,
-    habitId: String,
-    monthStart: LocalDate,
-    today: LocalDate,
-    s: Strings,
-): String {
-    val kept = HabitsRepository.habitDaysBetween(state.records, habitId, monthStart, today)
+private fun habitKept(state: HabitsState, habitId: String, monthStart: LocalDate, today: LocalDate, s: Strings): String {
     val schedule = state.schedules[habitId]
-        ?: return s.keptOf(kept, daysBetweenInclusive(monthStart, today))
-    val due = generateSequence(monthStart) { it.plusDays(1) }
-        .takeWhile { !it.isAfter(today) }
-        .count { schedule.isDueOn(it) }
-    return "${s.keptOf(kept, due)}  ·  ${scheduleSummary(schedule, s, LocalContext.current)}"
+    val asked = if (schedule == null) daysBetweenInclusive(monthStart, today)
+    else generateSequence(monthStart) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.count { schedule.isDueOn(it) }
+    return s.keptOf(HabitsRepository.habitDaysBetween(state.records, habitId, monthStart, today), asked)
 }
 
 private fun daysBetweenInclusive(start: LocalDate, end: LocalDate): Int =

@@ -47,7 +47,7 @@ import java.time.LocalDate
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun ReadingChooseScreen(onBack: () -> Unit, onStarted: () -> Unit) {
+fun ReadingChooseScreen(onBack: () -> Unit, onStarted: () -> Unit, onOpenRoute: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = LocalStrings.current
@@ -65,7 +65,7 @@ fun ReadingChooseScreen(onBack: () -> Unit, onStarted: () -> Unit) {
     val state = stateLoad.value ?: return
 
     pending?.let { plan ->
-        StartSheet(plan, bookNames, onDismiss = { pending = null }, onStart = {
+        StartSheet(plan, bookNames, onDismiss = { pending = null }, onAdjust = { pending = null; onOpenRoute(ownPlanRoute(plan.id)) }, onStart = {
             pending = null
             action.run {
                 ReadingPlanRepository.start(context, plan.id, today)
@@ -91,7 +91,7 @@ fun ReadingChooseScreen(onBack: () -> Unit, onStarted: () -> Unit) {
                 )
                 Spacer(Modifier.height(Spacing.sm))
             }
-            planChoices(content, state, s) { if (!action.busy) pending = it }
+            planChoices(content, state, s, onMake = { onOpenRoute(ownPlanRoute()) }) { if (!action.busy) pending = it }
             item {
                 Text(
                     s.readingPsalterAlongside,

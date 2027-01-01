@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sinq.app.model.ActivePlan
+import com.sinq.app.model.BookVerses
+import com.sinq.app.model.OwnPlan
 import com.sinq.app.model.PlanDay
 import com.sinq.app.model.ReadingPlan
 import com.sinq.app.model.Redistribution
@@ -36,6 +38,7 @@ object ReadingPlanRepository {
 
     private const val TAG = "ReadingPlanRepository"
     private const val PATH = "content/reading/plans.json"
+    private const val VERSES_PATH = "content/reading/verses.json"
 
     private val KEY_STATE = stringPreferencesKey("reading_plan_json")
 
@@ -44,9 +47,34 @@ object ReadingPlanRepository {
     @Volatile
     private var cache: ReadingPlanContent? = null
 
+    @Volatile
+    private var versesCache: List<BookVerses>? = null
+
     // ── the bundled plans ────────────────────────────────────────────────────
 
-    suspend fun content(context: Context): ReadingPlanContent =
+    /** The bundled plans, and after them the reader's own. */
+    suspend fun content(context: Context): ReadingPlanContent {
+        val bundled = bundled(context)
+        val own = current(context).own
+        if (own.isEmpty()) return bundled
+        val verses = verses(context)
+        return withContext(Dispatchers.Default) {
+            bundled.copy(plans = bundled.plans + own.map { OwnPlans.build(it, verses) }.filter { it.days > 0 })
+        }
+    }
+
+    /** The verses of every chapter, in the canon's order. */
+    suspend fun verses(context: Context): List<BookVerses> =
+        versesCache ?: withContext(Dispatchers.IO) {
+            runCatching {
+                val raw = context.applicationContext.assets
+                    .open(VERSES_PATH).readBytes().decodeToString()
+                json.decodeFromString<List<BookVerses>>(raw)
+            }.onFailure { Log.e(TAG, "Failed to load verse counts", it) }
+                .getOrNull()?.also { versesCache = it } ?: emptyList()
+        }
+
+    private suspend fun bundled(context: Context): ReadingPlanContent =
         cache ?: withContext(Dispatchers.IO) {
             runCatching {
                 val raw = context.applicationContext.assets
@@ -83,6 +111,8 @@ object ReadingPlanRepository {
      * what has been read of it is kept either way.
      */
     suspend fun start(context: Context, planId: String, today: LocalDate = LocalDate.now()) {
+        // The reader's own plan goes on from where it was left.
+        current(context).own.firstOrNull { it.id == planId }?.let { return saveOwn(context, it, null, today) }
         update(context) { st ->
             val kept = st.plansKept.filterNot { it.planId == planId }
             st.copy(
@@ -106,6 +136,25 @@ object ReadingPlanRepository {
 
     suspend fun restart(context: Context, planId: String, today: LocalDate = LocalDate.now()) {
         update(context) { restarted(it, planId, today) }
+    }
+
+    /** Keep a plan the reader arranged, in the place of [replaces] when it was made from a kept one. */
+    suspend fun saveOwn(context: Context, own: OwnPlan, replaces: String?, today: LocalDate = LocalDate.now()) {
+        val plan = OwnPlans.build(own, verses(context))
+        update(context) { OwnPlans.saved(it, own, plan, replaces, today) }
+    }
+
+    /** Remove an arrangement. The chapters read stay on the map. */
+    suspend fun deleteOwn(context: Context, id: String) {
+        update(context) { st ->
+            st.copy(
+                own = st.own.filterNot { it.id == id },
+                active = st.plansKept.filterNot { it.planId == id },
+                activePlanId = "", startedOn = "",
+                read = st.read - id,
+                redistributed = st.redistributed - id,
+            )
+        }
     }
 
     /** Stop one plan. The others carry on, and what was read stays read. */
@@ -369,6 +418,7 @@ object ReadingPlanRepository {
                 lastReadOn = maxOf(cur.lastReadOn, restored.lastReadOn),
                 // The device's own repacking wins: it matches the dates it is living under.
                 redistributed = restored.redistributed + cur.redistributed,
+                own = cur.own + restored.own.filter { r -> cur.own.none { it.id == r.id } },
             )
         }
     }

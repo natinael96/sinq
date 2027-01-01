@@ -20,6 +20,7 @@ import com.sinq.app.ui.library.WudaseMaryamScreen
 import com.sinq.app.ui.marks.MarksScreen
 import com.sinq.app.ui.psalter.PSALTER_BOOKMARK_ID
 import com.sinq.app.ui.psalter.PsalterScreen
+import com.sinq.app.ui.reading.OwnPlanScreen
 import com.sinq.app.ui.reading.ReadingChooseScreen
 import com.sinq.app.ui.reading.ReadingMapScreen
 import com.sinq.app.ui.reading.ReadingPlanDaysScreen
@@ -253,6 +254,18 @@ fun NavGraphBuilder.libraryGraph(
         ReadingChooseScreen(
             onBack = { navController.popBackStack() },
             onStarted = { navController.popBackStack() },
+            onOpenRoute = { route -> navController.navigate(route) { launchSingleTop = true } },
+        )
+    }
+    composable(
+        route = "reading/own?plan={plan}",
+        arguments = listOf(navArgument("plan") { type = NavType.StringType; nullable = true; defaultValue = null }),
+    ) { backStackEntry ->
+        OwnPlanScreen(
+            planId = backStackEntry.arguments?.getString("plan"),
+            onBack = { navController.popBackStack() },
+            // Past the chooser, to the plan that was just kept.
+            onSaved = { if (!navController.popBackStack("reading", inclusive = false)) navController.popBackStack() },
         )
     }
     composable("reading/map") {

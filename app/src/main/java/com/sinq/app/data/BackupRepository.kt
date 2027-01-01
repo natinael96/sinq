@@ -389,7 +389,7 @@ object BackupRepository {
                 HighlightRepository.replaceAll(context, backup.highlights)
                 PrayerListRepository.setPeople(context, backup.prayerList)
                 if (backup.journal.isNotEmpty()) JournalRepository.replaceAll(context, backup.journal)
-                if (backup.readingPlan.completedDays.isNotEmpty() || backup.readingPlan.plansKept.isNotEmpty()) {
+                if (backup.readingPlan.completedDays.isNotEmpty() || backup.readingPlan.plansKept.isNotEmpty() || backup.readingPlan.own.isNotEmpty() || backup.readingPlan.readChapters.isNotEmpty()) {
                     ReadingPlanRepository.replaceAll(context, backup.readingPlan)
                 }
                 backup.modes?.let { ModesRepository.replaceAll(context, it) }
@@ -423,7 +423,7 @@ object BackupRepository {
                         existing + backup.vows.filter { vow -> existing.none { it.id == vow.id } },
                     )
                 }
-                if (backup.readingPlan.completedDays.isNotEmpty() || backup.readingPlan.plansKept.isNotEmpty()) {
+                if (backup.readingPlan.completedDays.isNotEmpty() || backup.readingPlan.plansKept.isNotEmpty() || backup.readingPlan.own.isNotEmpty() || backup.readingPlan.readChapters.isNotEmpty()) {
                     ReadingPlanRepository.merge(context, backup.readingPlan)
                 }
                 if (backup.journal.isNotEmpty()) JournalRepository.merge(context, backup.journal)

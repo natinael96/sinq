@@ -5,6 +5,44 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.13.0] — 2027-01-01
+
+_versionCode 141 · a prayer rope, the evening review, and preparing for Holy Communion_
+
+### Added
+- **መቁጠሪያ:** a prayer rope of forty-one knots with እግዚኦ መሐረነ ክርስቶስ. Three quick taps on the date at the
+  top of Home open it. The count is not saved anywhere.
+- **የዕለቱ ምርመራ:** a short evening review in four parts, each with a psalm. Notes stay on the phone and are
+  kept only until the next day.
+- **የቅዱስ ቍርባን ዝግጅት:** the steps before and after Holy Communion, with their prayers in Amharic and Ge'ez.
+  The day, steps, hours and prayers can be changed. Both new pages open from the Journey.
+- **Your own reading plan:** choose the books, the minutes a day or the number of days, and a name. A plan
+  already being read can be changed the same way, and what was read of it is kept.
+
+### Changed
+- The map of the books shows whole names and the number of chapters, with a gold line for what you have read.
+- The bar at the foot of a reading shows only the place, such as ፫/፱, and the Psalter counts its psalms the same way.
+- In ቅዳሴ the priest, the deacon and the people are named in Amharic in both app languages.
+
+## [1.12.0] — 2027-01-01
+
+_versionCode 138 · a new Home, and the Journey opens on the year_
+
+### Changed
+- Home: the prayer for now is larger, the readings (ግጻዌ) and today (ዛሬ) share one
+  card, and the saying of the Fathers stands large on the page itself.
+- The bottom bar has a straight edge. The candle flame stands on it and lights the
+  page you are on.
+- The Journey opens on the yearly map, now a card above today's list. The month is one
+  tap away and has the same heading, with its days prayed and a way to choose a day.
+- The yearly map is quieter: a dot marks a fast and a ring marks today.
+- A time is chosen on one line of the day: carry the flame from dawn, over noon, into the
+  night. Dots mark the hours of prayer, and two buttons move it by five minutes.
+
+### Fixed
+- On rows with a switch, such as the tithe reminder, long text no longer runs up against the
+  switch.
+
 ## [1.11.0] — 2026-12-28
 
 _versionCode 137 · a new look for every page_

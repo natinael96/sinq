@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.ReadingPlanRepository
@@ -134,6 +137,23 @@ internal fun shortBookName(name: String, abbr: String): String {
     return order + lead + word.take(if (order.isEmpty() && lead.isEmpty()) 4 else 3)
 }
 
+/** A book without the words every book has: ዘፍጥረት, ፩ ሳሙኤል, ማቴዎስ. */
+internal fun mapBookName(name: String): String {
+    var words = name.split(" ").filter { it.isNotBlank() }
+    val order = when {
+        words.first() == "1ኛ" || words.last() == "ቀዳማዊ" -> "፩ "
+        words.first() == "2ኛ" || words.last() in setOf("ካልዕ", "ካልእ") -> "፪ "
+        words.first() == "3ኛ" || words.last() == "ሣልስ" -> "፫ "
+        else -> ""
+    }
+    words = words.filterNot { it.endsWith("ኛ") || it in setOf("ቀዳማዊ", "ካልዕ", "ካልእ", "ሣልስ", "ሰዎች", "ዘሰሎሞን") }
+    if (words.size > 1 && words.first() in setOf("ኦሪት", "መጽሐፈ", "ትንቢተ", "ወደ")) words = words.drop(1)
+    // ኢያሱ ወልደ ነዌ and ዮሴፍ ወልደ ኮርዮን go by their own names.
+    words = words.takeWhile { it != "ወልደ" }
+    if (words.last() in setOf("ወንጌል", "መልእክት")) words = listOf(words.first().removePrefix("የ"))
+    return order + words.joinToString(" ")
+}
+
 /** The Church's own order of the groups, which is the order they are drawn in. */
 private val SECTION_ORDER = listOf(
     "Pentateuch", "Historical", "PoetryWisdom", "MajorProphet", "MinorProphet",
@@ -163,12 +183,8 @@ fun ReadingMapScreen(onBack: () -> Unit, onOpenRoute: (String) -> Unit) {
     val books = booksLoad.value.orEmpty()
     if (com.sinq.app.ui.common.contentLoadScreen(booksLoad, s.readingMapTitle, onBack, books.isEmpty())) return
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    // Five across, and fewer once the letters are large enough to need the room.
-    val columns = when (androidx.compose.ui.platform.LocalDensity.current.fontScale) {
-        in 0f..1.3f -> 5
-        in 1.3f..1.7f -> 4
-        else -> 3
-    }
+    // Three across so that names are whole, and fewer once the letters are large.
+    val columns = mapColumns(androidx.compose.ui.platform.LocalDensity.current.fontScale)
 
     val read = books.sumOf { it.read }
     val total = books.sumOf { it.chapters }
@@ -235,7 +251,7 @@ fun ReadingMapScreen(onBack: () -> Unit, onOpenRoute: (String) -> Unit) {
                 item(key = "books_$key") {
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         group.chunked(columns).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                                 row.forEach { book -> BookCell(book, Modifier.weight(1f)) { open = book.slug } }
                                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                             }
@@ -302,7 +318,13 @@ private fun Milestone(
     Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** One book: plain until begun, filling from the bottom as it is read, gold when whole. */
+internal fun mapColumns(fontScale: Float): Int = when (fontScale) {
+    in 0f..1.3f -> 3
+    in 1.3f..1.7f -> 2
+    else -> 1
+}
+
+/** One book by its whole name: a gold line grows along its foot as it is read, and the cell is gold when all is. */
 @Composable
 private fun BookCell(book: ReadingMapBook, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val s = LocalStrings.current
@@ -310,27 +332,39 @@ private fun BookCell(book: ReadingMapBook, modifier: Modifier = Modifier, onClic
     val fraction = if (book.chapters > 0) book.read.toFloat() / book.chapters else 0f
     val whole = fraction >= 1f
     val said = "${book.name}, ${s.readingBookChapters(geezCount(book.read), geezNumeral(book.chapters))}"
-    Box(
+    val plain = com.sinq.app.ui.common.groupedCardColor()
+    Column(
         modifier
-            .heightIn(min = 56.dp)
+            .fillMaxHeight()
+            .heightIn(min = 64.dp)
             .clip(MaterialTheme.shapes.medium)
-            .background(if (whole) gold else com.sinq.app.ui.common.groupedCardColor())
+            .background(if (whole) gold.copy(alpha = 0.22f).compositeOver(plain) else plain)
             .drawBehind {
-                if (!whole) drawRect(
-                    gold.copy(alpha = 0.38f),
-                    topLeft = androidx.compose.ui.geometry.Offset(0f, size.height * (1 - fraction)),
-                )
+                if (fraction > 0f && !whole) {
+                    val high = 3.dp.toPx()
+                    drawRect(
+                        gold,
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - high),
+                        size = androidx.compose.ui.geometry.Size(size.width * fraction, high),
+                    )
+                }
             }
             .clickable(onClick = onClick)
-            .clearAndSetSemantics { contentDescription = said; role = androidx.compose.ui.semantics.Role.Button; onClick { onClick(); true } },
-        contentAlignment = Alignment.Center,
+            .clearAndSetSemantics { contentDescription = said; role = androidx.compose.ui.semantics.Role.Button; onClick { onClick(); true } }
+            .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            book.short,
+            mapBookName(book.name),
             style = MaterialTheme.typography.titleSmall,
-            color = if (whole) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = Spacing.xxs, vertical = Spacing.sm),
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Text(
+            if (book.read > 0 && !whole) "${geezNumeral(book.read)} / ${geezNumeral(book.chapters)}" else geezNumeral(book.chapters),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (whole) gold else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

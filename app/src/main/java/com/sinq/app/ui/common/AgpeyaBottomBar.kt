@@ -1,7 +1,6 @@
 package com.sinq.app.ui.common
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -9,7 +8,6 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,17 +52,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -79,8 +72,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.luminance
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.AgpeyaTheme
 import com.sinq.app.ui.theme.IconSize
@@ -107,6 +104,15 @@ internal fun usesNavigationRail(width: Dp): Boolean = width >= 600.dp
 /** Past this the four labels no longer fit side by side on a narrow phone. */
 private const val MAX_BAR_FONT_SCALE = 1.5f
 
+private val BarSurfaceHeight = 68.dp
+
+/** The room above the bar that the flame stands in. */
+private val BarFlameHeight = 24.dp
+
+/** What a page leaves clear at its foot: the bar, its flame, its margin, and some air. */
+@Composable
+fun bottomBarClearance(): Dp = BarSurfaceHeight + BarFlameHeight + Spacing.md + Spacing.xl + bottomBarTextGrowth()
+
 /** What the bar adds to its height for enlarged text. */
 @Composable
 fun bottomBarTextGrowth(): Dp =
@@ -117,122 +123,6 @@ val LocalOpeningDone = compositionLocalOf { true }
 
 /** Extra bottom padding applied to scrollable content when the floating bottom bar is present. */
 val LocalBottomBarPadding = compositionLocalOf { 0.dp }
-
-/**
- * A custom bar background Shape: rounded rectangle with a smooth concave dip in
- * the top edge centered at [notchCenterX].
- *
- * Uses cubic Beziers with steeper eased shoulders so the dip reads as a clear cradle.
- */
-class NotchedBarShape(
-    val notchCenterX: Float,
-    val cornerRadius: Dp = 24.dp,
-    val notchWidth: Dp = 52.dp,
-    val notchDepth: Dp = 13.dp,
-) : Shape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Outline {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return Outline.Generic(Path())
-
-        val r = with(density) { cornerRadius.toPx() }.coerceAtMost(h / 2f)
-        val nw = with(density) { notchWidth.toPx() }
-        val nd = with(density) { notchDepth.toPx() }
-
-        if (notchCenterX <= 0f) {
-            val fallbackPath = Path().apply {
-                addRoundRect(RoundRect(Rect(0f, 0f, w, h), CornerRadius(r, r)))
-            }
-            return Outline.Generic(fallbackPath)
-        }
-
-        val minX = (r + nw / 2f).coerceAtMost(w / 2f)
-        val maxX = (w - r - nw / 2f).coerceAtLeast(minX)
-        val cx = notchCenterX.coerceIn(minX, maxX)
-        val left = cx - nw / 2f
-        val right = cx + nw / 2f
-
-        val path = Path().apply {
-            moveTo(0f, r)
-            // Top-left rounded corner
-            arcTo(
-                rect = Rect(0f, 0f, 2 * r, 2 * r),
-                startAngleDegrees = 180f,
-                sweepAngleDegrees = 90f,
-                forceMoveTo = false,
-            )
-
-            // Top edge to the start of the notch
-            lineTo(left, 0f)
-
-            // Smooth concave dip using cubic Beziers with steeper eased shoulders
-            cubicTo(
-                x1 = left + nw * 0.12f, y1 = 0f,
-                x2 = cx - nw * 0.20f, y2 = nd,
-                x3 = cx, y3 = nd,
-            )
-            cubicTo(
-                x1 = cx + nw * 0.20f, y1 = nd,
-                x2 = right - nw * 0.12f, y2 = 0f,
-                x3 = right, y3 = 0f,
-            )
-
-            // Top edge to the top-right corner
-            lineTo(w - r, 0f)
-            // Top-right rounded corner
-            arcTo(
-                rect = Rect(w - 2 * r, 0f, w, 2 * r),
-                startAngleDegrees = 270f,
-                sweepAngleDegrees = 90f,
-                forceMoveTo = false,
-            )
-
-            // Right edge to bottom-right corner
-            lineTo(w, h - r)
-            // Bottom-right rounded corner
-            arcTo(
-                rect = Rect(w - 2 * r, h - 2 * r, w, h),
-                startAngleDegrees = 0f,
-                sweepAngleDegrees = 90f,
-                forceMoveTo = false,
-            )
-
-            // Bottom edge to bottom-left corner
-            lineTo(r, h)
-            // Bottom-left rounded corner
-            arcTo(
-                rect = Rect(0f, h - 2 * r, 2 * r, h),
-                startAngleDegrees = 90f,
-                sweepAngleDegrees = 90f,
-                forceMoveTo = false,
-            )
-
-            close()
-        }
-        return Outline.Generic(path)
-    }
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is NotchedBarShape) return false
-        return notchCenterX == other.notchCenterX &&
-            cornerRadius == other.cornerRadius &&
-            notchWidth == other.notchWidth &&
-            notchDepth == other.notchDepth
-    }
-
-    override fun hashCode(): Int {
-        var result = notchCenterX.hashCode()
-        result = 31 * result + cornerRadius.hashCode()
-        result = 31 * result + notchWidth.hashCode()
-        result = 31 * result + notchDepth.hashCode()
-        return result
-    }
-}
 
 /** How long the flame stays lively before it burns still. */
 private const val FLICKER_SECONDS = 4f
@@ -451,8 +341,8 @@ fun CandleFlame(
 }
 
 /**
- * Redesigned bottom navigation bar featuring a custom notched card surface
- * and a realistic animated candle flame active indicator.
+ * The bottom bar: a plain rounded surface with a candle flame standing on its top
+ * edge over the page you are on, and the flame's light falling on that tab.
  */
 @Composable
 fun AgpeyaBottomBar(
@@ -475,18 +365,16 @@ fun AgpeyaBottomBar(
     }
 
     val canvasWidth = 48.dp
-    val notchDepth = 13.dp
-    val notchWidth = 52.dp
-    val cornerRadius = 24.dp
+    val barShape = RoundedCornerShape(24.dp)
     // The labels grow with the phone's text size, and the bar grows with them.
-    val barSurfaceHeight = 60.dp + bottomBarTextGrowth()
-    val flameOverlap = 12.dp
+    val barSurfaceHeight = BarSurfaceHeight + bottomBarTextGrowth()
+    val flameOverlap = BarFlameHeight
     val totalBarHeight = barSurfaceHeight + flameOverlap
 
     var barWidthPx by remember { mutableFloatStateOf(0f) }
 
     // Navigation and flame motion animatables
-    val notchXAnim = remember { Animatable(0f) }
+    val lightX = remember { Animatable(0f) }
     val leanAngleAnim = remember { Animatable(0f) }
     val igniteScale = remember { Animatable(1f) }
     val igniteAlpha = remember { Animatable(1f) }
@@ -497,17 +385,17 @@ fun AgpeyaBottomBar(
 
     LaunchedEffect(targetX, barWidthPx) {
         if (barWidthPx <= 0f) return@LaunchedEffect
-        if (notchXAnim.value <= 0f) {
-            notchXAnim.snapTo(targetX)
+        if (lightX.value <= 0f) {
+            lightX.snapTo(targetX)
             leanAngleAnim.snapTo(0f)
             igniteScale.snapTo(1f)
             igniteAlpha.snapTo(1f)
             return@LaunchedEffect
         }
-        if (targetX == notchXAnim.value) return@LaunchedEffect
+        if (targetX == lightX.value) return@LaunchedEffect
 
         if (motion.enabled) {
-            val dir = if (targetX > notchXAnim.value) 1f else -1f
+            val dir = if (targetX > lightX.value) 1f else -1f
             // Flame leans in direction of travel, then settles upright with damped spring
             launch {
                 leanAngleAnim.animateTo(
@@ -522,13 +410,13 @@ fun AgpeyaBottomBar(
                     ),
                 )
             }
-            // Decelerating slide for notch and flame, with ignition pop on arrival
+            // Decelerating slide for the flame and its light, with ignition pop on arrival
             launch {
                 igniteScale.animateTo(
                     targetValue = 0.70f,
                     animationSpec = tween(80),
                 )
-                notchXAnim.animateTo(
+                lightX.animateTo(
                     targetValue = targetX,
                     animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
                 )
@@ -548,29 +436,16 @@ fun AgpeyaBottomBar(
                 )
             }
         } else {
-            notchXAnim.snapTo(targetX)
+            lightX.snapTo(targetX)
             leanAngleAnim.snapTo(0f)
             igniteScale.snapTo(1f)
             igniteAlpha.snapTo(1f)
         }
     }
 
-    val barShape = remember(notchXAnim.value) {
-        NotchedBarShape(
-            notchCenterX = notchXAnim.value,
-            cornerRadius = cornerRadius,
-            notchWidth = notchWidth,
-            notchDepth = notchDepth,
-        )
-    }
-
-    val barGradient = remember {
-        Brush.verticalGradient(
-            0f to Color.White.copy(alpha = 0.06f),
-            0.55f to Color.Transparent,
-            1f to Color.Black.copy(alpha = 0.18f),
-        )
-    }
+    // On a dark ground the bar needs the hairline HeroCard has there.
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.2f
+    val gold = sinq.onHeroGold
 
     Box(
         modifier = modifier
@@ -578,7 +453,7 @@ fun AgpeyaBottomBar(
             .graphicsLayer(clip = false)
             .navigationBarsPadding()
             .padding(horizontal = Spacing.md)
-            .padding(bottom = Spacing.sm),
+            .padding(bottom = Spacing.md),
     ) {
         Box(
             modifier = Modifier
@@ -586,7 +461,7 @@ fun AgpeyaBottomBar(
                 .height(totalBarHeight)
                 .graphicsLayer(clip = false),
         ) {
-            // 1. Notched bar surface with tabs
+            // 1. The bar and its tabs, with the light of the flame falling into it
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -594,8 +469,24 @@ fun AgpeyaBottomBar(
                     .height(barSurfaceHeight)
                     .clip(barShape)
                     .background(sinq.hero, barShape)
-                    .background(barGradient, barShape)
-                    .border(BorderStroke(1.dp, sinq.onHeroGold.copy(alpha = 0.20f)), barShape)
+                    .drawBehind {
+                        val x = lightX.value
+                        if (x <= 0f) return@drawBehind
+                        val radius = 54.dp.toPx()
+                        // A circle pressed flat, so the light spreads along the bar.
+                        scale(scaleX = 1f, scaleY = 40f / 54f, pivot = Offset(x, 0f)) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(gold.copy(alpha = 0.42f), gold.copy(alpha = 0f)),
+                                    center = Offset(x, 0f),
+                                    radius = radius,
+                                ),
+                                radius = radius,
+                                center = Offset(x, 0f),
+                            )
+                        }
+                    }
+                    .then(if (isDark) Modifier.border(0.5.dp, gold.copy(alpha = 0.20f), barShape) else Modifier)
                     .onSizeChanged { barWidthPx = it.width.toFloat() },
             ) {
                 Row(
@@ -613,20 +504,26 @@ fun AgpeyaBottomBar(
                 }
             }
 
-            // 2. Active Indicator: Candle Flame (unclipped in parent Box)
-            // Flame base is at flameOverlap + 2.5dp (inside the dip).
-            // In CandleFlame Canvas, baseY is at 38dp.
-            // Translation places baseY at (flameOverlap + 2.5dp).
+            // 2. The flame on its small gold plate, unclipped in the parent Box.
+            // CandleFlame draws its base at 38dp; the plate is the bar's top edge.
             if (barWidthPx > 0f) {
                 val canvasWidthPx = with(density) { canvasWidth.toPx() }
-                val flameTopYPx = with(density) { (flameOverlap + 2.5.dp - 38.dp).toPx() }
+                val flameTopYPx = with(density) { (flameOverlap - 1.dp - 38.dp).toPx() }
 
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = flameOverlap - 1.dp)
+                        .graphicsLayer { translationX = lightX.value - size.width / 2f }
+                        .size(width = 26.dp, height = 3.dp)
+                        .background(gold, CircleShape),
+                )
                 CandleFlame(
                     burnKey = current,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .graphicsLayer {
-                            translationX = notchXAnim.value - canvasWidthPx / 2f
+                            translationX = lightX.value - canvasWidthPx / 2f
                             translationY = flameTopYPx
                             scaleX = igniteScale.value
                             scaleY = igniteScale.value
@@ -722,6 +619,12 @@ private fun RowScope.TabSlot(
         }
     }
 
+    val color by animateColorAsState(
+        targetValue = if (selected) sinq.onHeroGold else sinq.onHeroMuted,
+        animationSpec = motion.spec(150),
+        label = "tabColor",
+    )
+
     Column(
         modifier = Modifier
             .weight(1f)
@@ -733,47 +636,21 @@ private fun RowScope.TabSlot(
                 onClick = onSelect,
             )
             .semantics { contentDescription = label }
-            .padding(top = 6.5.dp, bottom = 6.dp, start = 4.dp, end = 4.dp),
+            .padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Top,
+        verticalArrangement = Arrangement.Center,
     ) {
-        // Active icon with warm flame glow, scale pop, and crossfade
-        Box(
-            contentAlignment = Alignment.Center,
+        Icon(
+            imageVector = tab.icon,
+            contentDescription = null,
+            tint = color,
             modifier = Modifier
+                .size(IconSize.medium)
                 .graphicsLayer {
                     scaleX = iconScale.value
                     scaleY = iconScale.value
-                }
-                .then(
-                    if (selected) {
-                        Modifier.drawBehind {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        sinq.onHeroGold.copy(alpha = 0.16f),
-                                        Color.Transparent,
-                                    ),
-                                    radius = size.maxDimension * 0.95f,
-                                ),
-                            )
-                        }
-                    } else Modifier
-                ),
-        ) {
-            Crossfade(
-                targetState = selected,
-                animationSpec = motion.spec(150),
-                label = "tabIconCrossfade",
-            ) { isSelected ->
-                Icon(
-                    imageVector = if (isSelected) tab.selectedIcon else tab.icon,
-                    contentDescription = null,
-                    tint = if (isSelected) sinq.onHeroGold else sinq.onHeroMuted,
-                    modifier = Modifier.size(IconSize.medium),
-                )
-            }
-        }
+                },
+        )
 
         Spacer(Modifier.height(2.dp))
 
@@ -787,7 +664,7 @@ private fun RowScope.TabSlot(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) sinq.onHeroGold else sinq.onHeroMuted,
+                color = color,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,

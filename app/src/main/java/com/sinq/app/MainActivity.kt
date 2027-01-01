@@ -394,6 +394,7 @@ private fun AgpeyaNavHost(
             runCatching {
                 com.sinq.app.data.HighlightRepository.migrateLegacyPsalterKeys(context)
             }
+            runCatching { com.sinq.app.data.DevotionRepository.clearPastReview(context) }
             // Fold the plan's old day-number ledger into chapters, and drop a
             // repacking a new bundle has renumbered. Before any screen reads it.
             runCatching {
@@ -581,7 +582,7 @@ private fun AgpeyaNavHost(
                         }
                     },
                 ) { inner ->
-                    val bottomBarPadding = if (expanded) 0.dp else 100.dp + com.sinq.app.ui.common.bottomBarTextGrowth()
+                    val bottomBarPadding = if (expanded) 0.dp else com.sinq.app.ui.common.bottomBarClearance()
                     androidx.compose.runtime.CompositionLocalProvider(
                         com.sinq.app.ui.common.LocalBottomBarPadding provides bottomBarPadding,
                     ) {
@@ -635,7 +636,6 @@ private fun AgpeyaNavHost(
                                                 },
                                                 onOpenBatteryHelp = { navController.navigate("battery") { launchSingleTop = true } },
                                                 onSelectTab = goToTab,
-                                                onOpenDesertFathersHub = { navController.navigate("desert_fathers") { launchSingleTop = true } },
                                                 onReflectQuote = { quote ->
                                                     navController.navigate(com.sinq.app.ui.navigation.reflectOnSayingRoute(quote, amharic)) {
                                                         launchSingleTop = true
@@ -653,6 +653,8 @@ private fun AgpeyaNavHost(
                                                 onOpenManageHabits = { navController.navigate("habits") { launchSingleTop = true } },
                                                 onOpenPrayerList = { navController.navigate("prayerlist") { launchSingleTop = true } },
                                                 onOpenHour = { hourId -> navController.navigate("reading/$hourId") { launchSingleTop = true } },
+                                                onOpenReview = { navController.navigate("review") { launchSingleTop = true } },
+                                                onOpenCommunion = { navController.navigate("communion") { launchSingleTop = true } },
                                                 onInteractingHeatmap = { interacting -> tabSwipeEnabled = !interacting },
                                             )
                                         Tab.LIBRARY ->

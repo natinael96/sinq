@@ -1,5 +1,7 @@
 package com.sinq.app.model
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /**
@@ -57,6 +59,27 @@ data class ReadingPlan(
 data class ReadingPlanContent(
     val contentVersion: Int = 1,
     val plans: List<ReadingPlan> = emptyList(),
+)
+
+/** The verses in each chapter of a book (assets/content/reading/verses.json). */
+@Serializable
+data class BookVerses(
+    val b: String = "",
+    val v: List<Int> = emptyList(),
+)
+
+/**
+ * A plan the reader arranged: which books, and across how many days.
+ *
+ * Only the choice is stored. The days are packed from it each time, the same
+ * way the bundled plans are packed, see [com.sinq.app.data.OwnPlans].
+ */
+@Serializable
+data class OwnPlan(
+    val id: String = "",
+    val title: String = "",
+    val books: Set<String> = emptySet(),
+    val days: Int = 0,
 )
 
 /** One plan being kept, and the day it began. */
@@ -119,6 +142,14 @@ data class ReadingPlanState(
      * old numbering is dropped; the chapters read survive it untouched.
      */
     val contentVersion: Int = 0,
+    /**
+     * The plans the reader arranged, kept or not. Left out of the text when there
+     * are none: a backup is checked by writing it again, and the ones made before
+     * this field existed must still come out as they were.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val own: List<OwnPlan> = emptyList(),
 ) {
     /** The old day-number ledger for one plan; empty once it has been folded in. */
     fun readDays(planId: String): Set<Int> = completedDays[planId] ?: emptySet()

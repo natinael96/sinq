@@ -41,6 +41,26 @@ fun DailyQuote.excerpt(max: Int): String {
     return text.take(end).trimEnd() + " …"
 }
 
+private val SPEAKER = Regex("""^(?:(?:Abba|Amma) (\p{L}+)[^'"]{0,60}? said|(?:He|She) (?:also said|said also)),? (['"])""")
+
+/**
+ * The saying without its opening "Abba Elias said, '…'", for a place that names
+ * the Father itself. Only when the whole of the rest is that one quotation in the
+ * Father's own mouth; a saying that tells a story, or has two speakers, is left alone.
+ */
+fun DailyQuote.withoutSpeaker(): String {
+    val text = plainText()
+    val opening = SPEAKER.find(text) ?: return text
+    val (name, mark) = opening.destructured
+    if (name.isNotEmpty() && name !in authorEn.split(' ')) return text
+    val rest = text.substring(opening.range.last + 1)
+    if (!rest.endsWith(mark)) return text
+    val body = rest.dropLast(1)
+    // A mark after punctuation closes the quotation before the end.
+    if (Regex("[.,?!;:]" + Regex.escape(mark)).containsMatchIn(body)) return text
+    return body.trim()
+}
+
 /** The Father's name in the language of the page. */
 fun DailyQuote.author(amharic: Boolean): String =
     if (amharic) authorAm.ifBlank { authorEn } else authorEn.ifBlank { authorAm }

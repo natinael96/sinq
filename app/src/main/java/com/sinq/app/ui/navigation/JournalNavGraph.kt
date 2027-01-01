@@ -14,6 +14,10 @@ import androidx.navigation.navArgument
 import com.sinq.app.data.DailyQuoteRepository
 import com.sinq.app.model.JournalKind
 import com.sinq.app.reminders.SpecialHabit
+import com.sinq.app.ui.devotion.CommunionPrayerScreen
+import com.sinq.app.ui.devotion.CommunionScreen
+import com.sinq.app.ui.devotion.EveningReviewScreen
+import com.sinq.app.ui.devotion.PrayerRopeScreen
 import com.sinq.app.ui.fasting.FastingScreen
 import com.sinq.app.ui.habits.ManageHabitsScreen
 import com.sinq.app.ui.home.DailyQuoteSheet
@@ -158,6 +162,30 @@ fun NavGraphBuilder.journalGraph(
     }
     composable("penance") {
         PenanceScreen(onBack = { navController.popBackStack() })
+    }
+    composable("rope") {
+        PrayerRopeScreen(onBack = { navController.popBackStack() })
+    }
+    composable("review") {
+        EveningReviewScreen(
+            onBack = { navController.popBackStack() },
+            onOpenRoute = { route -> navController.navigate(route) { launchSingleTop = true } },
+        )
+    }
+    composable("communion") {
+        CommunionScreen(
+            onBack = { navController.popBackStack() },
+            onOpenRoute = { route -> navController.navigate(route) { launchSingleTop = true } },
+        )
+    }
+    composable(
+        route = "communionPrayer?after={after}",
+        arguments = listOf(navArgument("after") { type = NavType.BoolType; defaultValue = false }),
+    ) { backStackEntry ->
+        CommunionPrayerScreen(
+            after = backStackEntry.arguments?.getBoolean("after") ?: false,
+            onBack = { navController.popBackStack() },
+        )
     }
     composable("confessionPrep") {
         ConfessionPrepScreen(

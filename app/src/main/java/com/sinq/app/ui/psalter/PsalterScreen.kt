@@ -521,7 +521,7 @@ fun PsalterScreen(
             }
             if (shown.isNotEmpty()) com.sinq.app.ui.common.ReaderBottomBar(
                 visible = !isImmersive && (readingMode == ReadingMode.HORIZONTAL || bars.visible || atEnd),
-                middle = "${s.contents} · ${s.numeral(shown.getOrNull(atPsalm)?.number ?: 1)}",
+                middle = s.contentsAt(atPsalm + 1, shown.size),
                 onMiddle = { showContents = true },
                 previous = shown.getOrNull(atPsalm - 1)?.let { p -> ReaderTurn(s.psalmTag(p.number ?: 1)) { goTo(atPsalm - 1) } },
                 next = shown.getOrNull(atPsalm + 1)?.let { p -> ReaderTurn(s.psalmTag(p.number ?: 1)) { goTo(atPsalm + 1) } },

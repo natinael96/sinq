@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -23,9 +22,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,11 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -60,9 +55,7 @@ import com.sinq.app.ui.common.RowGroup
 import com.sinq.app.ui.common.SelectPill
 import com.sinq.app.ui.common.SinqPrimaryButton
 import com.sinq.app.ui.common.SinqSheet
-import com.sinq.app.ui.common.SinqStepperButton
 import com.sinq.app.ui.common.SoftField
-import com.sinq.app.ui.common.SwitchBar
 import com.sinq.app.ui.common.clockTime
 import com.sinq.app.ui.common.formatEthiopian
 import com.sinq.app.ui.common.formatEthiopianShort
@@ -125,21 +118,6 @@ internal fun ringText(at: LocalDateTime, today: LocalDate, s: Strings, both: Boo
     return if (both && s.isAmharic) "$day $time (${ordinaryTime(minute)})" else "$day $time"
 }
 
-/**
- * The hour 1..12 of a half day, put on the ordinary clock. In Amharic the
- * halves are day and night, counted from six; in English they are AM and PM.
- */
-internal fun minuteOfDay(secondHalf: Boolean, hour: Int, minute: Int, amharic: Boolean): Int {
-    val base = hour % 12 + (if (secondHalf) 12 else 0) + (if (amharic) 6 else 0)
-    return base % 24 * 60 + minute
-}
-
-/** The same hour taken apart again: which half of the day, and 1..12. */
-internal fun halfAndHour(minuteOfDay: Int, amharic: Boolean): Pair<Boolean, Int> {
-    val hour = (minuteOfDay / 60 - (if (amharic) 6 else 0) + 24) % 24
-    return (hour >= 12) to ((hour + 11) % 12 + 1)
-}
-
 /** What was chosen in [WhenSheet]; what was not asked for comes back as it was given. */
 class Ring(val label: String, val schedule: HabitSchedule, val minute: Int)
 
@@ -173,7 +151,7 @@ fun WhenSheet(
         if (label != null) SoftField(
             name, { name = it }, labelHint, Modifier.fillMaxWidth().padding(bottom = Spacing.lg), leadingIcon = null,
         )
-        if (minute != null) TimeDial(at, s) { at = it }
+        if (minute != null) DayLine(at, s) { at = it }
         if (schedule != null) {
             if (minute != null) Spacer(Modifier.height(Spacing.lg))
             if (weekOnly) WeekDays(days.days, s) { days = days.copy(kind = HabitSchedule.Kind.WEEKLY, days = it) }
@@ -338,39 +316,6 @@ internal fun PickGrid(last: Int, chosen: Int, s: Strings, onPick: (Int) -> Unit)
                 repeat(6 - line.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-    }
-}
-
-/** The hour from a grid of twelve, its half of the day above, its minutes below. */
-@Composable
-internal fun TimeDial(at: Int, s: Strings, onChange: (Int) -> Unit) {
-    val (half, hour) = halfAndHour(at, s.isAmharic)
-    val minute = at % 60
-    Text(
-        clockTime(at, s.isAmharic),
-        style = MaterialTheme.typography.headlineMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.md).semantics { liveRegion = LiveRegionMode.Polite },
-    )
-    SwitchBar(
-        options = listOf(false to s.dayHalf, true to s.nightHalf),
-        selected = half,
-        onSelect = { onChange(minuteOfDay(it, hour, minute, s.isAmharic)) },
-    )
-    Spacer(Modifier.height(Spacing.md))
-    PickGrid(12, hour, s) { onChange(minuteOfDay(half, it, minute, s.isAmharic)) }
-    Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Text(s.minuteLabel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-        // Fives, and landing on a five from wherever an older time stood.
-        SinqStepperButton(Icons.Outlined.Remove, s.minuteLess, { onChange(at - minute + (minute + 59) / 5 * 5 % 60) })
-        Text(
-            if (s.isAmharic) com.sinq.app.ui.reading.geezCount(minute) else "%02d".format(minute),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(48.dp),
-        )
-        SinqStepperButton(Icons.Outlined.Add, s.minuteMore, { onChange(at - minute + (minute / 5 + 1) * 5 % 60) })
     }
 }
 

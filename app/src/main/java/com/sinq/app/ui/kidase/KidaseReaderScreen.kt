@@ -328,19 +328,20 @@ fun KidaseReaderScreen(
     }
 }
 
-private fun office(line: KidaseLine, s: Strings): String? {
+/** Who says the line, as the book itself names them: in Amharic whatever language the app is in. */
+internal fun office(line: KidaseLine): String? {
     val name = when (line.who) {
-        KidaseLine.PRIEST -> s.kidasePriest
-        KidaseLine.DEACON -> s.kidaseDeacon
-        KidaseLine.PEOPLE -> s.kidasePeople
+        KidaseLine.PRIEST -> "ካህን"
+        KidaseLine.DEACON -> "ዲያቆን"
+        KidaseLine.PEOPLE -> "ሕዝብ"
         else -> return null
     }
-    return if (line.assist) s.kidaseAssisting(name) else name
+    return if (line.assist) "ንፍቅ $name" else name
 }
 
 /** A line as it is copied and shared: who says it, what, how often. */
 private fun spoken(line: KidaseLine, s: Strings): String = buildString {
-    office(line, s)?.let { append(it).append("፦ ") }
+    office(line)?.let { append(it).append("፦ ") }
     append(line.text)
     if (line.times > 1) append(" (").append(s.kidaseTimes(line.times)).append(")")
 }
@@ -373,7 +374,7 @@ private fun LineRow(
     val gold = MaterialTheme.colorScheme.secondary
     val style = readingBodyStyle(bodyFontSp)
     val small = style.fontSize * 0.8f
-    val office = office(line, s)
+    val office = office(line)
     val body = remember(line, office, red, gold, small, s) {
         buildAnnotatedString {
             if (line.n > 0) {
