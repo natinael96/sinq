@@ -245,8 +245,10 @@ fun EthiopianYearHeatmap(
     val gap = GAP * fontScale
     // The one width a week has: the month labels, the grid and the jump to today
     // all measure by it, or the labels drift off their months across the year.
-    val columnWidth = cell + gap * 2
-    val rowHeight = cell + gap * 2
+    // Each part is rounded to whole pixels as it is laid out, so they are rounded here
+    // before they are added; over fifty weeks the difference is several columns.
+    val columnWidth = with(density) { (cell.roundToPx() + gap.roundToPx() * 2).toDp() }
+    val rowHeight = columnWidth
     val monthHeaderHeight = 18.dp * fontScale
 
     LaunchedEffect(weeks.size, ecYear) {

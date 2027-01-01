@@ -89,7 +89,7 @@ class ReaderTurn(val label: String, val onClick: () -> Unit)
 
 /**
  * The bar at the foot of every reader: back, where you are, on. The middle opens
- * the contents where there are any.
+ * the contents where there are any, or what [middleOpens] names.
  *
  * It floats over the text and takes no room of its own. Were it part of the
  * layout, its coming back at the end of a reading would move the very end that
@@ -102,6 +102,8 @@ fun ReaderBottomBar(
     modifier: Modifier = Modifier,
     previous: ReaderTurn? = null,
     next: ReaderTurn? = null,
+    /** What the middle opens, for the screen reader; the contents unless said otherwise. */
+    middleOpens: String? = null,
     onMiddle: (() -> Unit)? = null,
 ) {
     val motion = LocalMotion.current
@@ -143,7 +145,7 @@ fun ReaderBottomBar(
                             if (roomy) BarText(it.label, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f, fill = false))
                         }
                     }
-                    BarPart(onMiddle, onMiddle?.let { "${s.contents}, $middle" }, Modifier.weight(1.15f), Arrangement.Center) {
+                    BarPart(onMiddle, onMiddle?.let { "${middleOpens ?: s.contents}, $middle" }, Modifier.weight(1.15f), Arrangement.Center) {
                         BarText(middle, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f, fill = false))
                     }
                     BarPart(next?.onClick, next?.let { s.readerNext(it.label) }, Modifier.weight(side), Arrangement.End) {

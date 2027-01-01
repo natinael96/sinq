@@ -70,9 +70,9 @@ private const val TAP_REACH = 40
 /** How far along the line a minute stands, from dawn at 0 round to the next dawn at 1. */
 internal fun alongTheDay(minute: Int): Float = Math.floorMod(minute - DAWN, DAY) / DAY.toFloat()
 
-/** The quarter hour at a place on the line; past either end it stays on the line. */
-internal fun minuteAlong(fraction: Float): Int {
-    val passed = (fraction * DAY / DRAG_STEP).roundToInt().coerceIn(0, DAY / DRAG_STEP - 1) * DRAG_STEP
+/** The quarter hour, or other [step], at a place on the line; past either end it stays on the line. */
+internal fun minuteAlong(fraction: Float, step: Int = DRAG_STEP): Int {
+    val passed = (fraction * DAY / step).roundToInt().coerceIn(0, DAY / step - 1) * step
     return (passed + DAWN) % DAY
 }
 
@@ -134,7 +134,8 @@ internal fun DayLine(at: Int, s: Strings, onChange: (Int) -> Unit) {
                 contentDescription = s.whenTitle
                 stateDescription = listOfNotNull(time, prayers[at]).joinToString("፣ ")
                 progressBarRangeInfo = ProgressBarRangeInfo(alongTheDay(at), 0f..1f, DAY / DRAG_STEP - 1)
-                setProgress { change(minuteAlong(it)); true }
+                // To five minutes, as the buttons go, so that asking for later never goes back.
+                setProgress { change(minuteAlong(it, step = 5)); true }
             },
     ) {
         Column(Modifier.fillMaxSize()) {

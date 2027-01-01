@@ -202,7 +202,7 @@ fun ReadingPlanScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                planChoices(content, state, s, onMake = { onOpenRoute(ownPlanRoute()) }) { pending = it }
+                planChoices(content, state, s, onMake = { onOpenRoute(ownPlanRoute()) }, onAdjust = { onOpenRoute(ownPlanRoute(it.id)) }) { pending = it }
             } else {
                 // Only one plan leads the page; a second one is kept beside it.
                 val lead = kept.firstOrNull { (_, plan) ->
@@ -672,6 +672,7 @@ internal fun LazyListScope.planChoices(
     state: ReadingPlanState,
     s: Strings,
     onMake: () -> Unit,
+    onAdjust: (ReadingPlan) -> Unit,
     onChoose: (ReadingPlan) -> Unit,
 ) {
     val blocked = content.plans.mapNotNull { plan ->
@@ -731,7 +732,12 @@ internal fun LazyListScope.planChoices(
             Spacer(Modifier.height(Spacing.md))
             com.sinq.app.ui.common.RowGroup(
                 content.plans.filter { it.id in blocked }.map { plan ->
-                    { ListRow(title = plan.title, subtitle = s.readingConflict(blocked.getValue(plan.id)), enabled = false) }
+                    {
+                        val why = s.readingConflict(blocked.getValue(plan.id))
+                        // It cannot be started, but the reader's own can still be changed or deleted.
+                        if (com.sinq.app.data.OwnPlans.isOwn(plan.id)) NavRow(plan.title, { onAdjust(plan) }, subtitle = why)
+                        else ListRow(title = plan.title, subtitle = why, enabled = false)
+                    }
                 },
             )
         }

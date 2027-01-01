@@ -56,6 +56,21 @@ internal data class ReleaseNote(
 
 internal val releaseHistory = listOf(
     ReleaseNote(
+        version = "1.13.1",
+        title = "Small Repairs",
+        titleAm = "ጥቃቅን ማስተካከያዎች",
+        changes = listOf(
+            "The year map on the Journey opens with today in view.",
+            "Your own reading plan can be changed or deleted while another plan with the same books is being read.",
+            "Screen readers now read the prayer on the prayer rope, and name the buttons and times correctly.",
+        ),
+        changesAm = listOf(
+            "በጉዞ ገጽ ላይ ያለው የዓመቱ ካርታ ሲከፈት ዛሬን ያሳያል።",
+            "ተመሳሳይ መጻሕፍት ያሉት ሌላ ንባብ እያነበቡም የራስዎን ንባብ ማስተካከል ወይም መሰረዝ ይችላሉ።",
+            "የስክሪን አንባቢ የመቁጠሪያውን ጸሎት ያነባል፤ አዝራሮቹንና ሰዓቱንም በትክክል ይናገራል።",
+        ),
+    ),
+    ReleaseNote(
         version = "1.13.0",
         title = "A Prayer Rope and Two New Pages",
         titleAm = "መቁጠሪያና ሁለት አዳዲስ ገጾች",

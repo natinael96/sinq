@@ -109,19 +109,21 @@ fun PrayerRopeScreen(onBack: () -> Unit) {
             })
         },
     ) { inner ->
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(inner)
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = ::count)
-                .clearAndSetSemantics {
-                    contentDescription = "${geezCount(at)} ${s.ropeOf}. $hint"
-                    liveRegion = LiveRegionMode.Polite
-                    role = Role.Button
-                    onClick { count(); true }
-                },
-        ) {
-            Rope(shown, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().padding(inner)) {
+            // The whole page counts. The prayer lies over it and lets the touch through, so a
+            // screen reader finds the words by themselves and is told only the count at each knot.
+            Rope(
+                shown,
+                Modifier
+                    .fillMaxSize()
+                    .clickable(remember { MutableInteractionSource() }, indication = null, onClick = ::count)
+                    .clearAndSetSemantics {
+                        contentDescription = "${geezCount(at)} ${s.ropeOf}. $hint"
+                        liveRegion = LiveRegionMode.Polite
+                        role = Role.Button
+                        onClick { count(); true }
+                    },
+            )
             Column(Modifier.align(BiasAlignment(-1f, -0.15f)).padding(start = 150.dp, end = Spacing.lg)) {
                 Text(
                     buildAnnotatedString {
@@ -130,6 +132,7 @@ fun PrayerRopeScreen(onBack: () -> Unit) {
                     },
                     style = MaterialTheme.typography.displayLarge.copy(fontSize = 60.sp, lineHeight = 78.sp).inReadingFont(),
                     color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.clearAndSetSemantics { },
                 )
                 val red = SpanStyle(color = sinqColors.arke)
                 Text(
@@ -151,7 +154,8 @@ fun PrayerRopeScreen(onBack: () -> Unit) {
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .navigationBarsPadding()
-                    .padding(start = 150.dp, end = Spacing.lg, bottom = Spacing.xxl),
+                    .padding(start = 150.dp, end = Spacing.lg, bottom = Spacing.xxl)
+                    .clearAndSetSemantics { },
             )
         }
     }
