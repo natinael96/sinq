@@ -7,7 +7,7 @@ and this project follows semantic-style releases.
 
 ## [1.13.0] — 2027-01-01
 
-_versionCode 140 · a prayer rope, the evening review, and preparing for Holy Communion_
+_versionCode 141 · a prayer rope, the evening review, and preparing for Holy Communion_
 
 ### Added
 - **መቁጠሪያ:** a prayer rope of forty-one knots with እግዚኦ መሐረነ ክርስቶስ. Three quick taps on the date at the
@@ -24,7 +24,7 @@ _versionCode 140 · a prayer rope, the evening review, and preparing for Holy Co
 - The bar at the foot of a reading shows only the place, such as ፫/፱, and the Psalter counts its psalms the same way.
 - In ቅዳሴ the priest, the deacon and the people are named in Amharic in both app languages.
 
-## [1.12.0] — released with 1.13.0
+## [1.12.0] — 2027-01-01
 
 _versionCode 138 · a new Home, and the Journey opens on the year_
 

@@ -100,6 +100,27 @@ class OwnPlansTest {
         assertEquals(1, twice.active.size)
     }
 
+    @Test fun `saving a changed plan twice keeps one of it`() {
+        val before = ReadingPlanState(active = listOf(ActivePlan("gospels", "2026-12-01")))
+        val own = OwnPlan("own-a", "x", gospels, 45)
+        val plan = OwnPlans.build(own, verses)
+        val once = OwnPlans.saved(before, own, plan, "gospels", today)
+        assertEquals(once, OwnPlans.saved(once, own, plan, "gospels", today))
+    }
+
+    @Test fun `a backup made before own plans existed is still accepted`() {
+        val writing = Json { encodeDefaults = true }
+        val data = writing.encodeToString(BackupRepository.BackupData.serializer(), BackupRepository.BackupData())
+        assertTrue("own" !in data.substringAfter("\"readingPlan\""))
+        val old = """{"schemaVersion":4,"checksum":"${BackupRepository.computeSha256(data)}","data":$data}"""
+        assertTrue(BackupRepository.parseJson(old) != null)
+
+        val mine = BackupRepository.BackupData(readingPlan = ReadingPlanState(own = listOf(OwnPlan("own-a", "x", gospels, 45))))
+        val text = writing.encodeToString(BackupRepository.BackupData.serializer(), mine)
+        val new = """{"schemaVersion":4,"checksum":"${BackupRepository.computeSha256(text)}","data":$text}"""
+        assertEquals(mine, BackupRepository.parseJson(new)?.first)
+    }
+
     @Test fun `the same books as a kept plan are refused`() {
         val content = bundled.copy(plans = bundled.plans + build(gospels, 60))
         val state = ReadingPlanState(active = listOf(ActivePlan("gospels", "2026-12-01")))

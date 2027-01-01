@@ -161,7 +161,7 @@ fun CommunionScreen(onBack: () -> Unit, onOpenRoute: (String) -> Unit) {
                 if (editing) DayCard(
                     label = dayName(plan.date, s),
                     canGoBack = plan.date.isAfter(today),
-                    onMove = { by -> change { it.copy(day = it.date.plusDays(by).toString()) } },
+                    onMove = { by -> change { it.copy(day = maxOf(it.date.plusDays(by), today).toString()) } },
                     onPick = { pickingDay = true },
                 ) else Lead(plan, "${dayName(plan.date, s)}  ·  ${s.communionDaysLeft(plan.daysLeft(today))}", onOpenRoute) { open = it }
 
@@ -182,7 +182,7 @@ fun CommunionScreen(onBack: () -> Unit, onOpenRoute: (String) -> Unit) {
                 }
                 if (editing) TextButton(
                     onClick = {
-                        undo.run(s.communionResetDone, undo = { change { plan } }) {
+                        undo.run(s.communionResetDone, undo = { change { it.copy(off = plan.off, hours = plan.hours, prayers = plan.prayers) } }) {
                             change { CommunionPlan(day = it.day, done = it.done) }
                         }
                     },

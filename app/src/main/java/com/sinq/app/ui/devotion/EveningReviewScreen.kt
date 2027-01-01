@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -53,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.sinq.app.data.DevotionRepository
 import com.sinq.app.data.ScriptureRepository
 import com.sinq.app.model.EveningReview
@@ -108,7 +110,12 @@ private fun EveningReviewContent(onBack: () -> Unit, onOpenRoute: (String) -> Un
     val context = LocalContext.current
     val s = LocalStrings.current
     val now by rememberCurrentDate()
-    val today = remember(now) { EveningReview.dayAt(LocalDateTime.now()) }
+    var today by remember { mutableStateOf(EveningReview.dayAt(LocalDateTime.now())) }
+    // The review's day turns at four, not at midnight, so coming back asks the clock again.
+    LifecycleResumeEffect(now) {
+        today = EveningReview.dayAt(LocalDateTime.now())
+        onPauseOrDispose { }
+    }
     val stored by produceState<EveningReview?>(null) { DevotionRepository.review(context).collect { value = it } }
     val psalms by produceState(emptyMap<Int, Section>()) {
         value = ScriptureRepository.psalms(context, geez = false).associateBy { it.number ?: 0 }
@@ -179,7 +186,8 @@ private fun EveningReviewContent(onBack: () -> Unit, onOpenRoute: (String) -> Un
                 SinqCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
                     PSALMS.forEachIndexed { i, passage ->
                         if (i > 0) SinqDivider()
-                        Part(
+                        // By day, so that a page restored tomorrow does not bring back today's words.
+                        key(today) { Part(
                             at = i,
                             open = open == i,
                             done = i < review.done,
@@ -192,7 +200,7 @@ private fun EveningReviewContent(onBack: () -> Unit, onOpenRoute: (String) -> Un
                                 change { it.copy(notes = if (text.isBlank()) it.notes - i else it.notes + (i to text)) }
                             },
                             onOpenPsalm = { onOpenRoute("psalter?section=${passage.first - 1}") },
-                        )
+                        ) }
                     }
                 }
                 if (finished) Blessing(psalms.verses(BLESSING).firstOrNull()?.second)

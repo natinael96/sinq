@@ -114,7 +114,8 @@ object OwnPlans {
     fun saved(
         st: ReadingPlanState, own: OwnPlan, plan: ReadingPlan, replaces: String?, today: LocalDate,
     ): ReadingPlanState {
-        val from = replaces ?: own.id
+        // Saved a second time, the plan it replaced is already gone.
+        val from = replaces?.takeIf { st.kept(it) != null } ?: own.id
         val read = st.readFor(from)
         val kept = ActivePlan(own.id, today.minusDays(firstUnread(plan, read) - 1L).toString())
         val inPlace = st.kept(from) != null

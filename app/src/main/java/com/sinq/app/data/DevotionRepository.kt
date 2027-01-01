@@ -12,10 +12,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import java.time.LocalDateTime
 
 private val Context.devotionDataStore by preferencesDataStore(name = "devotion")
 
@@ -46,6 +48,13 @@ object DevotionRepository {
 
     fun updateReview(context: Context, change: (EveningReview) -> EveningReview) =
         update(context, KEY_REVIEW, EveningReview.serializer(), EveningReview(), change)
+
+    /** Past notes go when the app is opened, whether or not the review is. */
+    suspend fun clearPastReview(context: Context, now: LocalDateTime = LocalDateTime.now()) {
+        val today = EveningReview.dayAt(now)
+        val kept = review(context).first()
+        if (kept.notes.isNotEmpty() && kept.day != today.toString()) updateReview(context) { it.forDay(today) }
+    }
 
     fun updateCommunion(context: Context, change: (CommunionPlan) -> CommunionPlan) =
         update(context, KEY_COMMUNION, CommunionPlan.serializer(), CommunionPlan(), change)

@@ -394,6 +394,7 @@ private fun AgpeyaNavHost(
             runCatching {
                 com.sinq.app.data.HighlightRepository.migrateLegacyPsalterKeys(context)
             }
+            runCatching { com.sinq.app.data.DevotionRepository.clearPastReview(context) }
             // Fold the plan's old day-number ledger into chapters, and drop a
             // repacking a new bundle has renumbered. Before any screen reads it.
             runCatching {
