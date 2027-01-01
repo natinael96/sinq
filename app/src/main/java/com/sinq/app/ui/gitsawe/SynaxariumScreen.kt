@@ -459,6 +459,7 @@ fun SynaxariumScreen(epochDay: Long, initialEntry: Int = -1, initialSection: Str
         if (day != null) com.sinq.app.ui.common.ReaderBottomBar(
             visible = selA < 0 && (bars.visible || atEnd),
             middle = if (entries.size > 1) s.contentsAt(atEntry + 1, entries.size) else com.sinq.app.ui.common.formatEthiopian(date, s),
+            middleOpens = s.dateLabel.takeIf { entries.size <= 1 },
             onMiddle = { if (entries.size > 1) showContents = true else showPicker = true },
             previous = com.sinq.app.ui.common.ReaderTurn(dayName(date.minusDays(1), s)) { epochDay -= 1 },
             next = com.sinq.app.ui.common.ReaderTurn(dayName(date.plusDays(1), s)) { epochDay += 1 },

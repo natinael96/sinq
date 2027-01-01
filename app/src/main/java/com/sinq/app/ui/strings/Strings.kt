@@ -1358,6 +1358,11 @@ interface Strings {
     val ropeOf: String
     val ropeHint: String
     val ropeDone: String
+    val ropeVibration: String
+    val ropeVolume: String
+    val ropeVolumeHint: String
+    val ropeVolumeNotice: String
+    val ropeVolumeStop: String
     val reviewTitle: String
     val reviewPrivate: String
     val reviewLead: String

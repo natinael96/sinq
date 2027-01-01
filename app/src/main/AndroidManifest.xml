@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The prayer rope, counted with the volume buttons while the screen is off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Exact alarm permission under Google Play policy for prayer reminder schedule. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- The app's ONLY network use: a once-a-day check of the GitHub releases
@@ -38,6 +42,16 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+
+        <!-- Runs only from the rope's page, when its volume buttons are turned on. -->
+        <service
+            android:name=".ui.devotion.RopeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Counts the knots of a prayer rope with the volume buttons while the screen is off, started by the user from the prayer rope page." />
+        </service>
 
         <receiver
             android:name=".reminders.AlarmReceiver"

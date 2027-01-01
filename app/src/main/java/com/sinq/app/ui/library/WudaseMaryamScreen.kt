@@ -443,6 +443,7 @@ fun WudaseMaryamScreen(
         com.sinq.app.ui.common.ReaderBottomBar(
             visible = !isImmersive && (bars.visible || atEnd),
             middle = pages[dailyIndex].label,
+            middleOpens = s.todayLabel,
             onMiddle = { goToSection(dailyIndex) },
             previous = pages.getOrNull(selected - 1)?.let { com.sinq.app.ui.common.ReaderTurn(it.label) { goToSection(selected - 1) } },
             next = pages.getOrNull(selected + 1)?.let { com.sinq.app.ui.common.ReaderTurn(it.label) { goToSection(selected + 1) } },

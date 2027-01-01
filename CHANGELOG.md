@@ -5,6 +5,21 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.14.0] — 2027-01-01
+
+_versionCode 143 · the prayer rope in the pocket, and small repairs_
+
+### Added
+- **መቁጠሪያ:** the volume buttons can move the knot, and go on doing so with the screen off. Turned on at the
+  top of the page; the buttons go back to the volume when the page is left.
+- **መቁጠሪያ:** the vibration at each knot can be turned on and off at the top of the page.
+
+### Fixed
+- The year map on the Journey opens with today in view on every screen size.
+- A reading plan of your own can be changed or deleted while another plan with the same books is being read.
+- Screen readers: the prayer on the መቁጠሪያ page is read, the button at the foot of ስንክሳር and ውዳሴ ማርያም
+  says what it opens, and the time slider no longer goes back at the end of the day.
+
 ## [1.13.0] — 2027-01-01
 
 _versionCode 141 · a prayer rope, the evening review, and preparing for Holy Communion_

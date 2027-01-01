@@ -10,6 +10,7 @@ import com.sinq.app.ui.devotion.AFTER_RECEIVING
 import com.sinq.app.ui.devotion.BEFORE_RECEIVING
 import com.sinq.app.ui.devotion.COMMUNION_TEXT
 import com.sinq.app.ui.devotion.communionPrayer
+import com.sinq.app.ui.devotion.RopeCount
 import com.sinq.app.ui.devotion.nextKnot
 import com.sinq.app.ui.kidase.office
 import com.sinq.app.ui.reading.mapBookName
@@ -69,6 +70,18 @@ class DevotionTest {
         assertEquals(1, nextKnot(0))
         assertEquals(41, nextKnot(40))
         assertEquals(1, nextKnot(41))
+    }
+
+    @Test
+    fun `a held volume button is one knot and two presses are two`() {
+        assertEquals(true, RopeCount.isNewPress(1, 2_000))
+        assertEquals(false, RopeCount.isNewPress(1, 2_050))
+        assertEquals(false, RopeCount.isNewPress(0, 2_100))
+        // Once letting go has been heard, even the pause before a held button repeats is no new press.
+        assertEquals(true, RopeCount.isNewPress(1, 2_200))
+        for (held in 2_700L..4_000L step 50) assertEquals(false, RopeCount.isNewPress(1, held))
+        assertEquals(false, RopeCount.isNewPress(0, 4_020))
+        assertEquals(true, RopeCount.isNewPress(-1, 4_100))
     }
 
     @Test

@@ -91,7 +91,7 @@ fun ReadingChooseScreen(onBack: () -> Unit, onStarted: () -> Unit, onOpenRoute: 
                 )
                 Spacer(Modifier.height(Spacing.sm))
             }
-            planChoices(content, state, s, onMake = { onOpenRoute(ownPlanRoute()) }) { if (!action.busy) pending = it }
+            planChoices(content, state, s, onMake = { onOpenRoute(ownPlanRoute()) }, onAdjust = { onOpenRoute(ownPlanRoute(it.id)) }) { if (!action.busy) pending = it }
             item {
                 Text(
                     s.readingPsalterAlongside,

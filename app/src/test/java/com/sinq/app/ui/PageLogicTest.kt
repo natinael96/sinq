@@ -67,6 +67,12 @@ class PageLogicTest {
     }
 
     @Test
+    fun `a screen reader asking for later is never taken back`() {
+        for (minute in 0 until 1440 step 5) assertEquals(minute, minuteAlong(alongTheDay(minute), step = 5))
+        assertEquals(5 * 60 + 55, minuteAlong(1f, step = 5))
+    }
+
+    @Test
     fun `a tap close to an hour of prayer means that hour`() {
         val prayers = listOf(6 * 60, 12 * 60, 18 * 60)
         assertEquals(12 * 60, tappedMinute(alongTheDay(12 * 60 + 30), prayers))

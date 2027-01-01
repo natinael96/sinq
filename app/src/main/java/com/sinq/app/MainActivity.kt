@@ -52,6 +52,13 @@ import com.sinq.app.ui.theme.Motion
 
 class MainActivity : ComponentActivity() {
 
+    /** The volume buttons count the prayer rope while its page is in front. */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean =
+        com.sinq.app.ui.devotion.RopeCount.onKey(this, event) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent): Boolean =
+        com.sinq.app.ui.devotion.RopeCount.onKey(this, event) || super.onKeyUp(keyCode, event)
+
     // The hour to deep-link to from a fired alarm. Observable so a warm launch
     // (onNewIntent, singleTask reuses this instance) reaches the NavHost too.
     private val pendingDeepLinkHourId = mutableStateOf<String?>(null)

@@ -56,6 +56,25 @@ internal data class ReleaseNote(
 
 internal val releaseHistory = listOf(
     ReleaseNote(
+        version = "1.14.0",
+        title = "The Prayer Rope in Your Pocket",
+        titleAm = "መቁጠሪያው በኪስዎ",
+        changes = listOf(
+            "Prayer rope: turn on the volume buttons at the top of the page to count with them, even with the screen off.",
+            "Prayer rope: turn the vibration at each knot on or off.",
+            "The year map on the Journey opens with today in view.",
+            "Your own reading plan can be changed or deleted while another plan with the same books is being read.",
+            "Screen readers now read the prayer on the prayer rope, and name the buttons and times correctly.",
+        ),
+        changesAm = listOf(
+            "መቁጠሪያ፦ ከገጹ ላይኛው ክፍል የድምፅ ቁልፎችን ሲያበሩ በእነርሱ መቁጠር ይችላሉ፤ ስክሪኑ ቢጠፋም ይቆጥራል።",
+            "መቁጠሪያ፦ በየቋጠሮው ያለውን ንዝረት ማብራት ወይም ማጥፋት ይችላሉ።",
+            "በጉዞ ገጽ ላይ ያለው የዓመቱ ካርታ ሲከፈት ዛሬን ያሳያል።",
+            "ተመሳሳይ መጻሕፍት ያሉት ሌላ ንባብ እያነበቡም የራስዎን ንባብ ማስተካከል ወይም መሰረዝ ይችላሉ።",
+            "የስክሪን አንባቢ የመቁጠሪያውን ጸሎት ያነባል፤ አዝራሮቹንና ሰዓቱንም በትክክል ይናገራል።",
+        ),
+    ),
+    ReleaseNote(
         version = "1.13.0",
         title = "A Prayer Rope and Two New Pages",
         titleAm = "መቁጠሪያና ሁለት አዳዲስ ገጾች",
