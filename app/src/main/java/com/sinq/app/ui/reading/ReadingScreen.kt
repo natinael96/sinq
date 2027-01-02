@@ -412,7 +412,7 @@ fun ReadingScreen(
                 ReaderEnding(
                     title = s.prayedTodayTitle,
                     body = nextHour?.let {
-                        s.nextHourAt(com.sinq.app.ui.common.PrayerDisplay.hourName(it.id, it.name, it.transliteration, s.languageMode), it.timeHint)
+                        s.nextHourAt(com.sinq.app.ui.common.PrayerDisplay.hourName(it.id, it.name), it.timeHint)
                     },
                     actionLabel = s.backHome,
                     onAction = onBack,

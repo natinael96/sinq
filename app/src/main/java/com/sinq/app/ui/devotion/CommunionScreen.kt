@@ -55,7 +55,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sinq.app.data.DevotionRepository
-import com.sinq.app.data.Language
 import com.sinq.app.model.CommunionPlan
 import com.sinq.app.model.CommunionPrayer
 import com.sinq.app.model.CommunionStep
@@ -79,9 +78,7 @@ import com.sinq.app.ui.theme.inReadingFont
 import com.sinq.app.ui.theme.sinqColors
 
 private fun prayerName(prayer: CommunionPrayer, s: Strings): String {
-    fun hour(id: String) = PrayerDisplay.hourName(
-        id, mode = if (s.isAmharic) Language.AMHARIC else Language.ENGLISH,
-    )
+    fun hour(id: String) = PrayerDisplay.hourName(id)
     return when (prayer) {
         CommunionPrayer.CONFESSION_PREP -> s.confessionPrepTitle
         CommunionPrayer.PSALM_50 -> s.psalmNamed(50)

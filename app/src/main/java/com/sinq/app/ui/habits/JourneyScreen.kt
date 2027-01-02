@@ -163,8 +163,6 @@ fun JourneyScreen(
             val displayName = PrayerDisplay.hourName(
                 hourId = hour.id,
                 rawName = hour.name,
-                transliteration = hour.transliteration,
-                mode = com.sinq.app.data.Language.AMHARIC,
                 compact = true,
             )
             Triple(HabitsRepository.hourHabitId(hour.id), hour.id, displayName)

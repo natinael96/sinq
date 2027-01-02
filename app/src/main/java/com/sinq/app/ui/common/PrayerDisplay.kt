@@ -2,49 +2,28 @@ package com.sinq.app.ui.common
 
 import com.sinq.app.data.Language
 
-/**
- * Resolves localized liturgical names for canonical hours and fasts
- * based on the active [Language] mode:
- * - [Language.AMH_ENG]: Bilingual / mixed representation (e.g. "ነግህ · Morning")
- * - [Language.ENGLISH]: Strict English representation (e.g. "Morning")
- * - [Language.AMHARIC]: Strict Amharic representation (e.g. "ነግህ" / "ጸሎተ ነግህ")
- */
+/** Names of the canonical hours and the fasts, as the pages show them. */
 object PrayerDisplay {
 
-    fun hourName(
-        hourId: String,
-        rawName: String = "",
-        transliteration: String = "",
-        mode: Language = Language.AMHARIC,
-        compact: Boolean = false,
-    ): String {
-        val cleanId = hourId.removePrefix("hour_")
-        val english = when (cleanId) {
-            "morning" -> if (compact) "Morning" else "Morning Prayer"
-            "terce" -> "Terce"
-            "sext" -> "Sext"
-            "none" -> "None"
-            "vespers" -> "Vespers"
-            "compline" -> "Compline"
-            "midnight" -> if (compact) "Midnight" else "Midnight Prayer"
-            "veil" -> if (compact) "Veil" else "Night 9th Hour"
-            else -> transliteration.ifBlank { rawName.ifBlank { hourId } }
+    /**
+     * The name of an hour: "ጸሎተ ነግህ", or "ነግህ" when [compact].
+     *
+     * Always in Amharic, in the English app too. These are the names the prayers go by in
+     * the Church, and "Terce" or "Sext" would be the names of another rite's hours.
+     */
+    fun hourName(hourId: String, rawName: String = "", compact: Boolean = false): String {
+        val name = when (hourId.removePrefix("hour_")) {
+            "morning" -> "ነግህ"
+            "terce" -> "ሠለስት"
+            "sext" -> "ቀትር"
+            "none" -> "ተሰዓት"
+            "vespers" -> "ሰርክ"
+            "compline" -> "ንዋም"
+            "midnight" -> "መንፈቀ ሌሊት"
+            "veil" -> return "ሌሊት ፱ ሰዓት"
+            else -> return rawName.ifBlank { hourId }
         }
-        val amharic = when (cleanId) {
-            "morning" -> if (compact) "ነግህ" else "ጸሎተ ነግህ"
-            "terce" -> if (compact) "ሠለስት" else "ጸሎተ ሠለስት"
-            "sext" -> if (compact) "ቀትር" else "ጸሎተ ቀትር"
-            "none" -> if (compact) "ተሰዓት" else "ጸሎተ ተሰዓት"
-            "vespers" -> if (compact) "ሰርክ" else "ጸሎተ ሰርክ"
-            "compline" -> if (compact) "ንዋም" else "ጸሎተ ንዋም"
-            "midnight" -> if (compact) "መንፈቀ ሌሊት" else "ጸሎተ መንፈቀ ሌሊት"
-            "veil" -> "ሌሊት ፱ ሰዓት"
-            else -> rawName.ifBlank { hourId }
-        }
-        return when (mode) {
-            Language.ENGLISH -> english
-            Language.AMHARIC -> amharic
-        }
+        return if (compact) name else "ጸሎተ $name"
     }
 
     fun fastName(

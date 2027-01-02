@@ -63,11 +63,15 @@ internal val releaseHistory = listOf(
             "The four home screen widgets are redrawn: ivory cards, green when your phone is dark.",
             "The prayer clock shows this hour's prayer and the next, with the sun and the moon on their way.",
             "Choose how the widgets look under Settings, Widgets.",
+            "The hours of prayer are always named in Amharic.",
+            "After an update, a new page shows what has come since 1.10.",
         ),
         changesAm = listOf(
             "አራቱም የመነሻ ገጽ ዊጀቶች በአዲስ መልክ ቀርበዋል፤ ካርዶቹ ነጭ፣ ስልኩ ጨለማ ሲሆን ደግሞ አረንጓዴ ይሆናሉ።",
             "የጸሎት ሰዓት የአሁኑንና ቀጣዩን ጸሎት፣ ከፀሐይና ከጨረቃ ጉዞ ጋር ያሳያል።",
             "የዊጀቶቹን መልክ ከቅንብሮች፣ ዊጀቶች ውስጥ ይምረጡ።",
+            "የጸሎት ሰዓታት ስሞች በእንግሊዝኛውም መተግበሪያ በአማርኛ ይጻፋሉ።",
+            "ከዝማኔ በኋላ የሚከፈት አዲስ ገጽ ከ፩.፲ ጀምሮ የመጣውን ያሳያል።",
         ),
     ),
     ReleaseNote(
@@ -979,7 +983,7 @@ internal fun versionLabel(version: String, amharic: Boolean): String =
 private fun isOld(version: String): Boolean =
     version.split('.').map { it.toInt() }.let { (major, minor) -> major == 1 && minor < 8 }
 
-/** This version first, with its picture tour; the ones before it fold to a line each. */
+/** This version first, with the page that opened after the update; the ones before it fold to a line each. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChangelogScreen(onBack: () -> Unit, onOpenTour: () -> Unit) {
@@ -1020,7 +1024,7 @@ fun ChangelogScreen(onBack: () -> Unit, onOpenTour: () -> Unit) {
                     kicker = s.releaseNow(versionLabel(current.version, s.isAmharic)),
                     title = if (s.isAmharic) current.titleAm else current.title,
                     modifier = Modifier.padding(top = Spacing.xs),
-                    button = s.seeInPictures.takeIf { toured },
+                    button = s.seeReleases.takeIf { toured },
                     onClick = onOpenTour.takeIf { toured },
                 )
                 SinqCard(Modifier.fillMaxWidth().padding(top = Spacing.md, bottom = Spacing.xl)) { Changes(current) }

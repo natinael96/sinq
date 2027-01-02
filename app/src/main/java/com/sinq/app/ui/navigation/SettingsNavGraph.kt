@@ -1,7 +1,7 @@
 package com.sinq.app.ui.navigation
 
 import com.sinq.app.ui.settings.LicenseScreen
-import com.sinq.app.ui.intro.WhatsNewTour
+import com.sinq.app.ui.intro.WhatsNew
 import com.sinq.app.ui.intro.TutorialSlides
 import com.sinq.app.ui.intro.HelpScreen
 import androidx.navigation.NavController
@@ -108,7 +108,7 @@ fun NavGraphBuilder.settingsGraph(
             goToTab(tab)
         } else navController.navigate(route) { launchSingleTop = true }
     }
-    composable("whatsNew") { WhatsNewTour(onBack = { navController.popBackStack() }, onOpenRoute = openPage) }
+    composable("whatsNew") { WhatsNew(onBack = { navController.popBackStack() }, onOpenRoute = openPage) }
     composable("tutorial") {
         HelpScreen(
             onBack = { navController.popBackStack() },

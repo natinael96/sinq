@@ -7,13 +7,18 @@ and this project follows semantic-style releases.
 
 ## [1.15.0] — 2027-01-02
 
-_versionCode 144 · the home-screen widgets, redrawn_
+_versionCode 145 · the home-screen widgets, redrawn_
 
 ### Added
+- **ምን አዲስ ነገር አለ:** a page that opens once after the update and shows what came from 1.10 to 1.15, one release
+  at a time, under a sun that climbs from dawn to noon. It is in English, and can be opened again from
+  the list of releases.
 - **ዊጀቶች:** a page in Settings for the home-screen widgets, with the widgets themselves to see the choices on:
   the colour of the cards, the time on the prayer clock, and ሞትን አስብ in green and gold.
 
 ### Changed
+- **The hours of prayer are always named in Amharic,** in the English app too: ነግህ, ሠለስት, ቀትር, ተሰዓት, ሰርክ,
+  ንዋም, መንፈቀ ሌሊት, ሌሊት ፱ ሰዓት.
 - **The four widgets are redrawn.** They are ivory, and green when the phone is dark. The prayer clock shows
   the prayer of this hour and the next, with the sun or the moon moving past the hours of prayer. የዕለቱ ግጻዌ
   gives a long title two lines and names the readings in red. የአበው ምክር sets the saying as large as fits.

@@ -255,7 +255,6 @@ fun HomeScreen(
     val lastTourVersion = uiState.prefs.lastTourVersion
     val onboarded by com.sinq.app.data.SettingsRepository.onboarded(context)
         .collectAsState(initial = true)
-    var newTour by remember { mutableStateOf<com.sinq.app.model.Tour?>(null) }
 
     // Notices wait for the opening page to finish, and come one per opening.
     val openingDone = com.sinq.app.ui.common.LocalOpeningDone.current
@@ -271,7 +270,7 @@ fun HomeScreen(
             if (tour == null) com.sinq.app.data.SettingsRepository.setLastTourVersion(context, installedVersionCode)
             else {
                 noticeShown = true
-                newTour = tour
+                onOpenRoute("whatsNew")
             }
         }
     }
@@ -467,14 +466,6 @@ fun HomeScreen(
                 ) { Text(strings.save) }
             }
         }
-    }
-    newTour?.let { tour ->
-        val seen = {
-            newTour = null
-            scope.launch { com.sinq.app.data.SettingsRepository.setLastTourVersion(context, installedVersionCode) }
-            Unit
-        }
-        com.sinq.app.ui.intro.WhatsNewSheet(tour, onDismiss = seen, onOpenRoute = { seen(); onOpenRoute(it) })
     }
     if (showReminderSetup) {
         ReminderSetupSheet(
@@ -833,9 +824,6 @@ private fun NowCard(
                     val hourDisplayName = PrayerDisplay.hourName(
                         hour.id,
                         rawName = hour.name,
-                        transliteration = hour.transliteration,
-                        mode = s.languageMode,
-                        compact = false,
                     )
                     Text(
                         hourDisplayName,
@@ -893,8 +881,6 @@ private fun HoursLine(next: Hour?, onOpenAll: () -> Unit, modifier: Modifier = M
                 val nextName = PrayerDisplay.hourName(
                     it.id,
                     rawName = it.name,
-                    transliteration = it.transliteration,
-                    mode = s.languageMode,
                     compact = true,
                 )
                 listOf("${s.hoursNext} $nextName", it.timeHint)
@@ -1155,8 +1141,7 @@ private fun HoursSheet(
                     val current = hour.id == currentHourId
                     com.sinq.app.ui.common.ListRow(
                         PrayerDisplay.hourName(
-                            hour.id, rawName = hour.name, transliteration = hour.transliteration,
-                            mode = s.languageMode, compact = true,
+                            hour.id, rawName = hour.name, compact = true,
                         ),
                         Modifier.semantics {
                             if (prayed) stateDescription = s.hourPrayed
