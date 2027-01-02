@@ -43,6 +43,7 @@ import com.sinq.app.ui.common.SectionHeader
 import com.sinq.app.ui.common.SelectPill
 import com.sinq.app.ui.common.SinqTopBar
 import com.sinq.app.ui.common.ToggleRow
+import com.sinq.app.ui.strings.AmharicStrings
 import com.sinq.app.ui.strings.LocalStrings
 import com.sinq.app.ui.theme.Spacing
 import com.sinq.app.widget.DailyQuoteWidgetProvider
@@ -101,7 +102,6 @@ fun WidgetSettingsScreen(onBack: () -> Unit) {
 /** The four cards as the home screen will have them, on a plain wallpaper. Their places stand empty until [look] is read. */
 @Composable
 private fun Cards(look: WidgetLook?) {
-    val s = LocalStrings.current
     Column(
         Modifier
             .fillMaxWidth()
@@ -114,12 +114,12 @@ private fun Cards(look: WidgetLook?) {
             val wide = maxWidth.value.toInt()
             val half = (wide - 12) / 2
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Card(look, wide, 150) { context, look -> PrayerClockWidgetProvider.views(context, s, look, LocalTime.now(), wide, 150) }
+                Card(look, wide, 150) { context, look -> PrayerClockWidgetProvider.views(context, look, LocalTime.now(), wide, 150) }
                 Card(look, wide, 160) { context, look -> GitsaweWidgetProvider().preview(context, look, wide, 160) }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Card(look, half, 150) { context, look -> MementoWidgetProvider.views(context, s.mementoMoriGloss, look, half, 150) }
+                    Card(look, half, 150) { context, look -> MementoWidgetProvider.views(context, AmharicStrings.mementoMoriGloss, look, half, 150) }
                     Card(look, half, 150) { context, look ->
-                        DailyQuoteWidgetProvider.views(context, DailyQuoteRepository.quoteForBlocking(context, LocalDate.now()), s.isAmharic, look, half, 150)
+                        DailyQuoteWidgetProvider.views(context, DailyQuoteRepository.quoteForBlocking(context, LocalDate.now()), look, half, 150)
                     }
                 }
             }

@@ -14,9 +14,7 @@ import com.sinq.app.R
 import com.sinq.app.data.SettingsRepository
 import com.sinq.app.data.WidgetCards
 import com.sinq.app.data.WidgetLook
-import com.sinq.app.stringsFor
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import com.sinq.app.ui.strings.AmharicStrings
 
 /**
  * ሞትን አስብ — the memento mori widget.
@@ -49,9 +47,7 @@ class MementoWidgetProvider : AppWidgetProvider() {
     }
 
     private fun render(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
-        val words = runCatching {
-            runBlocking { stringsFor(SettingsRepository.language(context).first()).mementoMoriGloss }
-        }.getOrDefault(context.getString(R.string.widget_memento_label))
+        val words = AmharicStrings.mementoMoriGloss
         val look = SettingsRepository.widgetLookBlocking(context)
         return sized(manager.getAppWidgetOptions(id), 180, 110) { w, h -> views(context, words, look, w, h) }
     }

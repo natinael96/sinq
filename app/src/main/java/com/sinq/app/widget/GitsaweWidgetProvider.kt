@@ -21,7 +21,7 @@ import com.sinq.app.model.GitsaweReading
 import com.sinq.app.model.GitsaweService
 import com.sinq.app.model.VerseRef
 import com.sinq.app.reminders.GitsaweReminderScheduler
-import com.sinq.app.stringsFor
+import com.sinq.app.ui.strings.AmharicStrings
 import com.sinq.app.ui.common.formatEthiopian
 import com.sinq.app.ui.strings.Strings
 import com.sinq.app.ui.reading.geezNumeral
@@ -104,7 +104,7 @@ class GitsaweWidgetProvider : AppWidgetProvider() {
     )
 
     private fun buildCard(context: Context): Card = runBlocking {
-        val s = stringsFor(SettingsRepository.language(context).first())
+        val s = AmharicStrings
         val now = java.time.LocalDateTime.now()
         val rolloverMin = SettingsRepository.widgetRolloverMinuteBlocking(context)
         val isEve = isWidgetEve(now, rolloverMin)
@@ -116,14 +116,14 @@ class GitsaweWidgetProvider : AppWidgetProvider() {
         // Prefer the ቅዳሴ (liturgy) service, falling back to ነግህ (matins).
         val entry = readings.daily
         val service = entry?.kidassie ?: entry?.negh
-        val feastName = readings.feasts.firstOrNull()?.let { if (s.isAmharic) it.amharicName else it.name }
+        val feastName = readings.feasts.firstOrNull()?.amharicName
         val realTitle = entry?.title?.takeIf { it.isNotBlank() } ?: feastName
         val rows = service?.let { allRows(it) }.orEmpty()
 
         val dateStr = formatEthiopian(date, s)
         val header = if (isEve) "${s.wazemaBadge}  ·  $dateStr" else dateStr
         val title = if (isEve && feastName != null) {
-            if (s.isAmharic) "የ$feastName ዋዜማ" else "Eve of $feastName"
+            "የ$feastName ዋዜማ"
         } else {
             realTitle ?: s.gitsaweTitle
         }
@@ -228,7 +228,7 @@ class GitsaweWidgetProvider : AppWidgetProvider() {
      */
     private fun statusLine(s: Strings, date: LocalDate, service: GitsaweService?, isEve: Boolean = false): String? {
         val anaphora = service?.kidassie?.firstOrNull { it.isNotBlank() }?.trim()?.removeSuffix("።")?.trim()
-        val fast = FastingCalendar.fastOn(date)?.let { if (s.isAmharic) it.nameAm else it.nameEn }
+        val fast = FastingCalendar.fastOn(date)?.nameAm
             ?: s.fastingWeekly.takeIf { FastingCalendar.isWeeklyFastDay(date) }
         val parts = mutableListOf<String>()
         if (isEve) parts += s.wazemaBadge
@@ -324,7 +324,7 @@ class GitsaweWidgetProvider : AppWidgetProvider() {
  * names the text goes by rather than whose turn it is to read it — the same
  * list, and the same reasoning, as `ROLE_LABELS` on the ግጻዌ screen. ነግህ and
  * ሠርክ carry only the psalm and the Gospel; the roles they lack contribute
- * nothing. The names stay Amharic in every language, as they do on the screen.
+ * nothing. The names are Amharic, as they are on the screen.
  */
 private val ROLES: List<Pair<String, (GitsaweService) -> List<GitsaweReading>>> = listOf(
     "ጳውሎስ" to { s: GitsaweService -> s.firstDeacon },

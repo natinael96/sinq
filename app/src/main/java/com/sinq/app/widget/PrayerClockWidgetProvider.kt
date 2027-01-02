@@ -26,11 +26,8 @@ import com.sinq.app.MainActivity
 import com.sinq.app.R
 import com.sinq.app.data.SettingsRepository
 import com.sinq.app.data.WidgetLook
-import com.sinq.app.stringsFor
 import com.sinq.app.ui.common.clockTime
-import com.sinq.app.ui.strings.Strings
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import com.sinq.app.ui.strings.AmharicStrings
 import java.time.LocalTime
 import kotlin.math.PI
 import kotlin.math.abs
@@ -57,11 +54,10 @@ class PrayerClockWidgetProvider : AppWidgetProvider() {
                 // Re-read after starting the worker: removal must not leave a repeating alarm.
                 val ids = manager.getAppWidgetIds(ComponentName(context, javaClass))
                 if (ids.isEmpty()) return@Thread
-                val s = stringsFor(runBlocking { SettingsRepository.language(context).first() })
                 val look = SettingsRepository.widgetLookBlocking(context)
                 ids.forEach { id ->
                     manager.updateAppWidget(
-                        id, sized(manager.getAppWidgetOptions(id), 250, 110) { w, h -> views(context, s, look, LocalTime.now(), w, h) },
+                        id, sized(manager.getAppWidgetOptions(id), 250, 110) { w, h -> views(context, look, LocalTime.now(), w, h) },
                     )
                 }
                 if (manager.getAppWidgetIds(ComponentName(context, javaClass)).isNotEmpty()) schedule(context)
@@ -100,7 +96,8 @@ class PrayerClockWidgetProvider : AppWidgetProvider() {
         /** Narrower than this there is no room for the next prayer beside the one of this hour. */
         private const val WIDE_DP = 220
 
-        internal fun views(context: Context, s: Strings, look: WidgetLook, time: LocalTime, width: Int, height: Int): RemoteViews {
+        internal fun views(context: Context, look: WidgetLook, time: LocalTime, width: Int, height: Int): RemoteViews {
+            val s = AmharicStrings
             val scale = context.resources.configuration.fontScale
             val wide = width >= WIDE_DP * scale
             val views = RemoteViews(context.packageName, if (wide) R.layout.widget_prayer_clock else R.layout.widget_prayer_clock_small)

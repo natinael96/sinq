@@ -638,7 +638,6 @@ object SettingsRepository {
 
     suspend fun setLanguage(context: Context, value: Language) {
         context.settingsDataStore.edit { it[KEY_LANGUAGE] = value.name }
-        com.sinq.app.widget.refreshWidgets(context)
     }
 
     fun prayerLevel(context: Context): Flow<PrayerLevel> =

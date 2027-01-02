@@ -18,12 +18,9 @@ import android.widget.RemoteViews
 import com.sinq.app.MainActivity
 import com.sinq.app.R
 import com.sinq.app.data.DailyQuoteRepository
-import com.sinq.app.data.Language
 import com.sinq.app.data.SettingsRepository
 import com.sinq.app.data.WidgetLook
 import com.sinq.app.reminders.DailyQuoteReceiver
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -78,9 +75,8 @@ class DailyQuoteWidgetProvider : AppWidgetProvider() {
 
     private fun render(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
         val quote = DailyQuoteRepository.quoteForBlocking(context, LocalDate.now())
-        val amharic = runCatching { runBlocking { SettingsRepository.language(context).first() } }.getOrDefault(Language.AMHARIC) != Language.ENGLISH
         val look = SettingsRepository.widgetLookBlocking(context)
-        return sized(manager.getAppWidgetOptions(id), 180, 110) { w, h -> views(context, quote, amharic, look, w, h) }
+        return sized(manager.getAppWidgetOptions(id), 180, 110) { w, h -> views(context, quote, look, w, h) }
     }
 
     @SuppressLint("MissingPermission")
@@ -117,7 +113,7 @@ class DailyQuoteWidgetProvider : AppWidgetProvider() {
             ACTION_DAY_REFRESH,
         )
 
-        internal fun views(context: Context, quote: DailyQuote, amharic: Boolean, look: WidgetLook, width: Int, height: Int): RemoteViews {
+        internal fun views(context: Context, quote: DailyQuote, look: WidgetLook, width: Int, height: Int): RemoteViews {
             val views = cardViews(context, look.cards, R.layout.widget_daily_quote, R.layout.widget_daily_quote_chosen)
             val text = "«${quote.withoutSpeaker()}»"
             val pen = Lettering(context, R.font.abyssinica_sil)
@@ -131,7 +127,7 @@ class DailyQuoteWidgetProvider : AppWidgetProvider() {
                 pen.layoutAt(only(text, shown), fit.paint.textSize, room, lines, Layout.Alignment.ALIGN_CENTER, LINE).picture()
             views.setImageViewBitmap(R.id.widget_quote_words, part(listOf(1..text.length - 2)))
             views.setImageViewBitmap(R.id.widget_quote_marks, part(listOf(0..0, text.lastIndex..text.lastIndex)))
-            val author = quote.author(amharic)
+            val author = quote.author(amharic = true)
             views.setTextViewText(R.id.widget_quote_author, author)
             views.setViewVisibility(R.id.widget_quote_author, if (named) View.VISIBLE else View.GONE)
             views.setContentDescription(R.id.widget_quote_root, "$text $author")
