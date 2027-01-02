@@ -1,0 +1,82 @@
+/* The home page only; everything shared is in style.css. */
+.home h2{font-size:clamp(32px,5.2vw,52px);line-height:1.1}
+.home .sky{min-height:max(780px,100svh)}
+.top{padding-top:clamp(84px,11svh,120px)}
+.home .sky h1{font-size:clamp(112px,25vw,260px);line-height:.98;letter-spacing:-.01em}
+.home .sky h1+p{font-size:clamp(20px,2.7vw,27px);line-height:1.4;max-width:25em;margin-inline:auto;text-wrap:balance}
+
+.rope{position:relative;height:150px;margin:clamp(18px,4svh,44px) auto 0;max-width:1180px}
+.rope svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.knot{position:absolute;width:64px;height:64px;margin:-32px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center}
+.knot img{width:36px;grid-area:1/1;transition:transform .5s,opacity .5s}
+.knot .gold{opacity:0}
+.knot.past .gold,.knot.now .gold{opacity:1}
+.knot.now img{transform:scale(1.75)}
+.knot:hover:not(.now) img{transform:scale(1.25)}
+.say{position:relative;z-index:1;margin-top:14px;min-height:calc(130px + clamp(190px,27svh,270px));padding-bottom:clamp(190px,27svh,270px)}
+.say .g{font-size:clamp(34px,5.4vw,52px);line-height:1.15}
+.say button{font:inherit;color:inherit;background:none;border:0;min-height:44px;cursor:pointer;text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:6px}
+.say button[hidden]{display:none}
+
+.screens{background:linear-gradient(var(--deep),var(--green) 64%,var(--paper) 64%);color:var(--ivory);padding-top:clamp(40px,6vw,80px)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 6vw;align-items:end}
+.head p{color:#c9d8ce;max-width:34em}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,2.2vw,30px);margin-top:clamp(34px,5vw,64px);align-items:start}
+.row figure{margin:0}
+.row figure:nth-child(even){margin-top:44px}
+.row img{width:100%;height:auto;border-radius:clamp(16px,2.4vw,30px);border:clamp(4px,.6vw,7px) solid #06110e;box-shadow:0 26px 44px -18px #06110e99}
+figcaption{color:var(--ink);padding:18px 4px 0;line-height:1.45}
+figcaption .g{display:block;font-size:28px;line-height:1.3}
+
+.books{padding-block:clamp(64px,9vw,124px) clamp(48px,7vw,90px)}
+.books .head p,.pray p:last-child{color:var(--soft)}
+.rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(12px,4vw,56px);margin-top:36px;position:relative}
+.rail.hang::before{content:"";position:absolute;inset:0 0 auto;height:12px;border-radius:6px;background:linear-gradient(#a06a3a,#5e3818);box-shadow:0 5px 8px -3px #3a220f66}
+.rail img{margin-inline:auto;width:auto;object-fit:contain}
+.rail.hang img{height:clamp(170px,31vw,350px);margin-top:3px;filter:drop-shadow(0 14px 12px #3a220f44)}
+.rail.sit{align-items:end;margin-top:30px}
+.rail.sit img{height:clamp(120px,24vw,270px)}
+.home .plank{margin-top:0}
+.names{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(12px,4vw,56px);text-align:center}
+.nm{font-size:clamp(20px,3.3vw,34px);line-height:1.2;padding-top:16px}
+.sm{font-size:16px;color:var(--soft);line-height:1.4;padding-top:4px}
+.more{margin-top:clamp(44px,6vw,80px);padding-top:26px;border-top:2px solid var(--red);font-size:clamp(25px,4.1vw,44px);line-height:1.55;text-wrap:balance}
+.more+p{margin-top:14px;font-size:20px}
+
+.pray{background:var(--leaf)}
+.pray .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:5vw;align-items:center}
+#beads{position:relative;height:clamp(480px,62vw,640px);overflow:hidden;border:0;background:none;padding:0;cursor:pointer;width:100%;touch-action:manipulation}
+#beads div{position:absolute;left:50%;top:50%;transition:transform .35s cubic-bezier(.3,.7,.3,1)}
+#beads span{position:absolute;width:62px;height:62px;margin:-31px;background:url(img/knot-black.webp) center/contain;transition:scale .35s}
+#beads span.on{background-image:url(img/knot-gold.webp);scale:1.5;z-index:2}
+#beads::before{content:"";position:absolute;inset:0 calc(50% - 4px);background:var(--cord);border-radius:4px}
+.pray .big{font-size:clamp(44px,8vw,88px);line-height:1.16;margin:10px 0 18px}
+#n{font-size:30px;color:var(--gold)}
+
+.own{background:var(--green);color:var(--ivory);padding-block:clamp(64px,9vw,120px)}
+.own ul{list-style:none;margin:44px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 4vw}
+.own li{border-top:2px solid var(--gold-lit);padding-top:16px;color:#c9d8ce}
+.own li b{display:block;color:var(--ivory);font-weight:400;font-size:clamp(24px,3vw,32px);line-height:1.25}
+
+.night{--c:#1d4a3d;position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(#04110e,#0c2f28 60%,#1d4a3d);color:var(--ivory);text-align:center;padding-block:clamp(70px,10vw,130px) clamp(220px,26vw,300px)}
+.night .land{height:clamp(200px,24vw,300px);z-index:-1}
+.home .night h2{font-size:clamp(38px,7vw,76px)}
+.night h2+p{margin-top:14px;color:#c3d5ca}
+.night .btn{background:var(--gold-lit);color:#06201a}.night .btn:hover{background:#f3d78d}
+.night .text:hover{color:var(--gold-lit)}
+.counts{display:flex;flex-wrap:wrap;justify-content:center;gap:0 22px;margin-top:14px;color:#c3d5ca;align-items:center}
+.counts a{min-height:44px;display:inline-flex;align-items:center;text-decoration-thickness:1px}.counts a:hover{color:var(--gold-lit)}
+
+/* the black wool disappears on a dark page, so there the rope is undyed */
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #beads span:not(.on){background-image:url(img/knot-pale.webp)}}
+:root[data-theme="dark"] #beads span:not(.on){background-image:url(img/knot-pale.webp)}
+
+@media(max-width:800px){.head{grid-template-columns:minmax(0,1fr)}
+ .row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(-1*max(5vw,18px));padding-inline:max(5vw,18px);padding-bottom:10px;scroll-padding-inline:max(5vw,18px)}
+ .row figure{flex:0 0 min(46%,250px);scroll-snap-align:start}.row figure:nth-child(even){margin-top:0}
+ .own ul{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.row figure{flex-basis:66%}.knot{width:48px;height:48px;margin:-24px}.knot img{width:26px}
+ .pray .in{grid-template-columns:96px minmax(0,1fr)}#beads span{width:48px;height:48px;margin:-24px}.sm{display:none}}
+
+/* og-card.html */
+.og .sky{height:630px;padding-top:42px}.og h1{font-size:250px;line-height:1.05}.og p{font-size:34px;line-height:1.35;max-width:20em;margin-inline:auto}.og .land{height:250px}

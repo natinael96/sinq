@@ -3,18 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>User Guide · ስንቅ Sinq</title>
-<meta name="description" content="Complete user guide and liturgical manual for Sinq (ስንቅ) — The Ethiopian Orthodox Tewahedo Horologium, Psalter, Lectionary, and Bible on Android.">
+<title>Guide · ስንቅ Sinq</title>
+<meta name="description" content="How to use Sinq (ስንቅ): the seven hours of prayer, the books, the prayer rope, reminders, the journal and backups.">
 <meta name="color-scheme" content="light dark">
-<script>/* the reader's theme, applied before first paint */
-(function(){try{var t=localStorage.getItem('sinq-theme');
-if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="theme-init.js"></script>
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="ስንቅ · Sinq">
 <meta property="og:locale" content="am_ET">
 <meta property="og:locale:alternate" content="en_US">
-<meta property="og:title" content="User Guide · ስንቅ Sinq">
-<meta property="og:description" content="Complete user guide and liturgical manual for Sinq (ስንቅ) — The Ethiopian Orthodox Tewahedo Horologium, Psalter, Lectionary, and Bible on Android.">
+<meta property="og:title" content="Guide · ስንቅ Sinq">
+<meta property="og:description" content="How to use Sinq (ስንቅ): the seven hours of prayer, the books, the prayer rope, reminders, the journal and backups.">
 <meta property="og:url" content="https://sinq.natinael96.tech/guide.html">
 <meta property="og:image" content="https://sinq.natinael96.tech/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -22,332 +20,158 @@ if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:alt" content="ስንቅ — User Guide & Liturgical Manual">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="User Guide · ስንቅ Sinq">
-<meta name="twitter:description" content="Complete user guide and liturgical manual for Sinq (ስንቅ) — The Ethiopian Orthodox Tewahedo Horologium, Psalter, Lectionary, and Bible on Android.">
+<meta name="twitter:title" content="Guide · ስንቅ Sinq">
+<meta name="twitter:description" content="How to use Sinq (ስንቅ): the seven hours of prayer, the books, the prayer rope, reminders, the journal and backups.">
 <meta name="twitter:image" content="https://sinq.natinael96.tech/og-image.png">
 <link rel="canonical" href="https://sinq.natinael96.tech/guide.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script src="site.js?v=2" defer></script>
 </head>
-<body>
+<body class="page">
+<a class="skip" href="#main">Skip to content</a>
+<div id="line" aria-hidden="true"><i></i><b>፨</b></div>
 
-<a class="skip" href="#main"><span>Skip to content</span></a>
-
-<nav class="nav">
-  <div class="nav-in">
-    <a class="brand" href="index.html">
-      <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="24" fill="#0E3B31"/><g fill="#E8C46B"><path d="M51.2,26 h5.6 v8 h9.2 v5.6 h-9.2 v12.4 h-5.6 v-12.4 h-9.2 v-5.6 h9.2 Z"/><path d="M43.5,66 A10.5,10.5 0 0 1 64.5,66 Z"/></g><g fill="none" stroke="#E8C46B" stroke-width="2.5" stroke-linecap="round"><path d="M29,66 L79,66"/><path d="M60.3,52.4 L62.9,47 M65.5,56.4 L70.1,52.5 M68.5,62.1 L74.3,60.6 M47.7,52.4 L45.1,47 M42.5,56.4 L37.9,52.5 M39.5,62.1 L33.7,60.6"/></g></svg>
-      <span class="name ethi">ስንቅ</span>
-    </a>
-    <div class="nav-links">
-      <a href="install.html"><span>Install</span></a>
-      <a href="about.html"><span>About</span></a>
-      <a href="changelog.html"><span>Changes</span></a>
-      <a href="guide.html" aria-current="page"><span>Guide</span></a>
-    </div>
-    <button class="theme" id="theme-btn" type="button" aria-label="Theme: system">
-      <svg class="ic-system" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-      <svg class="ic-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.2 4.2l1.5 1.5M18.3 18.3l1.5 1.5M2 12h2M20 12h2M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5"/></svg>
-      <svg class="ic-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.5 8.5 0 1 1 9.8 4a7 7 0 0 0 10.2 10.2z"/></svg>
-      <span class="lbl">System</span>
-    </button>
-  </div>
-</nav>
+<header class="sky edge" id="sky">
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <div class="orb" id="orb" aria-hidden="true"></div>
+<svg class="land" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<path fill="color-mix(in oklab,var(--c),#0e3b31 24%)" d="M0 150 L70 142 L96 96 L214 92 L236 138 L330 150 L352 112 L392 108 L408 64 L520 60 L548 120 L640 142 L760 138 L784 84 L830 80 L842 52 L960 50 L990 116 L1080 130 L1100 100 L1200 98 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 48%)" d="M0 196 L60 190 L88 158 L160 156 L190 200 C300 222 380 210 440 192 L470 150 L590 146 L618 196 C720 220 800 214 880 190 L906 148 L1010 146 L1046 198 L1200 210 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 74%)" d="M0 250 C150 214 280 232 420 250 S720 264 860 236 S1090 214 1200 240 V360 H0Z"/>
+<g>
+<path fill="#092620" d="M0 306 C200 282 420 300 640 286 S900 250 1000 262 S1140 292 1200 288 V360 H0Z"/>
+<!-- a round church on its hill, among junipers -->
+<g transform="translate(900 158)">
+<path fill="#092620" d="M-50 62 H50 V108 H-50Z"/>
+<path fill="#0d342b" d="M-72 64 C-40 52 -18 26 0 2 C18 26 40 52 72 64 C40 73 -40 73 -72 64Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 55%)" d="M0 2 C18 26 40 52 72 64 C58 68 44 70 30 71 C26 46 14 22 0 2Z"/>
+<path fill="#e8c46b" d="M-8 78 H8 V106 H-8Z M-34 80 H-24 V94 H-34Z M24 80 H34 V94 H24Z"/>
+<path stroke="#e8c46b" stroke-width="3.4" fill="none" d="M0 4 V-28 M-10 -17 H10"/><circle cy="-31" r="3.4" fill="#e8c46b"/><circle cx="-12" cy="-17" r="3" fill="#e8c46b"/><circle cx="12" cy="-17" r="3" fill="#e8c46b"/>
+</g>
+<g fill="#071d18"><path d="M792 282 C782 240 800 206 806 186 C814 208 832 242 820 282Z"/><path d="M1002 276 C990 232 1008 190 1016 168 C1026 192 1044 236 1030 276Z"/><path d="M1046 284 C1038 252 1052 226 1058 210 C1066 228 1080 256 1070 286Z"/><path d="M752 290 C746 264 756 246 761 234 C768 248 778 268 770 290Z"/></g>
+</g>
+</svg>
+  <nav class="nav edge" aria-label="Main">
+    <a class="g" href="index.html" lang="am">ስንቅ</a>
+    <div><a href="books.html">Books</a><i>፡</i><a href="guide.html" aria-current="page">Guide</a><i>፡</i><a href="changelog.html">Changes</a><i>፡</i><a href="install.html">Install</a></div>
+  </nav>
+  <h1><span class="g" lang="am">መመሪያ</span>Guide</h1>
+  <p>How to pray, read and find your way in Sinq.</p>
+</header>
 
 <main id="main">
+<p class="jump"><a href="#hours">The hours</a><i>፡</i><a href="#pages">The four pages</a><i>፡</i><a href="#reading">Reading</a><i>፡</i><a href="#praying">Rope and review</a><i>፡</i><a href="#reminders">Reminders</a><i>፡</i><a href="#yours">Your records</a><i>፡</i><a href="#questions">Questions</a></p>
 
-<div class="page-head">
-  <p class="page-eyebrow">Manual · መመሪያ</p>
-  <h1><span>User Guide</span></h1>
-  <p>
-    <span>How to pray the canonical hours, read the scriptures, and order your devotional life with Sinq.</span>
-  </p>
-</div>
-
-<section>
-  <h2><span>An app for praying</span></h2>
-  <p class="lede">
-    <span>Sinq holds the daily prayers of the Ethiopian Orthodox Tewahedo Church, appointed for each hour and day.</span>
-  </p>
-  <p>
-    <span>Sinq is designed for quiet prayer, not browsing. The app opens to whichever prayer the current time of day suggests, resolves the lectionary (ግጻዌ) and Synaxarium (ስንክሳር) for today through the computus (ባሕረ ሐሳብ), and gathers the 81 canonical books of Scripture and the Psalter in one offline place on your phone.</span>
-  </p>
+<section id="hours">
+  <h2>The seven hours</h2>
+  <p>Home always shows the prayer for now. The gold knot below is the one you are in.</p>
+  <ol class="rope-list">
+    <li data-hour="6"><h3><span class="g" lang="am">ጸሎተ ነግህ</span> <small>06:00</small></h3><p>Dawn. The creation of the world, and Christ standing before Pilate.</p></li>
+    <li data-hour="9"><h3><span class="g" lang="am">ጸሎተ ሠለስት</span> <small>09:00</small></h3><p>Christ is condemned, and the Holy Spirit comes down on the Apostles.</p></li>
+    <li data-hour="12"><h3><span class="g" lang="am">ጸሎተ ቀትር</span> <small>12:00</small></h3><p>Midday. Christ is crucified on Golgotha, and darkness covers the earth.</p></li>
+    <li data-hour="15"><h3><span class="g" lang="am">ጸሎተ ተሰዓት</span> <small>15:00</small></h3><p>Christ gives up His spirit on the Cross, and the thief is promised Paradise.</p></li>
+    <li data-hour="18"><h3><span class="g" lang="am">ጸሎተ ሰርክ</span> <small>18:00</small></h3><p>Sunset. Joseph and Nicodemus take His body down from the Cross.</p></li>
+    <li data-hour="21"><h3><span class="g" lang="am">ጸሎተ ንዋም</span> <small>21:00</small></h3><p>Before sleep. His burial, and thanks for the day that is over.</p></li>
+    <li data-hour="24"><h3><span class="g" lang="am">መንፈቀ ሌሊት</span> <small>00:00</small></h3><p>The middle of the night, in three watches. His prayer in Gethsemane, and waiting for His return. ሌሊት ፱ ሰዓት stands beside it.</p></li>
+  </ol>
+  <h3>How much at each hour</h3>
+  <p>In Settings, under the hours of prayer, choose from Psalm 50 alone up to every psalm appointed. You can change it for one prayer only, choose the psalms yourself, and see how long the prayer will take.</p>
 </section>
 
-<div class="band">
-  <div class="band-in">
-    <h2><span>Offline by construction</span></h2>
-    <p>
-      <span><strong>Everything you pray is already on your phone.</strong> The Horologium, the complete Psalter, the 81-book Bible, the lectionary, and the Synaxarium are bundled inside the app before you install it. Reading them requires zero network, no user account, and no subscriptions.</span>
-    </p>
-    <p>
-      <span>Your journal reflections, prayer streaks, and tithe records stay strictly on your device. Android automatic cloud backups are intentionally disabled so your prayer records never reach Google either.</span>
-    </p>
-    <p><a href="privacy-policy.html"><span>Read the privacy policy →</span></a></p>
-  </div>
-</div>
-
-<section>
-  <h2><span>The Four Tabs</span></h2>
-  <p>
-    <span>Sinq is organized into four main tabs along the bottom of the screen, keeping navigation direct and distraction-free:</span>
-  </p>
-
-  <div class="group">
-    <h3 class="ethi">ገጾች <span class="sub">The 4 Tabs</span></h3>
-    <ul>
-      <li>
-        <b>ቤት · Home</b>
-        <span>The spiritual dashboard. Highlights the prayer recommended for the current canonical hour, displays the day's lectionary readings (ግጻዌ), active fasts and commemorations, daily devotion shortcuts, and the Desert Fathers saying.</span>
-      </li>
-      <li>
-        <b>መጻሕፍት · Books</b>
-        <span>The church library. Access the full 81-book Ethiopian Orthodox Bible, all 150 Psalms (መዝሙረ ዳዊት) in LXX order, the daily Synaxarium (ስንክሳር), and 181 Mahlet feast orders (ሥርዓተ ማኅሌት).</span>
-      </li>
-      <li>
-        <b>ጸሎት · Prayers &amp; Hours</b>
-        <span>The seven canonical prayer hours of the Horologium (መጽሐፈ ሰዓታት), ውዳሴ ማርያም, and ጸሎት ዘዘወትር, with adjustable prayer levels (Short, Medium, Full) and bilingual Ge'ez toggles.</span>
-      </li>
-      <li>
-        <b>ቅንብሮች · Settings &amp; Records</b>
-        <span>Manage prayer alarms and chimes, quiet hours, spiritual records (tithe ledger, vows, prayer journey heatmap, journal), and typography preferences.</span>
-      </li>
-    </ul>
-  </div>
+<section id="pages">
+  <h2>The four pages</h2>
+  <p>They stand along the foot of the screen. The flame is on the one you are in.</p>
+  <dl class="terms">
+    <dt><span class="g" lang="am">ቤት</span>Home</dt>
+    <dd><p>The prayer for now, the readings of the day, the saint and the fast, and a saying of the Fathers. Every reading opens at its verse.</p></dd>
+    <dt><span class="g" lang="am">ጉዞ</span>Journey</dt>
+    <dd><p>The map of your year of prayer, and today’s list to tick. A month is one tap away. The journal, the prayer list, the evening review and preparing for Holy Communion open from here.</p></dd>
+    <dt><span class="g" lang="am">መጻሕፍት</span>Books</dt>
+    <dd><p>The Bible, the Psalter and <a href="books.html">every other book</a>, with the fasts, the ባሕረ ሐሳብ and everything you have marked.</p></dd>
+    <dt><span class="g" lang="am">ቅንብሮች</span>Settings</dt>
+    <dd><p>Reading, the hours, reminders, widgets and your records. Under Help you will find this guide again.</p></dd>
+  </dl>
 </section>
 
-<section>
-  <h2><span>Inside the Daily Life</span></h2>
-
-  <div class="group">
-    <h3 class="ethi">የመነሻ ገጽ <span class="sub">Home dashboard</span></h3>
-    <ul>
-      <li>
-        <b>The Now Card (የሰዓቱ ጸሎት)</b>
-        <span>The prominent green card at the top suggests the canonical hour called for right now. Tapping it opens the reader directly to that hour's opening prayer without hunting through menus.</span>
-      </li>
-      <li>
-        <b>የዕለቱ ግጻዌ · Daily Lectionary</b>
-        <span>Displays the readings appointed for today from the Pauline Epistles, Catholic Epistles, Acts, and the Holy Gospel. Every scripture citation opens directly in the Bible reader.</span>
-      </li>
-      <li>
-        <b>አጽዋማትና በዓላት · Fasts &amp; Feasts</b>
-        <span>Highlights whichever canonical fast is in effect (ዓቢይ ጾም, ጾመ ሐዋርያት, ጾመ ፍልሰታ, ጾመ ነቢያት, or Wednesday/Friday) and the primary saint commemoration from the Synaxarium.</span>
-      </li>
-      <li>
-        <b>የአበው ምክር · Desert Fathers Wisdom</b>
-        <span>A daily patristic saying for quiet reflection, sourced from the monastic Desert Fathers, complete with bookmarking and contemplation notes.</span>
-      </li>
-      <li>
-        <b>Daily Devotion Shortcuts</b>
-        <span>One-tap shortcuts to today's portion of ውዳሴ ማርያም, today's 30 Psalms (መዝሙረ ዳዊት), and ጸሎት ዘዘወትር.</span>
-      </li>
-    </ul>
-  </div>
-
-  <div class="group">
-    <h3 class="ethi">፯ቱ ሰዓታት <span class="sub">The seven hours</span></h3>
-    <ul>
-      <li>
-        <b>፩. ጸሎተ ነግህ · Morning (6:00 AM / 12:00 ቀትር ግእዝ)</b>
-        <span>At dawn: commemorates the Creation of the world and Christ standing before Pontius Pilate. Opens with Psalm 62 (አምላኬ አምላኬ ወደ አንተ እገሰግሳለሁ).</span>
-      </li>
-      <li>
-        <b>፪. ሠለስት · Terce (9:00 AM / 3:00 ሰዓት)</b>
-        <span>The third hour: commemorates Christ's condemnation and the descent of the Holy Spirit upon the Apostles in the Upper Room at Pentecost.</span>
-      </li>
-      <li>
-        <b>፫. ቀትር · Sext (12:00 PM / 6:00 ሰዓት)</b>
-        <span>Midday: commemorates the Crucifixion of Christ on Golgotha and the darkness that covered the earth from the sixth to the ninth hour.</span>
-      </li>
-      <li>
-        <b>፬. ተሰዓት · None (3:00 PM / 9:00 ሰዓት)</b>
-        <span>The ninth hour: commemorates Christ giving up His spirit upon the Cross, the tearing of the temple veil, and the salvation of the penitent thief.</span>
-      </li>
-      <li>
-        <b>፭. ሰርክ · Vespers (6:00 PM / 12:00 ምሽት)</b>
-        <span>Sunset: commemorates the taking down of Christ's body from the Cross and His embalming by Joseph of Arimathea and Nicodemus.</span>
-      </li>
-      <li>
-        <b>፮. ንዋም · Compline (9:00 PM / 3:00 ሌሊት)</b>
-        <span>Nightfall: commemorates the burial of Christ in the tomb, thanksgiving for the day's protection, and prayers for peaceful sleep.</span>
-      </li>
-      <li>
-        <b>፯. መንፈቀ ሌሊት · Midnight (12:00 AM / 6:00 እኩለ ሌሊት)</b>
-        <span>Midnight: divided into three nocturnal watches (ተስክሆ), commemorating Christ's prayer in Gethsemane and vigilantly awaiting the Second Coming.</span>
-      </li>
-      <li>
-        <b>፫ቱ የጸሎት ደረጃዎች · Prayer Levels</b>
-        <span>Each hour adapts to your available time: choose <b>Short</b> (ዋና ዋና ጸሎታት), <b>Medium</b> (መካከለኛ), or <b>Full</b> (የተሟላ የሰዓታት ሥርዓት) in Settings or right before praying.</span>
-      </li>
-    </ul>
-  </div>
-
-  <div class="group">
-    <h3 class="ethi">ንባብ <span class="sub">Scripture &amp; books</span></h3>
-    <ul>
-      <li>
-        <b>The complete 81-book canon (፹፩ መጽሐፍ ቅዱስ)</b>
-        <span>The full Ethiopian Orthodox biblical canon (46 Old Testament books including Enoch, Jubilees, Meqabyan; and 35 New Testament books including Sinodos, Clement, Didascalia) in Amharic.</span>
-      </li>
-      <li>
-        <b>መዝሙረ ዳዊት · All 150 Psalms</b>
-        <span>Arranged in LXX numbering and divided into the 7 traditional daily portions (የዕለት ተከፍሎ), with a toggle between Amharic (1980) and Ge'ez text.</span>
-      </li>
-      <li>
-        <b>ስንክሳር · Synaxarium</b>
-        <span>Commemorations and miracles of the saints for all 365 days plus Pagumen, with parallel Amharic and Ge'ez editions and the closing አርኬ hymn for each entry.</span>
-      </li>
-      <li>
-        <b>ሥርዓተ ማኅሌት · 181 Feast Orders</b>
-        <span>Vigil (ዋዜማ) and dawn (ማኅሌት) orders for the whole church year, with antiphons linked directly to the corresponding shelf books and stanzas.</span>
-      </li>
-      <li>
-        <b>Distraction-free prayer mode</b>
-        <span>The reading surface immerses automatically after 3 seconds of stillness or upon scroll, gently fading status bars and controls. A single tap restores them.</span>
-      </li>
-      <li>
-        <b>ቀይ ጽሑፍ · Liturgical Rubrication</b>
-        <span>Holy names (God, Christ, St. Mary) and liturgical directives are rubricated in traditional sacred red ink, as in printed manuscripts.</span>
-      </li>
-    </ul>
-  </div>
-
-  <div class="group">
-    <h3 class="ethi">ፍለጋ <span class="sub">Global search</span></h3>
-    <ul>
-      <li>
-        <b>Homophone-tolerant search (የሆሄያት አንድነት)</b>
-        <span>Ethiopic homophones (ሀ/ሐ/ኀ, ሰ/ሠ, አ/ዐ, ጸ/ፀ) are treated as equivalent, so searching "ሃይማኖት" finds "ሐይማኖት" and "ጸሎት" finds "ፀሎት" regardless of orthography.</span>
-      </li>
-      <li>
-        <b>Instant cross-corpus indexing</b>
-        <span>A single search query scans the Horologium, the 150 Psalms, the 81 books of Scripture, the 37 Church shelf books, and the Synaxarium simultaneously.</span>
-      </li>
-      <li>
-        <b>Direct scripture citations</b>
-        <span>Type citations directly (like "ዮሐ 3:16", "ዮሐ ፫:፲፮", or "መዝ 23") to jump straight to that chapter and verse.</span>
-      </li>
-    </ul>
-  </div>
-
-  <div class="group">
-    <h3 class="ethi">ማሳሰቢያዎች <span class="sub">Alarms &amp; reminders</span></h3>
-    <ul>
-      <li>
-        <b>Exact prayer time alarms</b>
-        <span>Scheduled via Android's exact alarm API (<code>setAndAllowWhileIdle</code>) so prayer chimes fire reliably even when the device enters deep Doze battery mode.</span>
-      </li>
-      <li>
-        <b>Mode-specific chimes</b>
-        <span>Choose between acoustic bells, monastic chimes, or quiet notifications independently for each prayer hour.</span>
-      </li>
-      <li>
-        <b>የጸጥታ ሰዓት · Quiet Hours</b>
-        <span>Configure silent hours (e.g. 10:00 PM – 5:00 AM) to suppress all notification sound and vibration while sleeping.</span>
-      </li>
-      <li>
-        <b>Android battery settings</b>
-        <span>For guaranteed timely prayer alarms on Samsung, Xiaomi, and Pixel devices, set Sinq's battery usage to <b>Unrestricted</b> (ያልተገደበ) in Android Settings → Apps → Sinq → Battery.</span>
-      </li>
-    </ul>
-  </div>
-
-  <div class="group">
-    <h3 class="ethi">የግል መዝገብ <span class="sub">Records &amp; journal</span></h3>
-    <ul>
-      <li>
-        <b>ማስታወሻ · Spiritual Journal</b>
-        <span>Record prayers and spiritual reflections tagged by Ethiopian date, feast, and fast. Protected by an optional local passphrase, with screenshot blocking enabled.</span>
-      </li>
-      <li>
-        <b>አስራትና ስእለት · Tithes &amp; Vows</b>
-        <span>A private, offline ledger to calculate and record tithes and keep track of vows made to God and His saints.</span>
-      </li>
-      <li>
-        <b>የጸሎት ጉዞ · Prayer Journey Heatmap</b>
-        <span>A non-punitive yearly heatmap showing days of prayer and spiritual habits kept throughout the Ethiopian year. There are no broken streaks; every prayer is recorded for what it was.</span>
-      </li>
-      <li>
-        <b>Private encrypted backup</b>
-        <span>Export all bookmarks, journal entries, and spiritual records into an offline JSON archive to restore whenever you switch devices.</span>
-      </li>
-    </ul>
-  </div>
-
-  <div class="group">
-    <h3 class="ethi">ጥያቄዎች <span class="sub">Common questions</span></h3>
-    <ul>
-      <li>
-        <b>Do I need an internet connection to use Sinq?</b>
-        <span>Never. All text, prayers, scriptures, and calendar computations are 100% self-contained on your phone. Sinq works in airplane mode, in basements, and without a SIM card.</span>
-      </li>
-      <li>
-        <b>Why are my prayer alarms silent or delayed?</b>
-        <span>Modern Android phones aggressively stop background apps to save battery. In your phone's <i>Settings → Apps → Sinq → Battery</i>, choose <b>Unrestricted</b> (ያልተገደበ). In Sinq, tap <i>Settings → Battery Help</i> for a direct button.</span>
-      </li>
-      <li>
-        <b>How do I change the text size or typeface?</b>
-        <span>While reading any book or prayer, tap anywhere on the screen to reveal the top bar, then tap the <b>Aa</b> icon to choose among five text sizes, four Ethiopic fonts, three line spacings, and reading themes.</span>
-      </li>
-      <li>
-        <b>How do I back up my journal and bookmarks?</b>
-        <span>Navigate to <i>Settings → Records &amp; Data → Backup &amp; Restore</i>. You can export a single backup file to your phone's storage or drive. Your data is never uploaded to any remote server.</span>
-      </li>
-    </ul>
-  </div>
+<section id="reading">
+  <h2>Reading</h2>
+  <dl class="terms">
+    <dt>The page</dt>
+    <dd><p>The bars step aside while you read. Tap the page to bring them back. Contents is in the middle of the lower bar, and every book opens where you left it.</p></dd>
+    <dt>The letters</dt>
+    <dd><p>Touch the letter at the top of any book for the size, one of five Ethiopic typefaces, and the space between lines. Holy names are in red, as the scribes wrote them.</p></dd>
+    <dt>Two languages</dt>
+    <dd><p>Open the three dots at the top to read Amharic, Ge’ez, or both side by side. The book remembers your choice.</p></dd>
+    <dt>Marking a verse</dt>
+    <dd><p>Touch the verse. You can colour it, save it, write a note, or share it as text or a picture. All of it is kept in My marks.</p></dd>
+    <dt>Search</dt>
+    <dd><p>It answers as you type, across the prayers, the Bible, ስንክሳር and the other books. ሀ, ሐ and ኀ count as one letter, and so do ሰ and ሠ, or ጸ and ፀ. Type <span lang="am">ማቴ 5 3</span> to go straight to the verse.</p></dd>
+    <dt>A reading plan</dt>
+    <dd><p>Choose one of fourteen, from the Psalter in a month to the Bible in two years. Or make your own: pick the books, the minutes a day or the number of days, and give it a name. Missed days wait quietly, and one button opens the next passage.</p></dd>
+  </dl>
 </section>
 
-<section>
-  <h2><span>Where to go next</span></h2>
-  <div class="cards">
-    <div class="card">
-      <h3><span>Install it</span></h3>
-      <p><span>Sinq is distributed as a signed APK. Three steps, plus a way to get updates automatically.</span></p>
-      <p><a href="install.html"><span>Install guide →</span></a></p>
-    </div>
-    <div class="card">
-      <h3><span>About the app</span></h3>
-      <p><span>The mission, the liturgical corpus, and the technology behind Sinq.</span></p>
-      <p><a href="about.html"><span>About Sinq →</span></a></p>
-    </div>
-    <div class="card">
-      <h3><span>What changed</span></h3>
-      <p><span>Release notes for recent versions, written for the people using the app.</span></p>
-      <p><a href="changelog.html"><span>Recent releases →</span></a></p>
-    </div>
-  </div>
+<div class="deep" id="praying"><div>
+  <h2>Rope, review and Communion</h2>
+  <p><b>The prayer rope.</b> Tap the date at the top of Home three times, quickly. Forty-one knots, each with እግዚኦ መሐረነ ክርስቶስ. At the top of the page you can turn on the volume buttons, which then move the knot even with the screen off. Your count is not saved anywhere.</p>
+  <p><b>The evening review.</b> Four short parts, each with a psalm: thanksgiving, looking at the day, forgiveness, and tomorrow. A note you write there is kept only until the next day.</p>
+  <p><b>Preparing for Holy Communion.</b> The steps before and after, from confession to thanksgiving, with their prayers. Set the day you receive, and settle the hour of the fast with your father confessor.</p>
+</div></div>
+
+<section id="reminders">
+  <h2>Reminders</h2>
+  <dl class="terms">
+    <dt>Turning one on</dt>
+    <dd><p>Open Settings, then Reminders, and switch on the hours you want. Each line says when it rings next. To choose a time, carry the flame along the day.</p></dd>
+    <dt>If it does not ring</dt>
+    <dd><p>The same page tells you when your phone is blocking it, and can ring a test alarm. On Samsung and Xiaomi phones especially, open the phone’s Settings, Apps, Sinq, Battery, and choose Unrestricted.</p></dd>
+    <dt>Quiet hours</dt>
+    <dd><p>Choose a part of the night when every reminder stays silent.</p></dd>
+    <dt>Widgets</dt>
+    <dd><p>Press and hold an empty spot on your phone’s home screen and find Sinq under Widgets. There are four: the prayer clock, the readings of the day, a saying of the Fathers, and ሞትን አስብ. Their colours are in Settings.</p></dd>
+  </dl>
 </section>
 
-<section>
-  <h2><span>Corrections</span></h2>
-  <p>
-    <span>If a reading is mapped to the wrong day, a translation reads wrongly, or a commemoration is missing, that is worth reporting. Corrections to the prayer text mapping and the Amharic are the most useful contribution anyone can make. <a href="feedback.html">Send it here</a>, or open an issue on <a href="https://github.com/natinael96/sinq/issues">GitHub</a> if you have an account there.</span>
-  </p>
+<section id="yours">
+  <h2>Your records</h2>
+  <dl class="terms">
+    <dt>The journal</dt>
+    <dd><p>A plain page for each day, with its feast and fast written beside it. Lock it with a passphrase from the three dots at the top. It cannot be photographed by a screenshot.</p></dd>
+    <dt>Tithe and vows</dt>
+    <dd><p>Write what you receive and the tenth is worked out. Write what you give and you see what is left. A vow is kept with the feast it was promised on.</p></dd>
+    <dt>Confession</dt>
+    <dd><p>Notes to prepare for ንስሐ never enter a backup, and are deleted when you mark the confession as made.</p></dd>
+    <dt>Moving to a new phone</dt>
+    <dd><p>In Settings, under Records, save a backup and keep the file. On the new phone, restore it from the same place. You choose what goes in, and the journal is left out unless you add it.</p></dd>
+  </dl>
 </section>
 
+<section id="questions">
+  <h2>Questions</h2>
+  <dl class="terms">
+    <dt>Does it need the internet?</dt>
+    <dd><p>Not to pray or to read. Every book is on your phone already. Two things do use a connection: the version from GitHub looks once a day for a new release, which you can turn off, and the Fathers’ commentary on a verse opens a page on the internet.</p></dd>
+    <dt>Is the Amharic right?</dt>
+    <dd><p>If a reading is on the wrong day or a word is wrong, tell us. Every book has “Report a mistake” in its menu, with the place already filled in. You can also <a href="feedback.html">write from here</a>.</p></dd>
+    <dt>How do I see what changed?</dt>
+    <dd><p>Sinq shows it once after an update. All of it is on the <a href="changelog.html">Changes page</a>.</p></dd>
+  </dl>
+</section>
 </main>
 
-<footer>
-  <div class="foot-in">
-    <ul class="foot-links">
-      <li><a href="https://github.com/natinael96/sinq">GitHub</a></li>
-      <li><a href="https://github.com/natinael96/sinq/releases"><span>Releases</span></a></li>
-      <li><a href="install.html"><span>Install</span></a></li>
-      <li><a href="about.html"><span>About</span></a></li>
-      <li><a href="changelog.html"><span>Changes</span></a></li>
-      <li><a href="guide.html" aria-current="page"><span>Guide</span></a></li>
-      <li><a href="credits.html"><span>Sources and licences</span></a></li>
-      <li><a href="privacy-policy.html"><span>Privacy policy</span></a></li>
-      <li><a href="feedback.html"><span>Send feedback</span></a></li>
-    </ul>
-    <p>
-      <span>Sinq is non-commercial and will remain so: no ads, no in-app purchases, no subscriptions. The source code is Apache-2.0; the bundled prayer and Scripture text is not. See <a href="credits.html">sources and licences</a>.</span>
-    </p>
-    <p class="fine"><span>Built by Natinael. ስንቅ, provisions for the journey.</span></p>
-    <p class="powered-by">powered by <a href="https://t.me/buna_builds" target="_blank" rel="noopener noreferrer"><span class="ethi" lang="am">2ቡና</span></a></p>
-  </div>
+<footer class="foot edge">
+  <ul class="foot-links">
+    <li><a href="about.html">About</a></li>
+    <li><a href="guide.html">Guide</a></li>
+    <li><a href="changelog.html">Changes</a></li>
+    <li><a href="credits.html">Sources</a></li>
+    <li><a href="privacy-policy.html">Privacy</a></li>
+    <li><a href="feedback.html">Feedback</a></li>
+    <li><a href="https://github.com/natinael96/sinq">GitHub</a></li>
+    <li><button type="button" id="theme-btn" hidden></button></li>
+  </ul>
+  <p>Built by Natinael, powered by <a href="https://t.me/buna_builds" rel="noopener" lang="am">2ቡና</a></p>
 </footer>
 
 </body>

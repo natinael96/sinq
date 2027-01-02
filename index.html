@@ -6,9 +6,7 @@
 <title>ስንቅ · Sinq: the Ethiopian Orthodox Book of Hours for Android</title>
 <meta name="description" content="Sinq (ስንቅ) brings the seven canonical prayer hours, the complete Psalter, ግጻዌ and ስንክሳር to Android in Amharic, entirely offline, with no account and no data collection.">
 <meta name="color-scheme" content="light dark">
-<script>/* the reader's theme, applied before first paint */
-(function(){try{var t=localStorage.getItem('sinq-theme');
-if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="theme-init.js"></script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ስንቅ · Sinq">
 <meta property="og:locale" content="am_ET">
@@ -27,9 +25,10 @@ if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)
 <meta name="twitter:image" content="https://sinq.natinael96.tech/og-image.png">
 <link rel="canonical" href="https://sinq.natinael96.tech/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
-<script src="three.min.js" defer></script>
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="home.css?v=2">
+<script src="site.js?v=2" defer></script>
+<script src="home.js?v=2" defer></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -84,115 +83,115 @@ if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)
 }
 </script>
 </head>
-<body>
+<body class="home">
+<a class="skip" href="#main">Skip to content</a>
+<div id="line" aria-hidden="true"><i></i><b>፨</b></div>
 
-<a class="skip" href="#main"><span>Skip to content</span></a>
-
-<nav class="nav">
-  <div class="nav-in">
-    <a class="brand" href="index.html">
-      <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="24" fill="#0E3B31"/><g fill="#E8C46B"><path d="M51.2,26 h5.6 v8 h9.2 v5.6 h-9.2 v12.4 h-5.6 v-12.4 h-9.2 v-5.6 h9.2 Z"/><path d="M43.5,66 A10.5,10.5 0 0 1 64.5,66 Z"/></g><g fill="none" stroke="#E8C46B" stroke-width="2.5" stroke-linecap="round"><path d="M29,66 L79,66"/><path d="M60.3,52.4 L62.9,47 M65.5,56.4 L70.1,52.5 M68.5,62.1 L74.3,60.6 M47.7,52.4 L45.1,47 M42.5,56.4 L37.9,52.5 M39.5,62.1 L33.7,60.6"/></g></svg>
-      <span class="name ethi">ስንቅ</span>
-    </a>
-    <div class="nav-links">
-      <a href="install.html"><span>Install</span></a>
-      <a href="about.html"><span>About</span></a>
-      <a href="changelog.html"><span>Changes</span></a>
-      <a href="guide.html"><span>Guide</span></a>
-    </div>
-    <button class="theme" id="theme-btn" type="button" aria-label="Theme: system">
-      <svg class="ic-system" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-      <svg class="ic-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.2 4.2l1.5 1.5M18.3 18.3l1.5 1.5M2 12h2M20 12h2M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5"/></svg>
-      <svg class="ic-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.5 8.5 0 1 1 9.8 4a7 7 0 0 0 10.2 10.2z"/></svg>
-      <span class="lbl">System</span>
-    </button>
+<header class="sky edge" id="sky">
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <div class="orb" id="orb" aria-hidden="true"></div>
+<svg class="land" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<path fill="color-mix(in oklab,var(--c),#0e3b31 24%)" d="M0 150 L70 142 L96 96 L214 92 L236 138 L330 150 L352 112 L392 108 L408 64 L520 60 L548 120 L640 142 L760 138 L784 84 L830 80 L842 52 L960 50 L990 116 L1080 130 L1100 100 L1200 98 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 48%)" d="M0 196 L60 190 L88 158 L160 156 L190 200 C300 222 380 210 440 192 L470 150 L590 146 L618 196 C720 220 800 214 880 190 L906 148 L1010 146 L1046 198 L1200 210 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 74%)" d="M0 250 C150 214 280 232 420 250 S720 264 860 236 S1090 214 1200 240 V360 H0Z"/>
+<g>
+<path fill="#092620" d="M0 306 C200 282 420 300 640 286 S900 250 1000 262 S1140 292 1200 288 V360 H0Z"/>
+<!-- a round church on its hill, among junipers -->
+<g transform="translate(900 158)">
+<path fill="#092620" d="M-50 62 H50 V108 H-50Z"/>
+<path fill="#0d342b" d="M-72 64 C-40 52 -18 26 0 2 C18 26 40 52 72 64 C40 73 -40 73 -72 64Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 55%)" d="M0 2 C18 26 40 52 72 64 C58 68 44 70 30 71 C26 46 14 22 0 2Z"/>
+<path fill="#e8c46b" d="M-8 78 H8 V106 H-8Z M-34 80 H-24 V94 H-34Z M24 80 H34 V94 H24Z"/>
+<path stroke="#e8c46b" stroke-width="3.4" fill="none" d="M0 4 V-28 M-10 -17 H10"/><circle cy="-31" r="3.4" fill="#e8c46b"/><circle cx="-12" cy="-17" r="3" fill="#e8c46b"/><circle cx="12" cy="-17" r="3" fill="#e8c46b"/>
+</g>
+<g fill="#071d18"><path d="M792 282 C782 240 800 206 806 186 C814 208 832 242 820 282Z"/><path d="M1002 276 C990 232 1008 190 1016 168 C1026 192 1044 236 1030 276Z"/><path d="M1046 284 C1038 252 1052 226 1058 210 C1066 228 1080 256 1070 286Z"/><path d="M752 290 C746 264 756 246 761 234 C768 248 778 268 770 290Z"/></g>
+</g>
+</svg>
+  <nav class="nav edge" aria-label="Main">
+    <a class="g" href="index.html" lang="am">ስንቅ</a>
+    <div><a href="books.html">Books</a><i>፡</i><a href="guide.html">Guide</a><i>፡</i><a href="changelog.html">Changes</a><i>፡</i><a href="install.html">Install</a></div>
+  </nav>
+  <div class="top">
+    <h1 class="g" lang="am">ስንቅ</h1>
+    <p>Provisions for the journey: the prayers of the Ethiopian Orthodox Tewahedo Church, on your phone.</p>
+    <div class="go"><a class="btn" href="https://play.google.com/store/apps/details?id=com.sinq.app">Get it on Google Play</a><a class="text" href="https://github.com/natinael96/sinq/releases/latest">Download the APK</a></div>
   </div>
-</nav>
-
-<header class="hero">
-  <div id="hero-bg-canvas" aria-hidden="true"></div>
-  <div class="hero-in">
-
-    <div class="hero-copy">
-      <p class="eyebrow">
-        <svg class="mark" viewBox="26 23 56 46" role="img" aria-label="Sinq"><g fill="#E8C46B"><path d="M51.2,26 h5.6 v8 h9.2 v5.6 h-9.2 v12.4 h-5.6 v-12.4 h-9.2 v-5.6 h9.2 Z"/><path d="M43.5,66 A10.5,10.5 0 0 1 64.5,66 Z"/></g><g fill="none" stroke="#E8C46B" stroke-width="2.5" stroke-linecap="round"><path d="M29,66 L79,66"/><path d="M60.3,52.4 L62.9,47 M65.5,56.4 L70.1,52.5 M68.5,62.1 L74.3,60.6 M47.7,52.4 L45.1,47 M42.5,56.4 L37.9,52.5 M39.5,62.1 L33.7,60.6"/></g></svg>
-        <span class="wordmark ethi">ስንቅ · Sinq</span>
-      </p>
-      <p class="motto">
-        <span>provisions for the journey</span>
-      </p>
-
-      <h1>Pray the <span class="hl">hours</span>.</h1>
-      
-
-      <p class="sub">
-        <span>The Ethiopian Orthodox Tewahedo Book of Hours for Android. The seven hours, the whole Psalter, ግጻዌ and ስንክሳር, <span class="hl">entirely offline</span>.</span>
-      </p>
-
-      <div class="cta">
-        <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.sinq.app"><span>Get on Google Play</span></a>
-        <a class="btn btn-ghost" href="changelog.html"><span>What&rsquo;s new</span></a>
-        <a class="cta-link" href="https://github.com/natinael96/sinq/releases/latest"><span>Direct APK (GitHub)</span></a>
-      </div>
-
-      <ul class="facts">
-        <li class="fact lit">v1.15.1 · Android 6.0+</li>
-        <li>No account</li>
-        <li>No ads</li>
-        <li>No tracking</li>
-      </ul>
-      <p class="facts counts">
-<!-- counts:start -->
-        <span>115 downloads</span>
-        <a class="star" href="https://github.com/natinael96/sinq" rel="noopener"><span>&#9733; 11 stars on GitHub</span></a>
-<!-- counts:end -->
-      </p>
-    </div>
-
-    <div class="hours">
-      <div class="dial-head">
-        <h2>The day, turning</h2>
-        <span class="live" hidden id="dial-clock-wrap"><i></i><span id="dial-clock">--:--</span></span>
-      </div>
-
-      <!-- Drawn by site.js from the visitor's own clock. Nothing is fetched:
-           without JavaScript this stays empty and the list below, which holds
-           the same seven hours, is the whole panel. -->
-      <div class="dial" id="dial" hidden></div>
-
-      <ol id="hours-list">
-        <li data-hour="06"><span class="num">፩</span><span class="nm ethi">ጸሎተ ነግህ</span><span class="gl"><span>Morning</span></span><span class="at">06:00</span></li>
-        <li data-hour="09"><span class="num">፪</span><span class="nm ethi">ሠለስት</span><span class="gl"><span>Terce</span></span><span class="at">09:00</span></li>
-        <li data-hour="12"><span class="num">፫</span><span class="nm ethi">ቀትር</span><span class="gl"><span>Sext</span></span><span class="at">12:00</span></li>
-        <li data-hour="15"><span class="num">፬</span><span class="nm ethi">ተሰዓት</span><span class="gl"><span>None</span></span><span class="at">15:00</span></li>
-        <li data-hour="18"><span class="num">፭</span><span class="nm ethi">ሰርክ</span><span class="gl"><span>Vespers</span></span><span class="at">18:00</span></li>
-        <li data-hour="21"><span class="num">፮</span><span class="nm ethi">ንዋም</span><span class="gl"><span>Compline</span></span><span class="at">21:00</span></li>
-        <li data-hour="00"><span class="num">፯</span><span class="nm ethi">መንፈቀ ሌሊት</span><span class="gl"><span>Midnight</span></span><span class="at">00:00</span></li>
-      </ol>
-      <p class="note-row">
-        <span>መንፈቀ ሌሊት keeps its three watches, and the Veil prayer sits beside them.</span>
-      </p>
-    </div>
-
-  </div>
+  <div class="rope" id="rope"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+  <div class="say" aria-live="polite"><p class="g" id="name" lang="am"></p><p id="when"></p><button type="button" id="back" hidden>Back to now</button></div>
 </header>
 
-<main id="main" class="home-more" tabindex="-1">
-  <a href="about.html">Explore Sinq <span aria-hidden="true">→</span></a>
+<main id="main">
+<section class="screens edge"><div class="in">
+  <div class="head"><h2>It opens on the prayer for this hour.</h2><p>Seven times a day, Sinq has the right page ready. Around it are the readings the Church appoints for today, and the fast you are keeping.</p></div>
+  <div class="row" tabindex="0" role="group" aria-label="Screens of the app">
+    <figure><img src="img/home.webp" width="640" height="1440" alt="Home: the prayer for now, today’s readings and the fast"><figcaption><span class="g" lang="am">ቤት</span>The hour, the readings and the fast, on one page.</figcaption></figure>
+    <figure><img src="img/hour.webp" width="640" height="1440" alt="The morning prayer, with the name of God in red"><figcaption><span class="g" lang="am">ጸሎተ ነግህ</span>Holy names in red, as the scribes wrote them.</figcaption></figure>
+    <figure><img src="img/gitsawe.webp" width="640" height="1440" alt="The day’s readings for the Liturgy"><figcaption><span class="g" lang="am">ግጻዌ</span>Every reading of the day, worked out from the ባሕረ ሐሳብ.</figcaption></figure>
+    <figure><img src="img/journey.webp" width="640" height="1440" alt="The Journey: a map of the year’s prayer"><figcaption><span class="g" lang="am">ጉዞ</span>Your year of prayer. A missed day is only a missed day.</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="books edge" id="books"><div class="in">
+  <div class="head"><h2>A church’s shelf of books, in one small bag.</h2><p>Books like these travelled in leather cases, hung on the wall of the church. Here they all come inside the app, and need no signal to read.</p></div>
+  <div class="rail hang"><img src="img/b1.webp" alt=""><img src="img/b2.webp" alt=""><img src="img/b3.webp" alt=""></div>
+  <div class="names"><div><p class="nm g" lang="am">መጽሐፈ ሰዓታት</p><p class="sm">The hours of prayer</p></div><div><p class="nm g" lang="am">መዝሙረ ዳዊት</p><p class="sm">All 150 psalms</p></div><div><p class="nm g" lang="am">ውዳሴ ማርያም</p><p class="sm">A portion for each weekday</p></div></div>
+  <div class="rail sit"><img src="img/b4.webp" alt=""><img src="img/b5.webp" alt=""><img src="img/b6.webp" alt=""></div>
+  <div class="plank"></div>
+  <div class="names"><div><p class="nm g" lang="am">ስንክሳር</p><p class="sm">The saints of all 366 days</p></div><div><p class="nm g" lang="am">መጽሐፈ ቅዳሴ</p><p class="sm">The Liturgy, in Amharic and Ge’ez</p></div><div><p class="nm g" lang="am">መጽሐፍ ቅዱስ</p><p class="sm">The whole Bible of the Church</p></div></div>
+  <p class="more words g" lang="am">ሥርዓተ ማኅሌት<i>፡</i>ግጻዌ<i>፡</i>መልክአ ጉባኤ<i>፡</i>ማኅሌተ ጽጌ<i>፡</i>ሰቆቃወ ድንግል<i>፡</i>ጸሎተ ነቢያት<i>፡</i>ውዳሴ አምላክ<i>፡</i>አንቀጸ ብርሃን</p>
+  <p><a class="text" href="books.html">See every book</a></p>
+</div></section>
+
+<section class="pray edge"><div class="in">
+  <button type="button" id="beads" aria-label="Move to the next knot"><div></div></button>
+  <div><p id="n" aria-live="polite"></p><p class="big g" lang="am"><span class="red">እግዚኦ</span><br>መሐረነ<br><span class="red">ክርስቶስ</span>።</p>
+  <p>The prayer rope has forty-one knots. Tap it here, as you would in the app. On your phone the volume buttons move it too, even with the screen off and the phone in your pocket.</p></div>
+</div></section>
+
+<section class="own edge"><div class="in"><h2>What you pray stays with you.</h2>
+  <ul><li><b>No account</b>Install it and pray. Nothing to sign up for.</li><li><b>No ads, no tracking</b>Your journal and your record of prayer are kept on your phone.</li><li><b>No signal needed</b>On a mountain, on a plane, or with the data used up.</li></ul></div></section>
+
+<section class="night edge" id="install">
+  <h2>Take it with you.</h2><p>Free. v1.15.1 · Android 6.0+</p>
+  <div class="go"><a class="btn" href="https://play.google.com/store/apps/details?id=com.sinq.app">Get it on Google Play</a><a class="text" href="install.html">How to install the APK</a></div>
+  <div class="counts">
+        <!-- counts:start -->
+        <span>115 downloads</span>
+        <a class="star" href="https://github.com/natinael96/sinq" rel="noopener"><span>&#9733; 11 stars on GitHub</span></a>
+        <!-- counts:end -->
+  </div>
+<svg class="land" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<path fill="color-mix(in oklab,var(--c),#0e3b31 24%)" d="M0 150 L70 142 L96 96 L214 92 L236 138 L330 150 L352 112 L392 108 L408 64 L520 60 L548 120 L640 142 L760 138 L784 84 L830 80 L842 52 L960 50 L990 116 L1080 130 L1100 100 L1200 98 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 48%)" d="M0 196 L60 190 L88 158 L160 156 L190 200 C300 222 380 210 440 192 L470 150 L590 146 L618 196 C720 220 800 214 880 190 L906 148 L1010 146 L1046 198 L1200 210 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 74%)" d="M0 250 C150 214 280 232 420 250 S720 264 860 236 S1090 214 1200 240 V360 H0Z"/>
+<g>
+<path fill="#092620" d="M0 306 C200 282 420 300 640 286 S900 250 1000 262 S1140 292 1200 288 V360 H0Z"/>
+<!-- a round church on its hill, among junipers -->
+<g transform="translate(900 158)">
+<path fill="#092620" d="M-50 62 H50 V108 H-50Z"/>
+<path fill="#0d342b" d="M-72 64 C-40 52 -18 26 0 2 C18 26 40 52 72 64 C40 73 -40 73 -72 64Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 55%)" d="M0 2 C18 26 40 52 72 64 C58 68 44 70 30 71 C26 46 14 22 0 2Z"/>
+<path fill="#e8c46b" d="M-8 78 H8 V106 H-8Z M-34 80 H-24 V94 H-34Z M24 80 H34 V94 H24Z"/>
+<path stroke="#e8c46b" stroke-width="3.4" fill="none" d="M0 4 V-28 M-10 -17 H10"/><circle cy="-31" r="3.4" fill="#e8c46b"/><circle cx="-12" cy="-17" r="3" fill="#e8c46b"/><circle cx="12" cy="-17" r="3" fill="#e8c46b"/>
+</g>
+<g fill="#071d18"><path d="M792 282 C782 240 800 206 806 186 C814 208 832 242 820 282Z"/><path d="M1002 276 C990 232 1008 190 1016 168 C1026 192 1044 236 1030 276Z"/><path d="M1046 284 C1038 252 1052 226 1058 210 C1066 228 1080 256 1070 286Z"/><path d="M752 290 C746 264 756 246 761 234 C768 248 778 268 770 290Z"/></g>
+</g>
+</svg>
+</section>
 </main>
 
-<footer class="home-footer">
-  <div class="foot-in">
-    <ul class="foot-links">
-      <li><a href="guide.html">Guide</a></li>
-      <li><a href="credits.html">Sources</a></li>
-      <li><a href="privacy-policy.html">Privacy</a></li>
-      <li><a href="feedback.html">Feedback</a></li>
-      <li><a href="https://github.com/natinael96/sinq">GitHub</a></li>
-    </ul>
-    <p class="fine">Built by Natinael · ስንቅ</p>
-    <p class="powered-by">powered by <a href="https://t.me/buna_builds" target="_blank" rel="noopener noreferrer"><span class="ethi" lang="am">2ቡና</span></a></p>
-  </div>
+<footer class="foot edge">
+  <ul class="foot-links">
+    <li><a href="about.html">About</a></li>
+    <li><a href="guide.html">Guide</a></li>
+    <li><a href="changelog.html">Changes</a></li>
+    <li><a href="credits.html">Sources</a></li>
+    <li><a href="privacy-policy.html">Privacy</a></li>
+    <li><a href="feedback.html">Feedback</a></li>
+    <li><a href="https://github.com/natinael96/sinq">GitHub</a></li>
+    <li><button type="button" id="theme-btn" hidden></button></li>
+  </ul>
+  <p>Built by Natinael, powered by <a href="https://t.me/buna_builds" rel="noopener" lang="am">2ቡና</a></p>
 </footer>
 
 </body>

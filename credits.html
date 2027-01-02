@@ -6,9 +6,7 @@
 <title>Sources and licences · ስንቅ Sinq</title>
 <meta name="description" content="Where every line of text in Sinq comes from: the Amharic Bible, ግጻዌ, ስንክሳር, ውዳሴ ማርያም, the Ethiopic fonts, and the licence each one carries.">
 <meta name="color-scheme" content="light dark">
-<script>/* the reader's theme, applied before first paint */
-(function(){try{var t=localStorage.getItem('sinq-theme');
-if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="theme-init.js"></script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ስንቅ · Sinq">
 <meta property="og:locale" content="am_ET">
@@ -27,144 +25,140 @@ if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)
 <meta name="twitter:image" content="https://sinq.natinael96.tech/og-image.png">
 <link rel="canonical" href="https://sinq.natinael96.tech/credits.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script src="site.js?v=2" defer></script>
 </head>
-<body>
+<body class="page">
+<a class="skip" href="#main">Skip to content</a>
+<div id="line" aria-hidden="true"><i></i><b>፨</b></div>
 
-<a class="skip" href="#main"><span>Skip to content</span></a>
-
-<nav class="nav">
-  <div class="nav-in">
-    <a class="brand" href="index.html">
-      <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="24" fill="#0E3B31"/><g fill="#E8C46B"><path d="M51.2,26 h5.6 v8 h9.2 v5.6 h-9.2 v12.4 h-5.6 v-12.4 h-9.2 v-5.6 h9.2 Z"/><path d="M43.5,66 A10.5,10.5 0 0 1 64.5,66 Z"/></g><g fill="none" stroke="#E8C46B" stroke-width="2.5" stroke-linecap="round"><path d="M29,66 L79,66"/><path d="M60.3,52.4 L62.9,47 M65.5,56.4 L70.1,52.5 M68.5,62.1 L74.3,60.6 M47.7,52.4 L45.1,47 M42.5,56.4 L37.9,52.5 M39.5,62.1 L33.7,60.6"/></g></svg>
-      <span class="name ethi">ስንቅ</span>
-    </a>
-    <div class="nav-links">
-      <a href="install.html"><span>Install</span></a>
-      <a href="about.html"><span>About</span></a>
-      <a href="changelog.html"><span>Changes</span></a>
-      <a href="guide.html"><span>Guide</span></a>
-    </div>
-    <button class="theme" id="theme-btn" type="button" aria-label="Theme: system">
-      <svg class="ic-system" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-      <svg class="ic-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.2 4.2l1.5 1.5M18.3 18.3l1.5 1.5M2 12h2M20 12h2M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5"/></svg>
-      <svg class="ic-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.5 8.5 0 1 1 9.8 4a7 7 0 0 0 10.2 10.2z"/></svg>
-      <span class="lbl">System</span>
-    </button>
-  </div>
-</nav>
+<header class="sky edge" id="sky">
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <div class="orb" id="orb" aria-hidden="true"></div>
+<svg class="land" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<path fill="color-mix(in oklab,var(--c),#0e3b31 24%)" d="M0 150 L70 142 L96 96 L214 92 L236 138 L330 150 L352 112 L392 108 L408 64 L520 60 L548 120 L640 142 L760 138 L784 84 L830 80 L842 52 L960 50 L990 116 L1080 130 L1100 100 L1200 98 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 48%)" d="M0 196 L60 190 L88 158 L160 156 L190 200 C300 222 380 210 440 192 L470 150 L590 146 L618 196 C720 220 800 214 880 190 L906 148 L1010 146 L1046 198 L1200 210 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 74%)" d="M0 250 C150 214 280 232 420 250 S720 264 860 236 S1090 214 1200 240 V360 H0Z"/>
+<g>
+<path fill="#092620" d="M0 306 C200 282 420 300 640 286 S900 250 1000 262 S1140 292 1200 288 V360 H0Z"/>
+<!-- a round church on its hill, among junipers -->
+<g transform="translate(900 158)">
+<path fill="#092620" d="M-50 62 H50 V108 H-50Z"/>
+<path fill="#0d342b" d="M-72 64 C-40 52 -18 26 0 2 C18 26 40 52 72 64 C40 73 -40 73 -72 64Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 55%)" d="M0 2 C18 26 40 52 72 64 C58 68 44 70 30 71 C26 46 14 22 0 2Z"/>
+<path fill="#e8c46b" d="M-8 78 H8 V106 H-8Z M-34 80 H-24 V94 H-34Z M24 80 H34 V94 H24Z"/>
+<path stroke="#e8c46b" stroke-width="3.4" fill="none" d="M0 4 V-28 M-10 -17 H10"/><circle cy="-31" r="3.4" fill="#e8c46b"/><circle cx="-12" cy="-17" r="3" fill="#e8c46b"/><circle cx="12" cy="-17" r="3" fill="#e8c46b"/>
+</g>
+<g fill="#071d18"><path d="M792 282 C782 240 800 206 806 186 C814 208 832 242 820 282Z"/><path d="M1002 276 C990 232 1008 190 1016 168 C1026 192 1044 236 1030 276Z"/><path d="M1046 284 C1038 252 1052 226 1058 210 C1066 228 1080 256 1070 286Z"/><path d="M752 290 C746 264 756 246 761 234 C768 248 778 268 770 290Z"/></g>
+</g>
+</svg>
+  <nav class="nav edge" aria-label="Main">
+    <a class="g" href="index.html" lang="am">ስንቅ</a>
+    <div><a href="books.html">Books</a><i>፡</i><a href="guide.html">Guide</a><i>፡</i><a href="changelog.html">Changes</a><i>፡</i><a href="install.html">Install</a></div>
+  </nav>
+  <h1 class="plain">Sources and licences</h1>
+  <p>None of the sacred text in Sinq is the app’s own work. Here is where each part came from, who typed it, and what may be done with it.</p>
+</header>
 
 <main id="main">
-
-<div class="page-head">
-  <p class="page-eyebrow">Sources and licences</p>
-  <h1><span>Sources and licences</span></h1>
-  <p>
-    <span>None of the sacred text in Sinq is the app's own work. This page records where each part came from, who transcribed it, and what may be done with it.</span>
-  </p>
-</div>
-
 <div class="note">
   <p>
-    <span><b>The code and the content are under different licences.</b> If you fork the repository, that distinction matters: the Apache-2.0 grant covers the source code only. Nothing under <code>app/src/main/assets/content/</code> inherits it, and redistributors must satisfy each source's terms independently.</span>
+    <b>The code and the content are under different licences.</b> If you fork the repository, that distinction matters: the Apache-2.0 grant covers the source code only. Nothing under <code>app/src/main/assets/content/</code> inherits it, and redistributors must satisfy each source's terms independently.
   </p>
 </div>
 
 <section>
-  <h2><span>Scripture</span></h2>
+  <h2>Scripture</h2>
   <div class="source">
-    <div class="source-head"><h3><span>The Amharic Bible, 1980 edition</span></h3><span class="chip">CC BY-NC-ND 4.0</span></div>
+    <div class="source-head"><h3>The Amharic Bible, 1980 edition</h3><span class="chip">CC BY-NC-ND 4.0</span></div>
     <p>
-      <span>From the <a href="https://github.com/EOTCOpenSource/80-weahadu">80-weahadu</a> project by EOTCOpenSource, under <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>. This covers <em>all</em> bundled Scripture: the Bible books in the Library, the Psalter in both Amharic and Ge'ez, and the psalms and gospels arranged into the hours.</span>
+      From the <a href="https://github.com/EOTCOpenSource/80-weahadu">80-weahadu</a> project by EOTCOpenSource, under <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>. This covers <em>all</em> bundled Scripture: the Bible books in the Library, the Psalter in both Amharic and Ge'ez, and the psalms and gospels arranged into the hours.
     </p>
     <p>
-      <span>The verse text is reproduced unchanged, with two exceptions of arrangement rather than wording: the acrostic letters of Psalm 118 are rendered as stanza headings, and psalm chapter labels follow the Ge'ez (LXX) numbering.</span>
+      The verse text is reproduced unchanged, with two exceptions of arrangement rather than wording: the acrostic letters of Psalm 118 are rendered as stanza headings, and psalm chapter labels follow the Ge'ez (LXX) numbering.
     </p>
     <p>
-      <span><b>What this means:</b> this text may not be used commercially and may not be redistributed in modified form, by this project or by anyone forking it. Sinq is and will remain non-commercial: no ads, no in-app purchases, no subscriptions.</span>
+      <b>What this means:</b> this text may not be used commercially and may not be redistributed in modified form, by this project or by anyone forking it. Sinq is and will remain non-commercial: no ads, no in-app purchases, no subscriptions.
     </p>
   </div>
 </section>
 
 <section>
-  <h2><span>Liturgical texts</span></h2>
+  <h2>Liturgical texts</h2>
 
   <div class="source">
-    <div class="source-head"><h3 class="ethi">ግጻዌ <span class="sub">the lectionary</span></h3><span class="chip">CC BY-NC-ND 4.0</span></div>
+    <div class="source-head"><h3 lang="am">ግጻዌ <span class="sub">the lectionary</span></h3><span class="chip">CC BY-NC-ND 4.0</span></div>
     <p>
-      <span>The fixed 366-day cycle, together with the movable, Sunday, Athanasius and ባሕረ ሓሳብ collections, was scanned and transcribed from the printed ግጻዌ by Sinq's maintainer, who releases that transcription as open content under CC BY-NC-ND 4.0, the same terms as the Bible text. The underlying lectionary is traditional Ethiopian Orthodox material.</span>
+      The fixed 366-day cycle, together with the movable, Sunday, Athanasius and ባሕረ ሓሳብ collections, was scanned and transcribed from the printed ግጻዌ by Sinq's maintainer, who releases that transcription as open content under CC BY-NC-ND 4.0, the same terms as the Bible text. The underlying lectionary is traditional Ethiopian Orthodox material.
     </p>
     <p>
-      <span>Forks and redistributors need their own permission for it; it is not covered by the code's Apache-2.0 grant.</span>
-    </p>
-  </div>
-
-  <div class="source">
-    <div class="source-head"><h3 class="ethi">ስንክሳር <span class="sub">the synaxarium</span></h3><span class="chip">CC BY-NC-ND 4.0</span></div>
-    <p>
-      <span>Both editions of መጽሐፈ ስንክሳር (Amharic and Ge'ez, 366 days each) were scanned and digitized directly from publicly available printed editions and PDF scans by Sinq's maintainer, who releases the transcription as open content under CC BY-NC-ND 4.0, the same terms as the Bible text. The underlying commemorations are centuries-old traditional Ethiopian Orthodox liturgical content.</span>
+      Forks and redistributors need their own permission for it; it is not covered by the code's Apache-2.0 grant.
     </p>
   </div>
 
   <div class="source">
-    <div class="source-head"><h3 class="ethi">ውዳሴ ማርያም <span class="sub">and ጸሎት ዘዘወትር</span></h3><span class="chip">Public domain text</span></div>
+    <div class="source-head"><h3 lang="am">ስንክሳር <span class="sub">the synaxarium</span></h3><span class="chip">CC BY-NC-ND 4.0</span></div>
     <p>
-      <span>The prayers themselves are centuries-old, public-domain Ethiopian Orthodox liturgical texts. This digitization was scanned and digitized directly from publicly available printed editions and PDF scans by the maintainer, and reshaped into liturgical stanzas for the app.</span>
+      Both editions of መጽሐፈ ስንክሳር (Amharic and Ge'ez, 366 days each) were scanned and digitized directly from publicly available printed editions and PDF scans by Sinq's maintainer, who releases the transcription as open content under CC BY-NC-ND 4.0, the same terms as the Bible text. The underlying commemorations are centuries-old traditional Ethiopian Orthodox liturgical content.
+    </p>
+  </div>
+
+  <div class="source">
+    <div class="source-head"><h3 lang="am">ውዳሴ ማርያም <span class="sub">and ጸሎት ዘዘወትር</span></h3><span class="chip">Public domain text</span></div>
+    <p>
+      The prayers themselves are centuries-old, public-domain Ethiopian Orthodox liturgical texts. This digitization was scanned and digitized directly from publicly available printed editions and PDF scans by the maintainer, and reshaped into liturgical stanzas for the app.
     </p>
   </div>
 </section>
 
 <section>
-  <h2><span>Typefaces</span></h2>
+  <h2>Typefaces</h2>
   <p>
-    <span>All five bundled faces are under the <a href="https://openfontlicense.org">SIL Open Font License 1.1</a>, which permits bundling and redistribution with software provided the fonts are not sold on their own.</span>
+    All five bundled faces are under the <a href="https://openfontlicense.org">SIL Open Font License 1.1</a>, which permits bundling and redistribution with software provided the fonts are not sold on their own.
   </p>
   <dl class="terms">
     <dt>Abyssinica SIL</dt>
-    <dd><span>SIL International, <a href="https://software.sil.org/abyssinica/">software.sil.org/abyssinica</a></span></dd>
+    <dd>SIL International, <a href="https://software.sil.org/abyssinica/">software.sil.org/abyssinica</a></dd>
     <dt>Noto Sans Ethiopic</dt>
-    <dd><span>Google</span></dd>
-    <dt><span>Ethiopic Abay Light, Bela Bereka, Zemenay, Abba Garima</span></dt>
-    <dd><span>By abass alamnehe, Abel Daniel, Abel Yeshewalem, and Jérémie Hornus / Gaëtan Baehr / Daniel Yacob, distributed by <a href="https://www.font.et/">Font.et</a> under the OFL.</span></dd>
-    <dd class="fine"><span>Zemenay's embedded metadata names an “ETHL” licence while Font.et distributes it as OFL; the distributor's stated terms are the ones this app relies on.</span></dd>
+    <dd>Google</dd>
+    <dt>Ethiopic Abay Light, Bela Bereka, Zemenay, Abba Garima</dt>
+    <dd>By abass alamnehe, Abel Daniel, Abel Yeshewalem, and Jérémie Hornus / Gaëtan Baehr / Daniel Yacob, distributed by <a href="https://www.font.et/">Font.et</a> under the OFL.</dd>
+    <dd class="fine">Zemenay's embedded metadata names an “ETHL” licence while Font.et distributes it as OFL; the distributor's stated terms are the ones this app relies on.</dd>
   </dl>
 </section>
 
 <section>
-  <h2><span>Code and libraries</span></h2>
+  <h2>Code and libraries</h2>
   <dl class="terms">
-    <dt><span>Sinq's own source code</span></dt>
-    <dd><span><a href="https://github.com/natinael96/sinq/blob/master/LICENSE">Apache License 2.0</a>. Copyright 2026 Natinael.</span></dd>
-    <dt><span>Jetpack Compose, Material 3, Navigation, DataStore, Room</span></dt>
-    <dd><span>The Android Open Source Project, Apache License 2.0.</span></dd>
-    <dt><span>Kotlin and kotlinx.serialization</span></dt>
-    <dd><span>JetBrains, Apache License 2.0.</span></dd>
+    <dt>Sinq's own source code</dt>
+    <dd><a href="https://github.com/natinael96/sinq/blob/master/LICENSE">Apache License 2.0</a>. Copyright 2026 Natinael.</dd>
+    <dt>Jetpack Compose, Material 3, Navigation, DataStore, Room</dt>
+    <dd>The Android Open Source Project, Apache License 2.0.</dd>
+    <dt>Kotlin and kotlinx.serialization</dt>
+    <dd>JetBrains, Apache License 2.0.</dd>
   </dl>
 </section>
 
 <section>
-  <h2><span>The full record</span></h2>
+  <h2>The full record</h2>
   <p>
-    <span>These same notices are inside the app, under <b>Settings → Licenses &amp; sources</b>, which carries the complete SIL OFL 1.1 and MIT licence texts. In the repository, the authoritative files are <a href="https://github.com/natinael96/sinq/blob/master/NOTICE">NOTICE</a> and <a href="https://github.com/natinael96/sinq/blob/master/docs/CONTENT_RIGHTS.md">docs/CONTENT_RIGHTS.md</a>.</span>
+    These same notices are inside the app, under <b>Settings → Licenses &amp; sources</b>, which carries the complete SIL OFL 1.1 and MIT licence texts. In the repository, the authoritative files are <a href="https://github.com/natinael96/sinq/blob/master/NOTICE">NOTICE</a> and <a href="https://github.com/natinael96/sinq/blob/master/docs/CONTENT_RIGHTS.md">docs/CONTENT_RIGHTS.md</a>.
   </p>
 </section>
-
 </main>
 
-<footer>
-  <div class="foot-in">
-    <ul class="foot-links">
-      <li><a href="guide.html">Guide</a></li>
-      <li><a href="index.html"><span>Home</span></a></li>
-      <li><a href="https://github.com/natinael96/sinq">GitHub</a></li>
-      <li><a href="install.html"><span>Install</span></a></li>
-      <li><a href="privacy-policy.html"><span>Privacy policy</span></a></li>
-      <li><a href="feedback.html"><span>Send feedback</span></a></li>
-    </ul>
-    <p class="fine"><span>ስንቅ, provisions for the journey.</span></p>
-    <p class="powered-by">powered by <a href="https://t.me/buna_builds" target="_blank" rel="noopener noreferrer"><span class="ethi" lang="am">2ቡና</span></a></p>
-  </div>
+<footer class="foot edge">
+  <ul class="foot-links">
+    <li><a href="about.html">About</a></li>
+    <li><a href="guide.html">Guide</a></li>
+    <li><a href="changelog.html">Changes</a></li>
+    <li><a href="credits.html">Sources</a></li>
+    <li><a href="privacy-policy.html">Privacy</a></li>
+    <li><a href="feedback.html">Feedback</a></li>
+    <li><a href="https://github.com/natinael96/sinq">GitHub</a></li>
+    <li><button type="button" id="theme-btn" hidden></button></li>
+  </ul>
+  <p>Built by Natinael, powered by <a href="https://t.me/buna_builds" rel="noopener" lang="am">2ቡና</a></p>
 </footer>
 
 </body>

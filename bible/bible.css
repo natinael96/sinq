@@ -895,3 +895,16 @@
   }
   .chapter-title { font-size: 2.15rem; }
 }
+
+/* ---- The look the rest of the site has since 1.15.1 ------
+   Titles in Garima, whose missing letters and numerals fall
+   through to Abyssinica, and the controls in the same serif. */
+.bible-page { word-spacing: 0; }
+.bible-page :is(select, button, .bible-nav-btn) { font-family: var(--serif); }
+.bible-brand-title,
+.chapter-title,
+.commentary-header-titles h2 { font-family: Garima, var(--serif); font-weight: 400; letter-spacing: 0; }
+.bible-brand-title { font-size: 1.3rem; }
+.chapter-title { font-size: clamp(2.3rem, 5vw, 3.4rem); line-height: 1.2; color: var(--ink); }
+.commentary-header-titles h2 { font-size: 1.5rem; }
+.chapter-badge { letter-spacing: 0; text-transform: none; font-size: 1rem; font-weight: 400; color: var(--red); }

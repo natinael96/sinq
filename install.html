@@ -6,9 +6,7 @@
 <title>Installing ስንቅ · Sinq</title>
 <meta name="description" content="How to install Sinq (ስንቅ) on Android from the signed APK, the permissions it asks for, and what to do if the install fails.">
 <meta name="color-scheme" content="light dark">
-<script>/* the reader's theme, applied before first paint */
-(function(){try{var t=localStorage.getItem('sinq-theme');
-if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="theme-init.js"></script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ስንቅ · Sinq">
 <meta property="og:locale" content="am_ET">
@@ -27,132 +25,117 @@ if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)
 <meta name="twitter:image" content="https://sinq.natinael96.tech/og-image.png">
 <link rel="canonical" href="https://sinq.natinael96.tech/install.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script src="site.js?v=2" defer></script>
 </head>
-<body>
+<body class="page">
+<a class="skip" href="#main">Skip to content</a>
+<div id="line" aria-hidden="true"><i></i><b>፨</b></div>
 
-<a class="skip" href="#main"><span>Skip to content</span></a>
-
-<nav class="nav">
-  <div class="nav-in">
-    <a class="brand" href="index.html">
-      <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="24" fill="#0E3B31"/><g fill="#E8C46B"><path d="M51.2,26 h5.6 v8 h9.2 v5.6 h-9.2 v12.4 h-5.6 v-12.4 h-9.2 v-5.6 h9.2 Z"/><path d="M43.5,66 A10.5,10.5 0 0 1 64.5,66 Z"/></g><g fill="none" stroke="#E8C46B" stroke-width="2.5" stroke-linecap="round"><path d="M29,66 L79,66"/><path d="M60.3,52.4 L62.9,47 M65.5,56.4 L70.1,52.5 M68.5,62.1 L74.3,60.6 M47.7,52.4 L45.1,47 M42.5,56.4 L37.9,52.5 M39.5,62.1 L33.7,60.6"/></g></svg>
-      <span class="name ethi">ስንቅ</span>
-    </a>
-    <div class="nav-links">
-      <a href="install.html" aria-current="page"><span>Install</span></a>
-      <a href="about.html"><span>About</span></a>
-      <a href="changelog.html"><span>Changes</span></a>
-      <a href="guide.html"><span>Guide</span></a>
-    </div>
-    <button class="theme" id="theme-btn" type="button" aria-label="Theme: system">
-      <svg class="ic-system" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-      <svg class="ic-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.2 4.2l1.5 1.5M18.3 18.3l1.5 1.5M2 12h2M20 12h2M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5"/></svg>
-      <svg class="ic-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.5 8.5 0 1 1 9.8 4a7 7 0 0 0 10.2 10.2z"/></svg>
-      <span class="lbl">System</span>
-    </button>
-  </div>
-</nav>
+<header class="sky edge" id="sky">
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <div class="orb" id="orb" aria-hidden="true"></div>
+<svg class="land" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<path fill="color-mix(in oklab,var(--c),#0e3b31 24%)" d="M0 150 L70 142 L96 96 L214 92 L236 138 L330 150 L352 112 L392 108 L408 64 L520 60 L548 120 L640 142 L760 138 L784 84 L830 80 L842 52 L960 50 L990 116 L1080 130 L1100 100 L1200 98 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 48%)" d="M0 196 L60 190 L88 158 L160 156 L190 200 C300 222 380 210 440 192 L470 150 L590 146 L618 196 C720 220 800 214 880 190 L906 148 L1010 146 L1046 198 L1200 210 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 74%)" d="M0 250 C150 214 280 232 420 250 S720 264 860 236 S1090 214 1200 240 V360 H0Z"/>
+<g>
+<path fill="#092620" d="M0 306 C200 282 420 300 640 286 S900 250 1000 262 S1140 292 1200 288 V360 H0Z"/>
+<!-- a round church on its hill, among junipers -->
+<g transform="translate(900 158)">
+<path fill="#092620" d="M-50 62 H50 V108 H-50Z"/>
+<path fill="#0d342b" d="M-72 64 C-40 52 -18 26 0 2 C18 26 40 52 72 64 C40 73 -40 73 -72 64Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 55%)" d="M0 2 C18 26 40 52 72 64 C58 68 44 70 30 71 C26 46 14 22 0 2Z"/>
+<path fill="#e8c46b" d="M-8 78 H8 V106 H-8Z M-34 80 H-24 V94 H-34Z M24 80 H34 V94 H24Z"/>
+<path stroke="#e8c46b" stroke-width="3.4" fill="none" d="M0 4 V-28 M-10 -17 H10"/><circle cy="-31" r="3.4" fill="#e8c46b"/><circle cx="-12" cy="-17" r="3" fill="#e8c46b"/><circle cx="12" cy="-17" r="3" fill="#e8c46b"/>
+</g>
+<g fill="#071d18"><path d="M792 282 C782 240 800 206 806 186 C814 208 832 242 820 282Z"/><path d="M1002 276 C990 232 1008 190 1016 168 C1026 192 1044 236 1030 276Z"/><path d="M1046 284 C1038 252 1052 226 1058 210 C1066 228 1080 256 1070 286Z"/><path d="M752 290 C746 264 756 246 761 234 C768 248 778 268 770 290Z"/></g>
+</g>
+</svg>
+  <nav class="nav edge" aria-label="Main">
+    <a class="g" href="index.html" lang="am">ስንቅ</a>
+    <div><a href="books.html">Books</a><i>፡</i><a href="guide.html">Guide</a><i>፡</i><a href="changelog.html">Changes</a><i>፡</i><a href="install.html" aria-current="page">Install</a></div>
+  </nav>
+  <h1><span class="g" lang="am">ስንቅን ያውርዱ</span>Install</h1>
+  <p>Free, for Android 6.0 and newer.</p>
+  <div class="go"><a class="btn" href="https://play.google.com/store/apps/details?id=com.sinq.app">Get it on Google Play</a></div>
+</header>
 
 <main id="main">
-
-<div class="page-head">
-  <p class="page-eyebrow">Install</p>
-  <h1><span>Installing Sinq</span></h1>
-  <p>
-    <span>Sinq is available directly on the Google Play Store, and also distributed as a signed offline APK from its releases page.</span>
-  </p>
-  <p style="margin-top: 16px;">
-    <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.sinq.app"><span>Get on Google Play</span></a>
-  </p>
-</div>
+<section>
+  <h2>From Google Play</h2>
+  <p>This is the simplest way, and updates come by themselves. <a href="https://play.google.com/store/apps/details?id=com.sinq.app">Open Sinq on Google Play</a> and press Install.</p>
+</section>
 
 <section>
-  <h2><span>Before you start</span></h2>
+  <h2>From the APK</h2>
+  <p>For a phone without Google Play, or to pass the file from hand to hand.</p>
+  <ol class="rope-list">
+    <li><h3>Download the file</h3><p>Open the releases page and take <code>Sinq-v1.15.1.apk</code> from the list of files. It is about 17 MB.</p><p><a class="btn" href="https://github.com/natinael96/sinq/releases/latest">Download the APK</a></p></li>
+    <li><h3>Let your browser install it</h3><p>Android asks the first time. Open the file, follow the setting it offers, and allow the browser or file manager you used. You can find it later under Settings, Apps, Special app access, Install unknown apps.</p></li>
+    <li class="now"><h3>Open it and pray</h3><p>Press Install, then Open. Sinq asks when you pray and has your first prayer ready.</p></li>
+  </ol>
+</section>
+
+<section>
+  <h2>What it needs</h2>
   <ul class="plain">
-    <li><span><b>Android 6.0 (Marshmallow) or newer.</b> Older versions cannot install it. Sinq needed Android 8.0 until 1.7.0.</span></li>
-    <li><span><b>About 60–90 MB of free space.</b> The whole Bible, the lectionary and four Ethiopic typefaces ship inside the file.</span></li>
-    <li><span><b>No account, and no connection after the download.</b> Nothing needs to be set up.</span></li>
+    <li>Android 6.0 or newer.</li>
+    <li>60 to 90 MB of free space. The whole Bible, the readings and the typefaces are inside.</li>
+    <li>No account, and no connection once it is installed.</li>
   </ul>
 </section>
 
 <section>
-  <h2><span>Installing via direct APK</span></h2>
-  <ol class="steps">
-    <li>
-      <h3><span>Download the APK</span></h3>
-      <p><span>If you prefer installing without Google Play, open the releases page and download the file named <code>Sinq-v1.15.1.apk</code> from the assets list.</span></p>
-      <p><a class="btn btn-ghost btn-sm" href="https://github.com/natinael96/sinq/releases/latest"><span>Go to latest GitHub release</span></a></p>
-    </li>
-    <li>
-      <h3><span>Allow your browser to install apps</span></h3>
-      <p><span>Android blocks installs from outside the Play Store until you permit them, per app. When you open the downloaded file, Android will offer the setting directly, or find it yourself under <b>Settings → Apps → Special app access → Install unknown apps</b>, and turn it on for the browser or file manager you downloaded with.</span></p>
-    </li>
-    <li>
-      <h3><span>Open the file and install</span></h3>
-      <p><span>Tap the downloaded APK and confirm. Sinq opens with an introduction; the first thing worth doing is choosing your interface language and text size in Settings.</span></p>
-    </li>
-  </ol>
-</section>
-
-
-<section>
-  <h2><span>Permissions it will ask for</span></h2>
-  <p><span>Only when you turn on a feature that needs them, and never for anything else:</span></p>
+  <h2>What it asks for</h2>
   <dl class="terms">
-    <dt><span>Notifications</span></dt>
-    <dd><span>To show the prayer reminders you set. Asked the first time you enable one.</span></dd>
-    <dt><span>Exact alarms</span></dt>
-    <dd><span>So a prayer alarm rings at the hour you chose rather than whenever Android gets around to it.</span></dd>
-    <dt><span>Run at startup, and vibration</span></dt>
-    <dd><span>To re-arm your reminders after the phone restarts, and for the alarm's vibration.</span></dd>
+    <dt>Notifications</dt><dd><p>To show the reminders you set. Asked when you turn on the first one.</p></dd>
+    <dt>Exact alarms</dt><dd><p>So a prayer rings at the time you chose.</p></dd>
+    <dt>Starting with the phone, and vibration</dt><dd><p>To set your reminders again after a restart, and for the alarm and the prayer rope.</p></dd>
+    <dt>Running in the background</dt><dd><p>To count knots with the volume buttons while the screen is off.</p></dd>
+    <dt>Internet</dt><dd><p>Only to look for a new release, which you can turn off, and to open the Fathers’ commentary when you tap it. Nothing about you is sent.</p></dd>
   </dl>
-  <p>
-    <span>There is no internet, location, camera, microphone, contacts or storage-scanning permission. The app does not have them to ask for. <a href="privacy-policy.html">Full privacy policy</a>.</span>
-  </p>
+  <p class="after">It never asks for your location, camera, microphone or contacts. The <a href="privacy-policy.html">privacy policy</a> says all of this in full.</p>
 </section>
 
 <section>
-  <h2><span>If something goes wrong</span></h2>
+  <h2>If something goes wrong</h2>
   <dl class="terms">
-    <dt><span>“App not installed”</span></dt>
-    <dd><span>On Android 7 or older this used to be the whole story: Sinq needed Android 8.0 until version 1.7.0, and the phone had no way to say so. If that was your phone, <a href="https://github.com/natinael96/sinq/releases/latest">the current release</a> installs on Android 6.0 and up.</span></dd>
-    <dd><span>Otherwise, in the order worth trying. <b>Play Protect</b> blocks most apps installed from outside the Play Store, and on some phones says only “App not installed” rather than explaining itself — open Play Store → profile → Play Protect and turn off scanning while you install, or choose “Install anyway” if offered. <b>Storage</b>: the APK is 8&nbsp;MB but needs about 40&nbsp;MB free to unpack. <b>A partial download</b> produces a file that looks complete and is not; download it again on a steady connection. And if a copy of Sinq built from source is already on the phone, uninstall it first — export a backup from Settings → Data before you do, because your journal and records live in that copy.</span></dd>
-    <dt><span>“There was a problem parsing the package”</span></dt>
-    <dd><span>The download did not finish, or the file is not the APK. Only the file ending in <code>.apk</code> installs on a phone. Download it again, on a stable connection.</span></dd>
-    <dt><span>Play Protect warns about an unknown app</span></dt>
-    <dd><span>Expected. Google shows this for anything installed from outside the Play Store, whatever it contains. You can install anyway, or verify for yourself: the <a href="https://github.com/natinael96/sinq">source is public</a> and every release is built in the open by GitHub Actions from a tagged commit.</span></dd>
-    <dt><span>Reminders never arrive</span></dt>
-    <dd><span>Check that notifications and exact alarms are permitted for Sinq, that battery optimisation is not restricting it, and that the reminder is not scheduled inside your quiet hours. Sinq warns about that last one in Settings.</span></dd>
+    <dt>“App not installed”</dt>
+    <dd><p>Try these in order. Play Protect may be blocking it: choose “Install anyway” if it is offered. Free some space. Download the file again, in case it was cut short.</p>
+      <p>If you already have a copy built from source, or from another place, Android will not put this one over it. Save a backup from Settings first, because removing the old copy removes your journal too.</p></dd>
+    <dt>“There was a problem parsing the package”</dt>
+    <dd><p>The download did not finish, or it is a different file. Only the one ending in <code>.apk</code> installs on a phone.</p></dd>
+    <dt>A warning about an unknown app</dt>
+    <dd><p>Google shows it for anything from outside the Play Store. You can read <a href="https://github.com/natinael96/sinq">the source</a>, and every release is built from it in the open.</p></dd>
+    <dt>Reminders never arrive</dt>
+    <dd><p>Open Reminders in Settings. It shows what your phone is blocking and can ring a test alarm. The <a href="guide.html#reminders">guide</a> has the rest.</p></dd>
   </dl>
-  <p><span>Anything else: <a href="https://github.com/natinael96/sinq/issues">open an issue</a>.</span></p>
+  <p class="after">For anything else, <a href="feedback.html">write to us</a>.</p>
 </section>
 
 <section>
-  <h2><span>Building it yourself</span></h2>
-  <p><span>You need JDK 17 and the Android SDK (compileSdk 36). The content is bundled in the repository, so no content pipeline needs to run for a normal build.</span></p>
+  <h2>Building it yourself</h2>
+  <p>You need JDK 17 and the Android SDK (compileSdk 36). Every text is already in the repository.</p>
   <pre><code>git clone https://github.com/natinael96/sinq.git
 cd sinq
 ./gradlew assembleDebug</code></pre>
-  <p><span>The APK lands in <code>app/build/outputs/apk/debug/</code>. A build of your own is signed with your own key, so it will not install over a release copy and cannot be updated by one.</span></p>
+  <p>The APK lands in <code>app/build/outputs/apk/debug/</code>. It is signed with your own key, so it cannot replace a release copy or be updated by one.</p>
 </section>
-
 </main>
 
-<footer>
-  <div class="foot-in">
-    <ul class="foot-links">
-      <li><a href="guide.html">Guide</a></li>
-      <li><a href="index.html"><span>Home</span></a></li>
-      <li><a href="https://github.com/natinael96/sinq">GitHub</a></li>
-      <li><a href="https://github.com/natinael96/sinq/releases"><span>Releases</span></a></li>
-      <li><a href="credits.html"><span>Sources and licences</span></a></li>
-      <li><a href="privacy-policy.html"><span>Privacy policy</span></a></li>
-    </ul>
-    <p class="fine"><span>ስንቅ, provisions for the journey.</span></p>
-    <p class="powered-by">powered by <a href="https://t.me/buna_builds" target="_blank" rel="noopener noreferrer"><span class="ethi" lang="am">2ቡና</span></a></p>
-  </div>
+<footer class="foot edge">
+  <ul class="foot-links">
+    <li><a href="about.html">About</a></li>
+    <li><a href="guide.html">Guide</a></li>
+    <li><a href="changelog.html">Changes</a></li>
+    <li><a href="credits.html">Sources</a></li>
+    <li><a href="privacy-policy.html">Privacy</a></li>
+    <li><a href="feedback.html">Feedback</a></li>
+    <li><a href="https://github.com/natinael96/sinq">GitHub</a></li>
+    <li><button type="button" id="theme-btn" hidden></button></li>
+  </ul>
+  <p>Built by Natinael, powered by <a href="https://t.me/buna_builds" rel="noopener" lang="am">2ቡና</a></p>
 </footer>
 
 </body>

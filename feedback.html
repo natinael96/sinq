@@ -6,9 +6,7 @@
 <title>Feedback · ስንቅ Sinq</title>
 <meta name="description" content="Tell the maintainer what is wrong, what is missing, or what a passage should have said. Corrections to the prayer text and the Amharic are the most useful thing anyone can send.">
 <meta name="color-scheme" content="light dark">
-<script>/* the reader's theme, applied before first paint */
-(function(){try{var t=localStorage.getItem('sinq-theme');
-if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="theme-init.js"></script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ስንቅ · Sinq">
 <meta property="og:locale" content="am_ET">
@@ -27,44 +25,42 @@ if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)
 <meta name="twitter:image" content="https://sinq.natinael96.tech/og-image.png">
 <link rel="canonical" href="https://sinq.natinael96.tech/feedback.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script src="site.js?v=2" defer></script>
 </head>
-<body>
+<body class="page">
+<a class="skip" href="#main">Skip to content</a>
+<div id="line" aria-hidden="true"><i></i><b>፨</b></div>
 
-<a class="skip" href="#main"><span>Skip to content</span></a>
-
-<nav class="nav">
-  <div class="nav-in">
-    <a class="brand" href="index.html">
-      <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="24" fill="#0E3B31"/><g fill="#E8C46B"><path d="M51.2,26 h5.6 v8 h9.2 v5.6 h-9.2 v12.4 h-5.6 v-12.4 h-9.2 v-5.6 h9.2 Z"/><path d="M43.5,66 A10.5,10.5 0 0 1 64.5,66 Z"/></g><g fill="none" stroke="#E8C46B" stroke-width="2.5" stroke-linecap="round"><path d="M29,66 L79,66"/><path d="M60.3,52.4 L62.9,47 M65.5,56.4 L70.1,52.5 M68.5,62.1 L74.3,60.6 M47.7,52.4 L45.1,47 M42.5,56.4 L37.9,52.5 M39.5,62.1 L33.7,60.6"/></g></svg>
-      <span class="name ethi">ስንቅ</span>
-    </a>
-    <div class="nav-links">
-      <a href="install.html"><span>Install</span></a>
-      <a href="about.html"><span>About</span></a>
-      <a href="changelog.html"><span>Changes</span></a>
-      <a href="guide.html"><span>Guide</span></a>
-    </div>
-    <button class="theme" id="theme-btn" type="button" aria-label="Theme: system">
-      <svg class="ic-system" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-      <svg class="ic-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.2 4.2l1.5 1.5M18.3 18.3l1.5 1.5M2 12h2M20 12h2M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5"/></svg>
-      <svg class="ic-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.5 8.5 0 1 1 9.8 4a7 7 0 0 0 10.2 10.2z"/></svg>
-      <span class="lbl">System</span>
-    </button>
-  </div>
-</nav>
+<header class="sky edge" id="sky">
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <div class="orb" id="orb" aria-hidden="true"></div>
+<svg class="land" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<path fill="color-mix(in oklab,var(--c),#0e3b31 24%)" d="M0 150 L70 142 L96 96 L214 92 L236 138 L330 150 L352 112 L392 108 L408 64 L520 60 L548 120 L640 142 L760 138 L784 84 L830 80 L842 52 L960 50 L990 116 L1080 130 L1100 100 L1200 98 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 48%)" d="M0 196 L60 190 L88 158 L160 156 L190 200 C300 222 380 210 440 192 L470 150 L590 146 L618 196 C720 220 800 214 880 190 L906 148 L1010 146 L1046 198 L1200 210 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 74%)" d="M0 250 C150 214 280 232 420 250 S720 264 860 236 S1090 214 1200 240 V360 H0Z"/>
+<g>
+<path fill="#092620" d="M0 306 C200 282 420 300 640 286 S900 250 1000 262 S1140 292 1200 288 V360 H0Z"/>
+<!-- a round church on its hill, among junipers -->
+<g transform="translate(900 158)">
+<path fill="#092620" d="M-50 62 H50 V108 H-50Z"/>
+<path fill="#0d342b" d="M-72 64 C-40 52 -18 26 0 2 C18 26 40 52 72 64 C40 73 -40 73 -72 64Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 55%)" d="M0 2 C18 26 40 52 72 64 C58 68 44 70 30 71 C26 46 14 22 0 2Z"/>
+<path fill="#e8c46b" d="M-8 78 H8 V106 H-8Z M-34 80 H-24 V94 H-34Z M24 80 H34 V94 H24Z"/>
+<path stroke="#e8c46b" stroke-width="3.4" fill="none" d="M0 4 V-28 M-10 -17 H10"/><circle cy="-31" r="3.4" fill="#e8c46b"/><circle cx="-12" cy="-17" r="3" fill="#e8c46b"/><circle cx="12" cy="-17" r="3" fill="#e8c46b"/>
+</g>
+<g fill="#071d18"><path d="M792 282 C782 240 800 206 806 186 C814 208 832 242 820 282Z"/><path d="M1002 276 C990 232 1008 190 1016 168 C1026 192 1044 236 1030 276Z"/><path d="M1046 284 C1038 252 1052 226 1058 210 C1066 228 1080 256 1070 286Z"/><path d="M752 290 C746 264 756 246 761 234 C768 248 778 268 770 290Z"/></g>
+</g>
+</svg>
+  <nav class="nav edge" aria-label="Main">
+    <a class="g" href="index.html" lang="am">ስንቅ</a>
+    <div><a href="books.html">Books</a><i>፡</i><a href="guide.html">Guide</a><i>፡</i><a href="changelog.html">Changes</a><i>፡</i><a href="install.html">Install</a></div>
+  </nav>
+  <h1 class="plain">Send feedback</h1>
+  <p>A wrong reading, a word that is not right, an idea, or something that broke. Corrections to the prayers and the Amharic help most.</p>
+</header>
 
 <main id="main">
-
-<div class="page-head">
-  <p class="page-eyebrow">Feedback</p>
-  <h1><span>Send feedback</span></h1>
-  <p>
-    <span>A wrong reading on a day, a translation that reads badly, a commemoration that is missing, an idea, or something that simply broke. Corrections to the prayer text and the Amharic are the most useful thing anyone can send.</span>
-  </p>
-</div>
-
 <section>
   <form class="form" method="post" action="/api/feedback" id="feedback-form">
 
@@ -113,7 +109,7 @@ if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)
 
     <div class="form-foot">
       <button type="submit">Send feedback</button>
-      <p class="fine"><span>Sent only when you press the button.</span></p>
+      <p class="fine">Sent only when you press the button.</p>
     </div>
 
     <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
@@ -121,37 +117,35 @@ if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)
 </section>
 
 <section>
-  <h2><span>What happens to it</span></h2>
+  <h2>What happens to it</h2>
   <p>
-    <span>The form sends what you typed and nothing else. No cookie is set, your address is not logged, and the page carries no analytics, so reading this page leaves no trace at all. What arrives is your message, the kind you picked, the screen you named, the app version, and your email if you chose to give one.</span>
+    The form sends what you typed and nothing else. No cookie is set, your address is not logged, and the page carries no analytics, so reading this page leaves no trace at all. What arrives is your message, the kind you picked, the screen you named, the app version, and your email if you chose to give one.
   </p>
   <p>
-    <span>This is about the <b>website</b>, not the app. Sinq itself sends nothing about you: it reaches the network only to check once a day for a new version, which you can switch off, and to open a Catena page when you tap one. See the <a href="privacy-policy.html">privacy policy</a>.</span>
+    This is about the <b>website</b>, not the app. Sinq itself sends nothing about you: it reaches the network only to check once a day for a new version, which you can switch off, and to open a Catena page when you tap one. See the <a href="privacy-policy.html">privacy policy</a>.
   </p>
 </section>
 
 <section>
-  <h2><span>Other ways</span></h2>
+  <h2>Other ways</h2>
   <p>
-    <span>If you have a GitHub account, an <a href="https://github.com/natinael96/sinq/issues">issue</a> is better for anything that needs a conversation, because you get replies and can see what was done about it. The form is here for everyone who does not.</span>
+    If you have a GitHub account, an <a href="https://github.com/natinael96/sinq/issues">issue</a> is better for anything that needs a conversation, because you get replies and can see what was done about it. The form is here for everyone who does not.
   </p>
 </section>
-
 </main>
 
-<footer>
-  <div class="foot-in">
-    <ul class="foot-links">
-      <li><a href="guide.html">Guide</a></li>
-      <li><a href="index.html"><span>Home</span></a></li>
-      <li><a href="https://github.com/natinael96/sinq">GitHub</a></li>
-      <li><a href="https://github.com/natinael96/sinq/releases"><span>Releases</span></a></li>
-      <li><a href="credits.html"><span>Sources and licences</span></a></li>
-      <li><a href="privacy-policy.html"><span>Privacy policy</span></a></li>
-    </ul>
-    <p class="fine"><span>ስንቅ, provisions for the journey.</span></p>
-    <p class="powered-by">powered by <a href="https://t.me/buna_builds" target="_blank" rel="noopener noreferrer"><span class="ethi" lang="am">2ቡና</span></a></p>
-  </div>
+<footer class="foot edge">
+  <ul class="foot-links">
+    <li><a href="about.html">About</a></li>
+    <li><a href="guide.html">Guide</a></li>
+    <li><a href="changelog.html">Changes</a></li>
+    <li><a href="credits.html">Sources</a></li>
+    <li><a href="privacy-policy.html">Privacy</a></li>
+    <li><a href="feedback.html">Feedback</a></li>
+    <li><a href="https://github.com/natinael96/sinq">GitHub</a></li>
+    <li><button type="button" id="theme-btn" hidden></button></li>
+  </ul>
+  <p>Built by Natinael, powered by <a href="https://t.me/buna_builds" rel="noopener" lang="am">2ቡና</a></p>
 </footer>
 
 </body>

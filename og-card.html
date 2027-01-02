@@ -1,39 +1,24 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:"Abyssinica";src:url("abyssinica-ethiopic.woff2") format("woff2");font-display:block}
-*{margin:0;padding:0;box-sizing:border-box}
-html,body{width:1200px;height:630px;overflow:hidden}
-body{
-  background:#0B3129;
-  color:#F2EFE6;
-  font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
-  display:flex;flex-direction:column;justify-content:center;
-  padding:0 92px;position:relative;
-}
-/* a faint rubric rule, the one ornament */
-body::after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;background:#8C2B20}
-.mark{position:absolute;top:50%;right:96px;transform:translateY(-50%);width:248px;height:248px;opacity:.28}
-.ethi{font-family:"Abyssinica","Noto Serif Ethiopic",serif}
-h1{font-size:118px;line-height:1;letter-spacing:.01em;color:#E4BC5A;font-weight:400}
-.latin{font-size:40px;letter-spacing:.34em;text-transform:uppercase;color:#C9D3CC;margin-top:26px}
-p.tag{font-size:40px;line-height:1.5;margin-top:38px;max-width:830px;color:#EDE9DD}
-.strip{margin-top:40px;font-size:29px;letter-spacing:.02em;color:#9FB3A7}
-.strip b{color:#E4BC5A;font-weight:400}
-</style></head><body>
-
-<svg class="mark" viewBox="0 0 108 108" aria-hidden="true">
-  <g fill="#E4BC5A">
-    <path d="M51.2,26 h5.6 v8 h9.2 v5.6 h-9.2 v12.4 h-5.6 v-12.4 h-9.2 v-5.6 h9.2 Z"/>
-    <path d="M43.5,66 A10.5,10.5 0 0 1 64.5,66 Z"/>
-  </g>
-  <g fill="none" stroke="#E4BC5A" stroke-width="2.5" stroke-linecap="round">
-    <path d="M29,66 L79,66"/>
-    <path d="M60.3,52.4 L62.9,47 M65.5,56.4 L70.1,52.5 M68.5,62.1 L74.3,60.6 M47.7,52.4 L45.1,47 M42.5,56.4 L37.9,52.5 M39.5,62.1 L33.7,60.6"/>
-  </g>
+<!DOCTYPE html>
+<!-- The picture for links. Served locally, photographed at 1200 by 630 and saved as og-image.png:
+     google-chrome - -headless - -window-size=1200,630 - -screenshot=og-image.png http://localhost:8000/og-card.html -->
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Sinq link picture</title>
+<link rel="stylesheet" href="style.css?v=2"><link rel="stylesheet" href="home.css?v=2"><script src="site.js?v=2" defer></script></head>
+<body class="og"><header class="sky edge" id="sky"><canvas id="stars"></canvas><div class="orb" id="orb"></div>
+<svg class="land" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<path fill="color-mix(in oklab,var(--c),#0e3b31 24%)" d="M0 150 L70 142 L96 96 L214 92 L236 138 L330 150 L352 112 L392 108 L408 64 L520 60 L548 120 L640 142 L760 138 L784 84 L830 80 L842 52 L960 50 L990 116 L1080 130 L1100 100 L1200 98 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 48%)" d="M0 196 L60 190 L88 158 L160 156 L190 200 C300 222 380 210 440 192 L470 150 L590 146 L618 196 C720 220 800 214 880 190 L906 148 L1010 146 L1046 198 L1200 210 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 74%)" d="M0 250 C150 214 280 232 420 250 S720 264 860 236 S1090 214 1200 240 V360 H0Z"/>
+<g>
+<path fill="#092620" d="M0 306 C200 282 420 300 640 286 S900 250 1000 262 S1140 292 1200 288 V360 H0Z"/>
+<!-- a round church on its hill, among junipers -->
+<g transform="translate(900 158)">
+<path fill="#092620" d="M-50 62 H50 V108 H-50Z"/>
+<path fill="#0d342b" d="M-72 64 C-40 52 -18 26 0 2 C18 26 40 52 72 64 C40 73 -40 73 -72 64Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 55%)" d="M0 2 C18 26 40 52 72 64 C58 68 44 70 30 71 C26 46 14 22 0 2Z"/>
+<path fill="#e8c46b" d="M-8 78 H8 V106 H-8Z M-34 80 H-24 V94 H-34Z M24 80 H34 V94 H24Z"/>
+<path stroke="#e8c46b" stroke-width="3.4" fill="none" d="M0 4 V-28 M-10 -17 H10"/><circle cy="-31" r="3.4" fill="#e8c46b"/><circle cx="-12" cy="-17" r="3" fill="#e8c46b"/><circle cx="12" cy="-17" r="3" fill="#e8c46b"/>
+</g>
+<g fill="#071d18"><path d="M792 282 C782 240 800 206 806 186 C814 208 832 242 820 282Z"/><path d="M1002 276 C990 232 1008 190 1016 168 C1026 192 1044 236 1030 276Z"/><path d="M1046 284 C1038 252 1052 226 1058 210 C1066 228 1080 256 1070 286Z"/><path d="M752 290 C746 264 756 246 761 234 C768 248 778 268 770 290Z"/></g>
+</g>
 </svg>
-
-<h1 class="ethi">ስንቅ</h1>
-<div class="latin">Sinq</div>
-<p class="tag ethi">ሰዓታት · ግጻዌ · ስንክሳር · ማኅሌት · መዝሙረ ዳዊት</p>
-<div class="strip">The Ethiopian Orthodox Tewahedo prayer book for Android &nbsp;·&nbsp; <b>offline</b></div>
-
-</body></html>
+<h1 class="g" lang="am">ስንቅ</h1><p>The prayers of the Ethiopian Orthodox Tewahedo Church, on your phone.</p></header></body></html>

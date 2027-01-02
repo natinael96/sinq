@@ -6,9 +6,7 @@
 <title>About ስንቅ · Sinq</title>
 <meta name="description" content="Sinq (ስንቅ) brings the seven canonical prayer hours, the complete Psalter, ግጻዌ and ስንክሳር to Android in Amharic, entirely offline, with no account and no data collection.">
 <meta name="color-scheme" content="light dark">
-<script>/* the reader's theme, applied before first paint */
-(function(){try{var t=localStorage.getItem('sinq-theme');
-if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="theme-init.js"></script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ስንቅ · Sinq">
 <meta property="og:locale" content="am_ET">
@@ -27,228 +25,88 @@ if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)
 <meta name="twitter:image" content="https://sinq.natinael96.tech/og-image.png">
 <link rel="canonical" href="https://sinq.natinael96.tech/about.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script src="site.js?v=2" defer></script>
 </head>
-<body>
+<body class="page">
+<a class="skip" href="#main">Skip to content</a>
+<div id="line" aria-hidden="true"><i></i><b>፨</b></div>
 
-<a class="skip" href="#main"><span>Skip to content</span></a>
-
-<nav class="nav">
-  <div class="nav-in">
-    <a class="brand" href="index.html">
-      <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="24" fill="#0E3B31"/><g fill="#E8C46B"><path d="M51.2,26 h5.6 v8 h9.2 v5.6 h-9.2 v12.4 h-5.6 v-12.4 h-9.2 v-5.6 h9.2 Z"/><path d="M43.5,66 A10.5,10.5 0 0 1 64.5,66 Z"/></g><g fill="none" stroke="#E8C46B" stroke-width="2.5" stroke-linecap="round"><path d="M29,66 L79,66"/><path d="M60.3,52.4 L62.9,47 M65.5,56.4 L70.1,52.5 M68.5,62.1 L74.3,60.6 M47.7,52.4 L45.1,47 M42.5,56.4 L37.9,52.5 M39.5,62.1 L33.7,60.6"/></g></svg>
-      <span class="name ethi">ስንቅ</span>
-    </a>
-    <div class="nav-links">
-      <a href="install.html"><span>Install</span></a>
-      <a href="about.html" aria-current="page"><span>About</span></a>
-      <a href="changelog.html"><span>Changes</span></a>
-      <a href="guide.html"><span>Guide</span></a>
-    </div>
-    <button class="theme" id="theme-btn" type="button" aria-label="Theme: system">
-      <svg class="ic-system" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-      <svg class="ic-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.2 4.2l1.5 1.5M18.3 18.3l1.5 1.5M2 12h2M20 12h2M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5"/></svg>
-      <svg class="ic-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.5 8.5 0 1 1 9.8 4a7 7 0 0 0 10.2 10.2z"/></svg>
-      <span class="lbl">System</span>
-    </button>
-  </div>
-</nav>
+<header class="sky edge" id="sky">
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <div class="orb" id="orb" aria-hidden="true"></div>
+<svg class="land" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<path fill="color-mix(in oklab,var(--c),#0e3b31 24%)" d="M0 150 L70 142 L96 96 L214 92 L236 138 L330 150 L352 112 L392 108 L408 64 L520 60 L548 120 L640 142 L760 138 L784 84 L830 80 L842 52 L960 50 L990 116 L1080 130 L1100 100 L1200 98 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 48%)" d="M0 196 L60 190 L88 158 L160 156 L190 200 C300 222 380 210 440 192 L470 150 L590 146 L618 196 C720 220 800 214 880 190 L906 148 L1010 146 L1046 198 L1200 210 V360 H0Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 74%)" d="M0 250 C150 214 280 232 420 250 S720 264 860 236 S1090 214 1200 240 V360 H0Z"/>
+<g>
+<path fill="#092620" d="M0 306 C200 282 420 300 640 286 S900 250 1000 262 S1140 292 1200 288 V360 H0Z"/>
+<!-- a round church on its hill, among junipers -->
+<g transform="translate(900 158)">
+<path fill="#092620" d="M-50 62 H50 V108 H-50Z"/>
+<path fill="#0d342b" d="M-72 64 C-40 52 -18 26 0 2 C18 26 40 52 72 64 C40 73 -40 73 -72 64Z"/>
+<path fill="color-mix(in oklab,var(--c),#0e3b31 55%)" d="M0 2 C18 26 40 52 72 64 C58 68 44 70 30 71 C26 46 14 22 0 2Z"/>
+<path fill="#e8c46b" d="M-8 78 H8 V106 H-8Z M-34 80 H-24 V94 H-34Z M24 80 H34 V94 H24Z"/>
+<path stroke="#e8c46b" stroke-width="3.4" fill="none" d="M0 4 V-28 M-10 -17 H10"/><circle cy="-31" r="3.4" fill="#e8c46b"/><circle cx="-12" cy="-17" r="3" fill="#e8c46b"/><circle cx="12" cy="-17" r="3" fill="#e8c46b"/>
+</g>
+<g fill="#071d18"><path d="M792 282 C782 240 800 206 806 186 C814 208 832 242 820 282Z"/><path d="M1002 276 C990 232 1008 190 1016 168 C1026 192 1044 236 1030 276Z"/><path d="M1046 284 C1038 252 1052 226 1058 210 C1066 228 1080 256 1070 286Z"/><path d="M752 290 C746 264 756 246 761 234 C768 248 778 268 770 290Z"/></g>
+</g>
+</svg>
+  <nav class="nav edge" aria-label="Main">
+    <a class="g" href="index.html" lang="am">ስንቅ</a>
+    <div><a href="books.html">Books</a><i>፡</i><a href="guide.html">Guide</a><i>፡</i><a href="changelog.html">Changes</a><i>፡</i><a href="install.html">Install</a></div>
+  </nav>
+  <h1><span class="g" lang="am">ስለ ስንቅ</span>About</h1>
+  <p>Prayer, Scripture and the Church’s day, together on your phone.</p>
+</header>
 
 <main id="main">
-<div class="page-head">
-  <p class="page-eyebrow">About</p>
-  <h1>About Sinq</h1>
-  <p>Prayer, Scripture and the Church’s day, together on your phone.</p>
-</div>
 <section>
-  <h2><span>What it is</span></h2>
-  <p class="lede">
-    <span>An app for praying the hours, not for reading about them.</span>
-  </p>
-  <p>
-    <span>Sinq holds the prayers a day is built from, ጸሎተ ነግህ at dawn through መንፈቀ ሌሊት at night, and opens on whichever one the hour suggests. Around them sit the readings that place the day in the Church's year: the ግጻዌ appointed for the date, the ስንክሳር commemoration with its አርኬ, and whichever fast is in effect.</span>
-  </p>
-  <p>
-    <span>The interface is Amharic first and English if you prefer it. Everything is set in Ethiopic type chosen for reading at length, on a deep liturgical green with gold marking what matters.</span>
-  </p>
-</section>
-
-
-
-<div class="band">
-  <div class="band-in">
-    <h2><span>Offline by construction</span></h2>
-    <p>
-      <span><strong>Everything you pray is already on the phone.</strong> The bundled prayers, Scripture, lectionary and synaxarium are inside the file before you install it; reading them needs no signal. GitHub builds can check for updates, and optional Catena commentary opens an online page. No account or analytics SDK is required.</span>
-    </p>
-    <p>
-      <span>It works on a phone with no SIM, in a basement, on a plane, on a bundle that ran out. Your records stay on the device unless you choose to export a backup or share content, and Android's automatic cloud backup is deliberately switched off for this app, so your prayer records don't reach Google either.</span>
-    </p>
-    <p><a href="privacy-policy.html"><span>Read the privacy policy →</span></a></p>
-  </div>
-</div>
-
-
-
-<section>
-  <h2><span>Inside the app</span></h2>
-
-  <div class="group">
-    <h3 class="ethi">ጸሎት <span class="sub">Prayer</span></h3>
-    <ul>
-      <li>
-        <b>The seven hours</b>
-        <span>ጸሎተ ነግህ, ሠለስት, ቀትር, ተሰዓት, ሰርክ, ንዋም and መንፈቀ ሌሊት with its three watches, plus the Veil prayer. The home screen suggests the hour the time of day calls for.</span>
-      </li>
-      <li>
-        <b>ውዳሴ ማርያም and ጸሎት ዘዘወትር</b>
-        <span>A portion for each weekday, with ይወድስዋ መላእክት and አንቀጸ ብርሃን, in Amharic, with a Ge'ez toggle.</span>
-      </li>
-      <li>
-        <b>Hours you shape yourself</b>
-        <span>Build a custom hour from the psalms and passages you actually pray, and keep a prayer list of your own.</span>
-      </li>
-    </ul>
-  </div>
-
-  <div class="group">
-    <h3 class="ethi">የቀን መቁጠሪያ <span class="sub">Calendar and lectionary</span></h3>
-    <ul>
-      <li>
-        <b>ግጻዌ, the complete lectionary</b>
-        <span>All 366 fixed dates, the movable weekday seasons and the Sunday and mezmur cycle, resolved for the year through the ባሕረ ሓሳብ. Every citation opens in the reader.</span>
-      </li>
-      <li>
-        <b>ስንክሳር</b>
-        <span>The day's commemorations in Amharic or in Ge'ez, with its አርኬ hymn and the fixed closing prayer.</span>
-      </li>
-      <li>
-        <b>አጽዋማት</b>
-        <span>What fast is in effect today, and every fast of the Ethiopian year.</span>
-      </li>
-      <li>
-        <b>The ባሕረ ሓሳብ table</b>
-        <span>The printed 2001–2015 EC annual table, from the Library.</span>
-      </li>
-    </ul>
-  </div>
-
-  <div class="group">
-    <h3 class="ethi">ንባብ <span class="sub">Reading</span></h3>
-    <ul>
-      <li>
-        <b>The whole Bible, bundled</b>
-        <span>The Amharic 1980 Ethiopian Orthodox canon, Old and New Testament, with no connection needed.</span>
-      </li>
-      <li>
-        <b>All 150 psalms</b>
-        <span>Amharic by default with a Ge'ez 1980 switch in the reader, numbered as the Ge'ez Psalter numbers them.</span>
-      </li>
-      <li>
-        <b>ሌሎች መጻሕፍት, 37 books of the Church</b>
-        <span>The books outside the 81, scanned from printed copies and filed the way the Church files them: 32 መልክእ hymns from መልክዐ ጉባኤ, መጽሐፈ ሰዓታት, ማኅሌተ ጽጌ, ሰቆቃወ ድንግል and ጸሎት ነቢያት. On a መልክእ the salutation opening each stanza and the Name of God are in red, as the printed books set them.</span>
-      </li>
-      <li>
-        <b>ሥርዓተ ማኅሌት, the whole year</b>
-        <span>190 orders of service — the scanned book with the Telegram editions of each order beside it — on the day they are sung and in the Library the rest of the year. A movement named after a hymn opens that hymn on the shelf, at the stanza being sung.</span>
-      </li>
-      <li>
-        <b>Reading plans</b>
-        <span>Read the Bible through, or the Psalter one psalm a day, at a pace you set — with reminders in the morning, afternoon and evening while today’s planned reading remains unfinished. Quiet hours and an off switch remain available.</span>
-      </li>
-      <li>
-        <b>Type that suits your eyes</b>
-        <span>Scroll or turn page by page; five text sizes, four Ethiopic faces, three line spacings and four alignments, matched across every reading surface. The screen can stay awake while you pray, and each hour remembers where you stopped.</span>
-      </li>
-    </ul>
-  </div>
-
-  <div class="group">
-    <h3 class="ethi">የግል <span class="sub">Yours</span></h3>
-    <ul>
-      <li>
-        <b>ማስታወሻ, a journal that knows the day</b>
-        <span>Write the day down, browsed a ግእዝ month at a time. Each entry keeps the Church's day it was written on (the feast, the fast, that day's ግጻዌ), so an old entry reads as more than a date. An optional passphrase gates access, and journal screens block screenshots and app-switcher previews. Confession preparation is a simple autosaving note; its text is hidden in lists and excluded from backups. The passphrase does not encrypt the database.</span>
-      </li>
-      <li>
-        <b>አስራት and ስዕለት</b>
-        <span>A ledger for the tithe: record what you receive and the tenth is worked out, record what you give and it shows what is still owed. Vows are tied to the feast they were promised on, setting what was promised against what has been kept.</span>
-      </li>
-      <li>
-        <b>ጉዞ, a record without punishment</b>
-        <span>Track daily prayer and your own habits. There is no broken-streak language here; a missed day is a missed day.</span>
-      </li>
-      <li>
-        <b>Reminders that respect the night</b>
-        <span>Prayer-time notifications with per-mode settings, a nightly nudge, a morning ግጻዌ reading, and quiet hours that silence all of them.</span>
-      </li>
-      <li>
-        <b>Search that forgives spelling</b>
-        <span>Amharic search treating ሀ/ሐ/ኀ, ሰ/ሠ and ጸ/ፀ as equal, across the prayers, the Psalter, the whole Bible, the 37 books of the shelf, ስንክሳር and ውዳሴ ማርያም.</span>
-      </li>
-      <li>
-        <b>Bookmarks, highlights, sharing</b>
-        <span>Colour any verse in one of four colours and it stays coloured everywhere it appears. Copy or share a verse, a reading or a chapter as text or as paginated image cards, and save them to the gallery.</span>
-      </li>
-      <li>
-        <b>Backup you choose the contents of</b>
-        <span>Export is a checklist, not all-or-nothing. The journal is off by default and asks for your passphrase before it can be included; confession drafts are never exportable at all.</span>
-      </li>
-      <li>
-        <b>Home-screen widgets</b>
-        <span>Keep the day’s readings, a Memento Mori reminder or the Prayer clock on your home screen. Tap the clock to open the current prayer hour.</span>
-      </li>
-    </ul>
-  </div>
+  <p class="lede">Sinq is for praying the hours. It opens on the one the time of day calls for, and keeps the rest of the Church’s day around it.</p>
+  <p>ስንቅ is the food carried on a journey. That is what the app is meant to be: the prayers from ነግህ at dawn to መንፈቀ ሌሊት, the readings of the day, the saint, and the fast, all in your pocket.</p>
+  <p>It can be used in Amharic or in English. The prayers themselves, and the names of the hours, are always in the Church’s own words.</p>
 </section>
 
 <section>
-  <h2><span>Where to go next</span></h2>
-  <div class="cards">
-    <div class="card">
-      <h3><span>Install it</span></h3>
-      <p><span>Sinq is distributed as a signed APK. Three steps, plus a way to get updates automatically.</span></p>
-      <p><a href="install.html"><span>Install guide →</span></a></p>
-    </div>
-    <div class="card">
-      <h3><span>Where the text comes from</span></h3>
-      <p><span>Every source, its licence, and who transcribed it. The prayer text and the code are under different terms.</span></p>
-      <p><a href="credits.html"><span>Sources and licences →</span></a></p>
-    </div>
-    <div class="card">
-      <h3><span>What changed</span></h3>
-      <p><span>Release notes for recent versions, written for the people using the app.</span></p>
-      <p><a href="changelog.html"><span>Recent releases →</span></a></p>
-    </div>
-  </div>
+  <h2>What is inside</h2>
+  <dl class="terms">
+    <dt><span class="g" lang="am">ጸሎት</span>Prayer</dt>
+    <dd><p>The seven hours, ውዳሴ ማርያም and ጸሎት ዘዘወትር. A prayer rope of forty-one knots. An hour of your own, made from the psalms you pray, and a list of the people you pray for.</p></dd>
+    <dt><span class="g" lang="am">ባሕረ ሐሳብ</span>The Church’s year</dt>
+    <dd><p>The ግጻዌ for every day, the ስንክሳር with its አርኬ, every fast of the year, and the feasts worked out for each year.</p></dd>
+    <dt><span class="g" lang="am">ንባብ</span>Reading</dt>
+    <dd><p>The Bible, the Psalter, the Liturgy, 181 orders of ማኅሌት and 39 other books. <a href="books.html">See every book</a>.</p></dd>
+    <dt><span class="g" lang="am">ጉዞ</span>Your own way</dt>
+    <dd><p>A map of your year of prayer, a journal, tithe and vows, an evening review, and preparing for Holy Communion. A missed day is only a missed day.</p></dd>
+  </dl>
 </section>
 
+<div class="deep"><div>
+  <h2>Nothing leaves your phone</h2>
+  <p>Every prayer and book is already inside the app. It works with no SIM card, in a basement, on a plane, or when the data has run out.</p>
+  <p>There is no account, and nothing watches how you pray. Android’s own cloud backup is switched off for Sinq, so your records do not reach Google either. They leave only when you save a backup or share something yourself.</p>
+  <p><a href="privacy-policy.html">Read the privacy policy</a></p>
+</div></div>
+
 <section>
-  <h2><span>Corrections</span></h2>
-  <p>
-    <span>If a reading is mapped to the wrong day, a translation reads wrongly, or a commemoration is missing, that is worth reporting. Corrections to the prayer text mapping and the Amharic are the most useful contribution anyone can make. <a href="feedback.html">Send it here</a>, or open an issue on <a href="https://github.com/natinael96/sinq/issues">GitHub</a> if you have an account there.</span>
-  </p>
+  <h2>Who makes it</h2>
+  <p>Sinq is made by Natinael and given away: no ads, nothing to buy, no subscription. The <a href="https://github.com/natinael96/sinq">source is public</a>, and the <a href="credits.html">sources page</a> says where every text came from.</p>
+  <p>The most useful help is a correction. If a reading is on the wrong day or the Amharic is wrong, <a href="feedback.html">send it here</a>.</p>
 </section>
 </main>
 
-<footer>
-  <div class="foot-in">
-    <ul class="foot-links">
-      <li><a href="guide.html">Guide</a></li>
-      <li><a href="https://github.com/natinael96/sinq">GitHub</a></li>
-      <li><a href="https://github.com/natinael96/sinq/releases"><span>Releases</span></a></li>
-      <li><a href="install.html"><span>Install</span></a></li>
-      <li><a href="credits.html"><span>Sources and licences</span></a></li>
-      <li><a href="privacy-policy.html"><span>Privacy policy</span></a></li>
-      <li><a href="feedback.html"><span>Send feedback</span></a></li>
-    </ul>
-    <p>
-      <span>Sinq is non-commercial and will remain so: no ads, no in-app purchases, no subscriptions. The source code is Apache-2.0; the bundled prayer and Scripture text is not. See <a href="credits.html">sources and licences</a>.</span>
-    </p>
-    <p class="fine"><span>Built by Natinael. ስንቅ, provisions for the journey.</span></p>
-    <p class="powered-by">powered by <a href="https://t.me/buna_builds" target="_blank" rel="noopener noreferrer"><span class="ethi" lang="am">2ቡና</span></a></p>
-  </div>
+<footer class="foot edge">
+  <ul class="foot-links">
+    <li><a href="about.html">About</a></li>
+    <li><a href="guide.html">Guide</a></li>
+    <li><a href="changelog.html">Changes</a></li>
+    <li><a href="credits.html">Sources</a></li>
+    <li><a href="privacy-policy.html">Privacy</a></li>
+    <li><a href="feedback.html">Feedback</a></li>
+    <li><a href="https://github.com/natinael96/sinq">GitHub</a></li>
+    <li><button type="button" id="theme-btn" hidden></button></li>
+  </ul>
+  <p>Built by Natinael, powered by <a href="https://t.me/buna_builds" rel="noopener" lang="am">2ቡና</a></p>
 </footer>
 
 </body>
