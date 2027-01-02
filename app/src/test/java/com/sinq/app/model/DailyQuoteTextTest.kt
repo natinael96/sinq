@@ -1,6 +1,5 @@
 package com.sinq.app.model
 
-import com.sinq.app.widget.DailyQuoteWidgetProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,12 +40,5 @@ class DailyQuoteTextTest {
         assertEquals("አባ ኦር", saying("x").author(amharic = true))
         assertEquals("Abba Or", saying("x").author(amharic = false))
         assertEquals("Abba Or", saying("x").copy(authorAm = "").author(amharic = true))
-    }
-
-    @Test
-    fun `a taller widget shows more of the saying`() {
-        assertEquals(5, DailyQuoteWidgetProvider.bodyLines(0))
-        assertTrue(DailyQuoteWidgetProvider.bodyLines(110) < DailyQuoteWidgetProvider.bodyLines(250))
-        assertEquals(1, DailyQuoteWidgetProvider.bodyLines(40))
     }
 }

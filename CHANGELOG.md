@@ -5,6 +5,23 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.15.0] — 2027-01-02
+
+_versionCode 144 · the home-screen widgets, redrawn_
+
+### Added
+- **ዊጀቶች:** a page in Settings for the home-screen widgets, with the widgets themselves to see the choices on:
+  the colour of the cards, the time on the prayer clock, and ሞትን አስብ in green and gold.
+
+### Changed
+- **The four widgets are redrawn.** They are ivory, and green when the phone is dark. The prayer clock shows
+  the prayer of this hour and the next, with the sun or the moon moving past the hours of prayer. የዕለቱ ግጻዌ
+  gives a long title two lines and names the readings in red. የአበው ምክር sets the saying as large as fits.
+- The prayer clock redraws every five minutes instead of every minute.
+
+### Fixed
+- Widgets change at once when the app's language or the evening change of day is changed.
+
 ## [1.14.0] — 2027-01-01
 
 _versionCode 143 · the prayer rope in the pocket, and small repairs_

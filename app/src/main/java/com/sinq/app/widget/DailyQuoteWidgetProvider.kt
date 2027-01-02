@@ -1,6 +1,7 @@
 package com.sinq.app.widget
 
-import com.sinq.app.model.excerpt
+import com.sinq.app.model.DailyQuote
+import com.sinq.app.model.withoutSpeaker
 import com.sinq.app.model.author
 import android.annotation.SuppressLint
 import android.app.AlarmManager
@@ -11,14 +12,16 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.text.Layout
+import android.view.View
 import android.widget.RemoteViews
 import com.sinq.app.MainActivity
 import com.sinq.app.R
 import com.sinq.app.data.DailyQuoteRepository
 import com.sinq.app.data.Language
 import com.sinq.app.data.SettingsRepository
+import com.sinq.app.data.WidgetLook
 import com.sinq.app.reminders.DailyQuoteReceiver
-import com.sinq.app.stringsFor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
@@ -74,37 +77,11 @@ class DailyQuoteWidgetProvider : AppWidgetProvider() {
     }
 
     private fun render(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_daily_quote)
-        val today = LocalDate.now()
-        val quote = DailyQuoteRepository.quoteForBlocking(context, today)
-        val lang = runCatching {
-            runBlocking { SettingsRepository.language(context).first() }
-        }.getOrDefault(Language.AMHARIC)
-        val s = stringsFor(lang)
-
-        val author = quote.author(amharic = lang != Language.ENGLISH)
-
-        views.setTextViewText(R.id.widget_quote_tag, "☩ ${s.dailyQuoteChannelName}")
-        views.setTextViewText(R.id.widget_quote_author, author)
-        views.setTextViewText(R.id.widget_quote_body, "«${quote.excerpt(700)}»")
-        val height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-        views.setInt(R.id.widget_quote_body, "setMaxLines", bodyLines(height))
-
-        views.setOnClickPendingIntent(R.id.widget_quote_root, openApp(context, quote.quoteId))
-        return views
+        val quote = DailyQuoteRepository.quoteForBlocking(context, LocalDate.now())
+        val amharic = runCatching { runBlocking { SettingsRepository.language(context).first() } }.getOrDefault(Language.AMHARIC) != Language.ENGLISH
+        val look = SettingsRepository.widgetLookBlocking(context)
+        return sized(manager.getAppWidgetOptions(id), 180, 110) { w, h -> views(context, quote, amharic, look, w, h) }
     }
-
-    private fun openApp(context: Context, quoteId: String): PendingIntent = PendingIntent.getActivity(
-        context,
-        REQUEST_CODE,
-        Intent(context, MainActivity::class.java).apply {
-            putExtra(MainActivity.EXTRA_SKIP_INTRO, true)
-            putExtra(DailyQuoteReceiver.EXTRA_OPEN_DAILY_QUOTE, true)
-            putExtra(DailyQuoteReceiver.EXTRA_QUOTE_ID, quoteId)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        },
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
 
     @SuppressLint("MissingPermission")
     private fun scheduleDayRefresh(context: Context) {
@@ -140,25 +117,46 @@ class DailyQuoteWidgetProvider : AppWidgetProvider() {
             ACTION_DAY_REFRESH,
         )
 
-        /**
-         * Lines of the saying that fit under the name in a widget [heightDp]
-         * tall. 0 is a launcher that does not say, which keeps the old five.
-         */
-        internal fun bodyLines(heightDp: Int): Int =
-            if (heightDp <= 0) 5 else ((heightDp - 78) / 18).coerceIn(1, 16)
+        internal fun views(context: Context, quote: DailyQuote, amharic: Boolean, look: WidgetLook, width: Int, height: Int): RemoteViews {
+            val views = cardViews(context, look.cards, R.layout.widget_daily_quote, R.layout.widget_daily_quote_chosen)
+            val text = "«${quote.withoutSpeaker()}»"
+            val pen = Lettering(context, R.font.abyssinica_sil)
+            val room = (width - 32).coerceAtLeast(60)
+            val scale = context.resources.configuration.fontScale
+            val named = height >= 24 + 36 * scale
+            val tall = height - 24 - if (named) (20 * scale).toInt() else 0
+            val fit = pen.fitting(text, listOf(17f, 16f, 15f, 14f, 13f), room, tall, Int.MAX_VALUE, Layout.Alignment.ALIGN_CENTER, LINE)
+            val lines = fit.lineCount
+            fun part(shown: List<IntRange>) =
+                pen.layoutAt(only(text, shown), fit.paint.textSize, room, lines, Layout.Alignment.ALIGN_CENTER, LINE).picture()
+            views.setImageViewBitmap(R.id.widget_quote_words, part(listOf(1..text.length - 2)))
+            views.setImageViewBitmap(R.id.widget_quote_marks, part(listOf(0..0, text.lastIndex..text.lastIndex)))
+            val author = quote.author(amharic)
+            views.setTextViewText(R.id.widget_quote_author, author)
+            views.setViewVisibility(R.id.widget_quote_author, if (named) View.VISIBLE else View.GONE)
+            views.setContentDescription(R.id.widget_quote_root, "$text $author")
+            views.dress(
+                context, look.cards, R.id.widget_quote_root, mapOf(R.id.widget_quote_author to Tone.GOLD),
+                mapOf(R.id.widget_quote_words to Tone.INK, R.id.widget_quote_marks to Tone.GOLD),
+            )
+            views.setOnClickPendingIntent(R.id.widget_quote_root, openApp(context, quote.quoteId))
+            return views
+        }
+
+        private const val LINE = 1.08f
+
+        private fun openApp(context: Context, quoteId: String): PendingIntent = PendingIntent.getActivity(
+            context,
+            REQUEST_CODE,
+            Intent(context, MainActivity::class.java).apply {
+                putExtra(MainActivity.EXTRA_SKIP_INTRO, true)
+                putExtra(DailyQuoteReceiver.EXTRA_OPEN_DAILY_QUOTE, true)
+                putExtra(DailyQuoteReceiver.EXTRA_QUOTE_ID, quoteId)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
         fun componentOf(context: Context) = ComponentName(context, DailyQuoteWidgetProvider::class.java)
-
-        fun refreshAll(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(componentOf(context))
-            if (ids.isNotEmpty()) {
-                context.sendBroadcast(
-                    Intent(context, DailyQuoteWidgetProvider::class.java)
-                        .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
-                )
-            }
-        }
     }
 }

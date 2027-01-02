@@ -144,9 +144,13 @@ The first is the hand-installed APK; the second is the Play-upload AAB without u
 - Backup format 3 makes offering preferences optional; prior versions remain readable. Selected categories survive the document picker and previews include additional records.
 - See [implementation progress](UI_UX_FIX_PROGRESS.md) for coverage and remaining work. No device QA or release approval is implied.
 
+### How the widgets look
+
+`WidgetLook` holds the choices made on the Widgets settings page, kept on the device and out of backups. `WidgetCard.kt` has what the four providers share: colours, lettering drawn to bitmaps (a launcher does not load the app's fonts), and the upright and sideways sizes. The settings page shows the same `RemoteViews` the launcher gets.
+
 ### Prayer clock widget
 
-`PrayerClock` models the website's seven canonical times separately from personal reminder modes and the Home suggestion windows. `PrayerClockWidgetProvider` draws the Ge'ez-numbered dial into a bounded bitmap and uses `TextClock` for live digital time. Explicit broadcasts cover time/date/timezone changes, reboot, app replacement and widget resizing. A single non-wakeup alarm refreshes placed clocks; removing the last widget cancels it. Android may defer redraws while asleep or when exact-alarm access is unavailable. The clock opens a dedicated intent flag; MainActivity resolves the current canonical hour at tap time without treating that tap as an answered reminder.
+`PrayerClock` models the website's seven canonical times separately from personal reminder modes and the Home suggestion windows. `PrayerClockWidgetProvider` draws the arc of the sun or the moon into a bounded bitmap, with an optional `TextClock` for live digital time. Explicit broadcasts cover time/date/timezone changes, reboot, app replacement and widget resizing. A single non-wakeup alarm refreshes placed clocks every five minutes; removing the last widget cancels it. Android may defer redraws while asleep or when exact-alarm access is unavailable. The clock opens a dedicated intent flag; MainActivity resolves the current canonical hour at tap time without treating that tap as an answered reminder.
 
 Penance configuration now separates summary/progress from editable drafts and waits for persistence before dismissing a save. Tour pages can carry optional bilingual actions; the latest release links to Gitsawe and the replayable tutorial links to its features. Verse-specific reader tools remain scoped to indexed verse content; whole-day/service notes and sharing cover other readers.
 

@@ -1087,6 +1087,16 @@ interface Strings {
     val updateRestart: String
 
     // ── The ግጻዌ widget's evening rollover ────────────────────────────────────
+    val widgetsTitle: String
+    val widgetsSubtitle: String
+    val widgetCardsTitle: String
+    val widgetCardsPhone: String
+    val widgetCardsIvory: String
+    val widgetCardsGreen: String
+    val widgetCardsNote: String
+    val widgetClockTime: String
+    val widgetGoldMemento: String
+    val widgetHowTo: String
     val widgetRolloverTitle: String
     val widgetRolloverBody: String
     val widgetRolloverTimeTitle: String
