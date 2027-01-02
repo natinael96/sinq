@@ -33,5 +33,6 @@ python3 tools/validate_content.py
   - **100% Offline-First**: No network required for any reading, praying, or liturgical calendar features.
   - **Sacred Aesthetics & Liturgy**: Traditional red rubrication (`Rubrication.kt`), native Ge'ez numerals (`geezNumeral()`), computus/calendar math (`BahreHasab.kt`, `EthiopianDate.kt`).
   - **Prayer hours are always named in Amharic** (ነግህ, ሠለስት, ቀትር…), even when the app language is English. See AGENTS.md, Rule 1.
+  - **Home-screen widgets are always in Amharic**, whatever the app language.
   - **Bookmark Permanence**: Never alter existing section IDs or content hash schemes.
   - **Versioning**: `versionCode` must increment by 1 on every single update in `app/build.gradle.kts`.

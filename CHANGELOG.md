@@ -5,6 +5,15 @@ All notable changes to Sinq (ስንቅ) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows semantic-style releases.
 
+## [1.15.2] — 2027-01-02
+
+_versionCode 147 · the widgets, always in Amharic_
+
+### Changed
+- **The home-screen widgets are always in Amharic,** in the English app too: the prayers, the date, the
+  time, the feast and the fast, and their names in the phone's list of widgets. The sayings of the Fathers
+  are still in English, because that is the only text the app has; the Father is named in Amharic.
+
 ## [1.15.1] — 2027-01-02
 
 _versionCode 146 · what is new, and the hours in Amharic_

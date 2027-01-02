@@ -56,6 +56,13 @@ internal data class ReleaseNote(
 
 internal val releaseHistory = listOf(
     ReleaseNote(
+        version = "1.15.2",
+        title = "Widgets Always in Amharic",
+        titleAm = "ዊጀቶች ሁልጊዜ በአማርኛ",
+        changes = listOf("The home screen widgets are in Amharic, whatever language the app is in."),
+        changesAm = listOf("የመነሻ ገጽ ዊጀቶች በእንግሊዝኛውም መተግበሪያ በአማርኛ ናቸው።"),
+    ),
+    ReleaseNote(
         version = "1.15.1",
         title = "What's New, and the Hours in Amharic",
         titleAm = "ምን አዲስ ነገር አለ",
