@@ -56,6 +56,19 @@ internal data class ReleaseNote(
 
 internal val releaseHistory = listOf(
     ReleaseNote(
+        version = "1.15.1",
+        title = "What's New, and the Hours in Amharic",
+        titleAm = "ምን አዲስ ነገር አለ",
+        changes = listOf(
+            "The hours of prayer are always named in Amharic.",
+            "After an update, a new page shows what has come since 1.10.",
+        ),
+        changesAm = listOf(
+            "የጸሎት ሰዓታት ስሞች በእንግሊዝኛውም መተግበሪያ በአማርኛ ይጻፋሉ።",
+            "ከዝማኔ በኋላ የሚከፈት አዲስ ገጽ ከ፩.፲ ጀምሮ የመጣውን ያሳያል።",
+        ),
+    ),
+    ReleaseNote(
         version = "1.15.0",
         title = "New Home Screen Widgets",
         titleAm = "አዳዲስ ዊጀቶች",
@@ -63,15 +76,11 @@ internal val releaseHistory = listOf(
             "The four home screen widgets are redrawn: ivory cards, green when your phone is dark.",
             "The prayer clock shows this hour's prayer and the next, with the sun and the moon on their way.",
             "Choose how the widgets look under Settings, Widgets.",
-            "The hours of prayer are always named in Amharic.",
-            "After an update, a new page shows what has come since 1.10.",
         ),
         changesAm = listOf(
             "አራቱም የመነሻ ገጽ ዊጀቶች በአዲስ መልክ ቀርበዋል፤ ካርዶቹ ነጭ፣ ስልኩ ጨለማ ሲሆን ደግሞ አረንጓዴ ይሆናሉ።",
             "የጸሎት ሰዓት የአሁኑንና ቀጣዩን ጸሎት፣ ከፀሐይና ከጨረቃ ጉዞ ጋር ያሳያል።",
             "የዊጀቶቹን መልክ ከቅንብሮች፣ ዊጀቶች ውስጥ ይምረጡ።",
-            "የጸሎት ሰዓታት ስሞች በእንግሊዝኛውም መተግበሪያ በአማርኛ ይጻፋሉ።",
-            "ከዝማኔ በኋላ የሚከፈት አዲስ ገጽ ከ፩.፲ ጀምሮ የመጣውን ያሳያል።",
         ),
     ),
     ReleaseNote(
