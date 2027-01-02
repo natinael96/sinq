@@ -37,8 +37,8 @@ android {
         // Versioning policy (semver-style):
         //   MINOR for features, PATCH for fixes/small tweaks.
         //   versionCode increments by 1 on EVERY update, no exceptions.
-        versionCode = 145
-        versionName = "1.15.0"
+        versionCode = 146
+        versionName = "1.15.1"
 
         // ስንቅ ships two ways, and only one of them may mention GitHub.
         //
