@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The green card of ቤት, with its light in the upper corner. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_clock_ground" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.88"
+                android:centerY="0.1"
+                android:gradientRadius="120dp"
+                android:startColor="#60E0BC65"
+                android:endColor="#00E0BC65" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+</layer-list>

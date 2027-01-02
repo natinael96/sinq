@@ -1029,6 +1029,16 @@ object EnglishStrings : Strings {
     override val updateRestart = "Restart"
 
 
+    override val widgetsTitle = "Widgets"
+    override val widgetsSubtitle = "Cards on your home screen"
+    override val widgetCardsTitle = "Card colour"
+    override val widgetCardsPhone = "As the phone"
+    override val widgetCardsIvory = "Ivory"
+    override val widgetCardsGreen = "Green"
+    override val widgetCardsNote = "As the phone: ivory, and green when the phone is in dark mode. The prayer clock is always green."
+    override val widgetClockTime = "Show the time on the prayer clock"
+    override val widgetGoldMemento = "Remember death in green and gold"
+    override val widgetHowTo = "To place a widget, press and hold an empty spot on your phone's home screen, then find Sinq under Widgets."
     override val widgetRolloverTitle = "Turn to tomorrow in the evening"
     override val widgetRolloverBody =
         "From the hour you choose, the Lectionary widget shows the next day's readings — the Church's day turns before midnight does."

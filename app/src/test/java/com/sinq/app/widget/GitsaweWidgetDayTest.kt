@@ -99,4 +99,15 @@ class GitsaweWidgetDayTest {
         // Rollover disabled: never Eve
         assertEquals(false, isWidgetEve(at(mon, 21), null))
     }
+
+    @Test
+    fun `a card fills with the two first readings before anything else`() {
+        assertEquals(GitsaweFit(1, 1, false), gitsaweFit(110, titleLines = 1, readings = 5))
+        assertEquals(GitsaweFit(1, 2, false), gitsaweFit(112, titleLines = 2, readings = 5))
+        assertEquals(GitsaweFit(2, 2, false), gitsaweFit(150, titleLines = 3, readings = 5))
+        assertEquals(GitsaweFit(2, 5, true), gitsaweFit(260, titleLines = 2, readings = 5))
+        assertEquals(GitsaweFit(1, 0, false), gitsaweFit(60, titleLines = 2, readings = 5))
+        // ነግህ and ሠርክ have only two, and a taller card then says what day it is.
+        assertEquals(GitsaweFit(2, 2, true), gitsaweFit(170, titleLines = 2, readings = 2))
+    }
 }

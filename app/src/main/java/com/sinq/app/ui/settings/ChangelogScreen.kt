@@ -56,6 +56,21 @@ internal data class ReleaseNote(
 
 internal val releaseHistory = listOf(
     ReleaseNote(
+        version = "1.15.0",
+        title = "New Home Screen Widgets",
+        titleAm = "አዳዲስ ዊጀቶች",
+        changes = listOf(
+            "The four home screen widgets are redrawn: ivory cards, green when your phone is dark.",
+            "The prayer clock shows this hour's prayer and the next, with the sun and the moon on their way.",
+            "Choose how the widgets look under Settings, Widgets.",
+        ),
+        changesAm = listOf(
+            "አራቱም የመነሻ ገጽ ዊጀቶች በአዲስ መልክ ቀርበዋል፤ ካርዶቹ ነጭ፣ ስልኩ ጨለማ ሲሆን ደግሞ አረንጓዴ ይሆናሉ።",
+            "የጸሎት ሰዓት የአሁኑንና ቀጣዩን ጸሎት፣ ከፀሐይና ከጨረቃ ጉዞ ጋር ያሳያል።",
+            "የዊጀቶቹን መልክ ከቅንብሮች፣ ዊጀቶች ውስጥ ይምረጡ።",
+        ),
+    ),
+    ReleaseNote(
         version = "1.14.0",
         title = "The Prayer Rope in Your Pocket",
         titleAm = "መቁጠሪያው በኪስዎ",

@@ -52,7 +52,7 @@ The [UI/UX audit](docs/UI_UX_PRODUCT_AUDIT.md) and [fix tracker](docs/UI_UX_FIX_
 - **Backup and restore** — selected Journey/reading history, marks, prayer lists, setup and offering records to a local JSON file. Journal export is opt-in, plaintext and excludes confession drafts.
 - **Journey & habits** — track daily prayer and personal practices without punitive streaks or broken-run language; interactive Ethiopian-year heatmap with day inspection.
 - **Reminders** — prayer-time notifications with per-mode configuration, plus a nightly streak nudge, morning ግጻዌ reading, and future date checklist reminders with deep linking.
-- **Home-screen widgets** — today's ምስባክ and ወንጌል, memento mori widget, and 24-hour canonical prayer clock dial.
+- **Home-screen widgets** — today's ምስባክ and ወንጌል, the saying of the day, memento mori, and a prayer clock; their look is chosen under Settings → Widgets.
 - **Reading plans** — day-by-day readings, progress, a book map and completion flow. Automatic reminders at 06:30, 14:00 and 20:00 local time follow up while today’s passages remain unfinished; quiet hours and the off switch still apply.
 - **Journal and personal records** — reflections, prayer intentions, tithe/vow records, penance and private confession notes. The optional journal passphrase gates access; it does not encrypt the database.
 
@@ -193,4 +193,4 @@ The code and the bundled prayer text are under **different licenses**. If you fo
 
 ### Prayer clock widget
 
-Long-press the Android home screen, open **Widgets → Sinq → Prayer clock**, and place or resize it. The green-and-gold 24-hour dial matches the Sinq website, with seven canonical prayer hours, Ge'ez numerals and the current hour highlighted. The digital time is live; tapping opens the current prayer. The dial follows local time and canonical hours, independently of custom reminder schedules. Android power restrictions can delay dial redraws; no foreground service or wakeup alarm is used.
+Long-press the Android home screen, open **Widgets → Sinq → Prayer clock**, and place or resize it. The green card names the prayer of this hour and the next, and shows the sun (from six in the evening, the moon) on its way past the hours of prayer. The digital time can be turned on under Settings → Widgets; tapping opens the current prayer. The clock follows local time and canonical hours, independently of custom reminder schedules. Android power restrictions can delay redraws; no foreground service or wakeup alarm is used.

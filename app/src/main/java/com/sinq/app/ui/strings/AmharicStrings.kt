@@ -1030,6 +1030,16 @@ object AmharicStrings : Strings {
     override val updateRestart = "እንደገና ክፈት"
 
 
+    override val widgetsTitle = "ዊጀቶች"
+    override val widgetsSubtitle = "በመነሻ ገጽ ላይ ያሉ ካርዶች"
+    override val widgetCardsTitle = "የካርዶቹ ቀለም"
+    override val widgetCardsPhone = "እንደ ስልኩ"
+    override val widgetCardsIvory = "ነጭ"
+    override val widgetCardsGreen = "አረንጓዴ"
+    override val widgetCardsNote = "«እንደ ስልኩ» ሲሆን ካርዶቹ በቀን ነጭ፣ ስልኩ ጨለማ ሲሆን አረንጓዴ ይሆናሉ። የጸሎት ሰዓት ሁልጊዜ አረንጓዴ ነው።"
+    override val widgetClockTime = "በጸሎት ሰዓት ላይ ሰዓቱን አሳይ"
+    override val widgetGoldMemento = "ሞትን አስብ በአረንጓዴና በወርቅ"
+    override val widgetHowTo = "ዊጀት ለማስቀመጥ በስልክዎ መነሻ ገጽ ላይ ባዶ ቦታ ተጭነው ይቆዩ፤ ከዚያ «Widgets» ውስጥ ስንቅን ይምረጡ።"
     override val widgetRolloverTitle = "ማታ ወደ ነገ ይለወጥ"
     override val widgetRolloverBody =
         "የግጻዌ ዊጀቱ ከመረጡት ሰዓት ጀምሮ የነገውን ግጻዌ ያሳያል። የቤተ ክርስቲያን ቀን የሚለወጠው ከእኩለ ሌሊት በፊት ስለሆነ ነው።"

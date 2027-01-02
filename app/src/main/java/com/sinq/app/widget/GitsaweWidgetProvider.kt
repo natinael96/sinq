@@ -16,6 +16,7 @@ import com.sinq.app.R
 import com.sinq.app.data.FastingCalendar
 import com.sinq.app.data.GitsaweRepository
 import com.sinq.app.data.SettingsRepository
+import com.sinq.app.data.WidgetLook
 import com.sinq.app.model.GitsaweReading
 import com.sinq.app.model.GitsaweService
 import com.sinq.app.model.VerseRef
@@ -78,8 +79,9 @@ class GitsaweWidgetProvider : AppWidgetProvider() {
             try {
                 val manager = AppWidgetManager.getInstance(context)
                 val card = runCatching { buildCard(context) }.getOrNull()
+                val look = SettingsRepository.widgetLookBlocking(context)
                 ids.forEach { id ->
-                    manager.updateAppWidget(id, render(context, manager, id, card))
+                    manager.updateAppWidget(id, render(context, manager, id, card, look))
                 }
                 scheduleDayRefresh(context)
             } finally {
@@ -139,102 +141,61 @@ class GitsaweWidgetProvider : AppWidgetProvider() {
         )
     }
 
-    private fun render(context: Context, manager: AppWidgetManager, id: Int, card: Card?): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_gitsawe)
-        // How much fits: the launcher reports granted size in dp via the options.
-        val options = manager.getAppWidgetOptions(id)
-        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
-        val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
-        // Readings the height pays for. The 4×2 default is ~110dp, and the two
-        // it buys there are the two the widget has always promised; every step
-        // up adds a reading rather than an ornament. The old thresholds asked
-        // for 128dp before showing a footer the default size could never grant,
-        // so two of the card's tiers were unreachable as shipped.
-        val maxRows = when {
-            minHeight >= 190 -> 5
-            minHeight >= 162 -> 4
-            minHeight >= 134 -> 3
-            minHeight >= 100 -> 2
-            minHeight >= 76 -> 1
-            else -> 0
-        }
-        val showStatus = minHeight >= 162
-        // A narrow card gives the reference the whole width instead.
-        val showRoles = minWidth >= 180
+    private fun render(context: Context, manager: AppWidgetManager, id: Int, card: Card?, look: WidgetLook): RemoteViews =
+        sized(manager.getAppWidgetOptions(id), 250, 110) { w, h -> views(context, card, look, w, h) }
 
-        if (card == null) {
-            // Load failure: name the app, invite the tap — never a blank card.
-            views.setTextViewText(R.id.widget_date, "")
-            views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_gitsawe_label))
-            views.setViewVisibility(R.id.widget_rule, View.GONE)
-            ROW_IDS.forEach { (rowId, _) -> views.setViewVisibility(rowId, View.GONE) }
-            views.setViewVisibility(R.id.widget_empty, View.GONE)
-            views.setViewVisibility(R.id.widget_status_rule, View.GONE)
-            views.setViewVisibility(R.id.widget_status, View.GONE)
-            // The day the card is showing, not today: with the evening
-            // rollover those are different, and tapping a card that reads
-            // tomorrow should not open this morning.
-            views.setOnClickPendingIntent(
-                R.id.widget_root,
-                openGitsawe(
-                    context,
-                    widgetDayFor(
-                        java.time.LocalDateTime.now(),
-                        SettingsRepository.widgetRolloverMinuteBlocking(context),
-                    ).toEpochDay(),
-                ),
-            )
-            return views
-        }
+    /** The card as the Widgets page shows it. */
+    internal fun preview(context: Context, look: WidgetLook, width: Int, height: Int): RemoteViews =
+        views(context, runCatching { buildCard(context) }.getOrNull(), look, width, height)
 
-        views.setTextViewText(R.id.widget_date, card.header)
-        views.setTextViewText(R.id.widget_title, card.title)
+    private fun views(context: Context, card: Card?, look: WidgetLook, width: Int, height: Int): RemoteViews {
+        val views = cardViews(context, look.cards, R.layout.widget_gitsawe, R.layout.widget_gitsawe_chosen)
+        // A failed load names the app and keeps the tap, never a blank card.
+        val title = card?.title ?: context.getString(R.string.widget_gitsawe_label)
+        val day = card?.epochDay ?: widgetDayFor(LocalDateTime.now(), SettingsRepository.widgetRolloverMinuteBlocking(context)).toEpochDay()
+        val pen = Lettering(context, R.font.abba_garima)
+        val room = (width - 36).coerceAtLeast(60)
+        val fit = gitsaweFit(
+            // The margins stay as they are when the letters grow.
+            ((height - 34) / context.resources.configuration.fontScale + 34).toInt(),
+            titleLines = pen.layout(title, TITLE_SP, room).lineCount,
+            readings = card?.rows.orEmpty().size,
+        )
+        views.setTextViewText(R.id.widget_date, card?.header.orEmpty())
+        views.setImageViewBitmap(R.id.widget_title, pen.layout(title, TITLE_SP, room, fit.titleLines).picture())
+        views.setContentDescription(R.id.widget_title, title)
 
-        val shown = trimToFit(card.rows, maxRows)
-        val hasRoom = maxRows > 0
-        if (shown.isEmpty()) {
-            ROW_IDS.forEach { (rowId, _) -> views.setViewVisibility(rowId, View.GONE) }
-            views.setViewVisibility(R.id.widget_rule, if (hasRoom) View.VISIBLE else View.GONE)
-            views.setViewVisibility(R.id.widget_empty, if (hasRoom) View.VISIBLE else View.GONE)
-            views.setTextViewText(R.id.widget_empty, card.emptyText)
-        } else {
-            views.setViewVisibility(R.id.widget_empty, View.GONE)
-            views.setViewVisibility(R.id.widget_rule, View.VISIBLE)
-            ROW_IDS.forEachIndexed { i, (rowId, ids) ->
-                bindRow(views, shown.getOrNull(i), showRoles, rowId, ids.first, ids.second)
+        val shown = trimToFit(card?.rows.orEmpty(), fit.readings)
+        ROWS.forEachIndexed { i, row ->
+            val reading = shown.getOrNull(i)
+            val seen = if (reading == null) View.GONE else View.VISIBLE
+            views.setViewVisibility(row.line, seen)
+            views.setViewVisibility(row.root, seen)
+            if (reading != null) {
+                // A narrow card gives the reference the whole width instead.
+                views.setViewVisibility(row.role, if (width >= 200) View.VISIBLE else View.GONE)
+                views.setTextViewText(row.role, reading.first)
+                views.setTextViewText(row.ref, reading.second)
             }
         }
+        views.setViewVisibility(R.id.widget_empty, if (card != null && card.rows.isEmpty()) View.VISIBLE else View.GONE)
+        views.setTextViewText(R.id.widget_empty, card?.emptyText.orEmpty())
+        // What kind of day it is, the anaphora and the fast, under the last reading.
+        val status = card?.status?.takeIf { fit.status && shown.isNotEmpty() }
+        val statusSeen = if (status == null) View.GONE else View.VISIBLE
+        views.setViewVisibility(R.id.widget_status_rule, statusSeen)
+        views.setViewVisibility(R.id.widget_status, statusSeen)
+        views.setTextViewText(R.id.widget_status, status.orEmpty())
 
-        // The day itself — anaphora and fast — under its own hairline.
-        val status = card.status?.takeIf { showStatus && shown.isNotEmpty() }
-        if (status == null) {
-            views.setViewVisibility(R.id.widget_status_rule, View.GONE)
-            views.setViewVisibility(R.id.widget_status, View.GONE)
-        } else {
-            views.setViewVisibility(R.id.widget_status_rule, View.VISIBLE)
-            views.setViewVisibility(R.id.widget_status, View.VISIBLE)
-            views.setTextViewText(R.id.widget_status, status)
-        }
-        views.setOnClickPendingIntent(R.id.widget_root, openGitsawe(context, card.epochDay))
+        views.dress(
+            context, look.cards, R.id.widget_root,
+            ROWS.flatMap { listOf(it.role to Tone.RED, it.ref to Tone.INK) }.toMap() +
+                mapOf(R.id.widget_date to Tone.GOLD, R.id.widget_empty to Tone.SOFT, R.id.widget_status to Tone.SOFT),
+            mapOf(R.id.widget_title to Tone.INK),
+            ROWS.map { it.line } + R.id.widget_status_rule,
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, openGitsawe(context, day))
         return views
-    }
-
-    private fun bindRow(
-        views: RemoteViews,
-        row: Pair<String, String>?,
-        showRole: Boolean,
-        rowId: Int,
-        roleId: Int,
-        refId: Int,
-    ) {
-        if (row == null) {
-            views.setViewVisibility(rowId, View.GONE)
-            return
-        }
-        views.setViewVisibility(rowId, View.VISIBLE)
-        views.setViewVisibility(roleId, if (showRole) View.VISIBLE else View.GONE)
-        views.setTextViewText(roleId, row.first)
-        views.setTextViewText(refId, row.second)
     }
 
     /** Every reading the service carries, in the order the liturgy reads them. */
@@ -266,7 +227,7 @@ class GitsaweWidgetProvider : AppWidgetProvider() {
      * anything about the day, and neither reached the widget before.
      */
     private fun statusLine(s: Strings, date: LocalDate, service: GitsaweService?, isEve: Boolean = false): String? {
-        val anaphora = service?.kidassie?.firstOrNull { it.isNotBlank() }?.trim()
+        val anaphora = service?.kidassie?.firstOrNull { it.isNotBlank() }?.trim()?.removeSuffix("።")?.trim()
         val fast = FastingCalendar.fastOn(date)?.let { if (s.isAmharic) it.nameAm else it.nameEn }
             ?: s.fastingWeekly.takeIf { FastingCalendar.isWeeklyFastDay(date) }
         val parts = mutableListOf<String>()
@@ -355,19 +316,6 @@ class GitsaweWidgetProvider : AppWidgetProvider() {
 
         private fun componentOf(context: Context) =
             ComponentName(context, GitsaweWidgetProvider::class.java)
-
-        /** Ask every placed widget to re-render (e.g. after the language changes). */
-        fun refreshAll(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(componentOf(context))
-            if (ids.isEmpty()) return
-            context.sendBroadcast(
-                Intent(context, GitsaweWidgetProvider::class.java).apply {
-                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-                },
-            )
-        }
     }
 }
 
@@ -389,11 +337,15 @@ private val ROLES: List<Pair<String, (GitsaweService) -> List<GitsaweReading>>> 
 /** Which readings survive a short card, most worth keeping first. */
 private val ROLE_PRIORITY = listOf("ወንጌል", "ምስባክ", "ጳውሎስ", "ሐዋርያ", "ግብረ ሐዋርያት")
 
-/** row → (role, reference), in the layout's own order. */
-private val ROW_IDS = listOf(
-    R.id.widget_row_1 to (R.id.widget_role_1 to R.id.widget_ref_1),
-    R.id.widget_row_2 to (R.id.widget_role_2 to R.id.widget_ref_2),
-    R.id.widget_row_3 to (R.id.widget_role_3 to R.id.widget_ref_3),
-    R.id.widget_row_4 to (R.id.widget_role_4 to R.id.widget_ref_4),
-    R.id.widget_row_5 to (R.id.widget_role_5 to R.id.widget_ref_5),
+private const val TITLE_SP = 16.5f
+
+private class Row(val line: Int, val root: Int, val role: Int, val ref: Int)
+
+/** The layout's five rows, top to bottom. */
+private val ROWS = listOf(
+    Row(R.id.widget_line_1, R.id.widget_row_1, R.id.widget_role_1, R.id.widget_ref_1),
+    Row(R.id.widget_line_2, R.id.widget_row_2, R.id.widget_role_2, R.id.widget_ref_2),
+    Row(R.id.widget_line_3, R.id.widget_row_3, R.id.widget_role_3, R.id.widget_ref_3),
+    Row(R.id.widget_line_4, R.id.widget_row_4, R.id.widget_role_4, R.id.widget_ref_4),
+    Row(R.id.widget_line_5, R.id.widget_row_5, R.id.widget_role_5, R.id.widget_ref_5),
 )

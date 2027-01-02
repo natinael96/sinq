@@ -165,6 +165,9 @@ object SettingsRepository {
     private val KEY_DAILY_QUOTE_LOCKSCREEN = booleanPreferencesKey("daily_quote_lockscreen")
     private val KEY_FAST_EVE = booleanPreferencesKey("fast_eve_reminder")
     private val KEY_DAILY_QUOTE_TIME = intPreferencesKey("daily_quote_reminder_min")
+    private val KEY_WIDGET_CARDS = stringPreferencesKey("widget_cards")
+    private val KEY_WIDGET_CLOCK_TIME = booleanPreferencesKey("widget_clock_time")
+    private val KEY_WIDGET_GOLD_MEMENTO = booleanPreferencesKey("widget_gold_memento")
     private val KEY_WIDGET_ROLLOVER = booleanPreferencesKey("widget_evening_rollover")
     private val KEY_WIDGET_ROLLOVER_TIME = intPreferencesKey("widget_evening_rollover_time")
     private val KEY_WAZEMA_ROLLOVER = booleanPreferencesKey("wazema_rollover")
@@ -635,7 +638,7 @@ object SettingsRepository {
 
     suspend fun setLanguage(context: Context, value: Language) {
         context.settingsDataStore.edit { it[KEY_LANGUAGE] = value.name }
-        com.sinq.app.widget.GitsaweWidgetProvider.refreshAll(context)
+        com.sinq.app.widget.refreshWidgets(context)
     }
 
     fun prayerLevel(context: Context): Flow<PrayerLevel> =
@@ -826,6 +829,31 @@ object SettingsRepository {
             runCatching { dailyQuoteTime(context).first() }.getOrDefault(DEFAULT_DAILY_QUOTE_MIN)
         }
 
+    /** How the cards on the home screen look. */
+    fun widgetLook(context: Context): Flow<WidgetLook> = context.settingsDataStore.data.map(::widgetLookOf)
+
+    private fun widgetLookOf(stored: Preferences) = WidgetLook(
+        cards = WidgetCards.entries.firstOrNull { it.name == stored[KEY_WIDGET_CARDS] } ?: WidgetCards.PHONE,
+        clockTime = stored[KEY_WIDGET_CLOCK_TIME] ?: false,
+        goldMemento = stored[KEY_WIDGET_GOLD_MEMENTO] ?: false,
+    )
+
+    /** [change] is given what is stored, not what a screen last showed: two quick taps both count. */
+    suspend fun changeWidgetLook(context: Context, change: (WidgetLook) -> WidgetLook) {
+        context.settingsDataStore.edit {
+            val look = change(widgetLookOf(it))
+            it[KEY_WIDGET_CARDS] = look.cards.name
+            it[KEY_WIDGET_CLOCK_TIME] = look.clockTime
+            it[KEY_WIDGET_GOLD_MEMENTO] = look.goldMemento
+        }
+        com.sinq.app.widget.refreshWidgets(context)
+    }
+
+    /** For the widget providers, which draw off the main thread of a receiver. */
+    fun widgetLookBlocking(context: Context): WidgetLook = runCatching {
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { widgetLook(context).first() }
+    }.getOrDefault(WidgetLook())
+
     /**
      * Whether the ግጻዌ widget moves to the next day in the evening.
      *
@@ -841,7 +869,7 @@ object SettingsRepository {
 
     suspend fun setWidgetRollover(context: Context, value: Boolean) {
         context.settingsDataStore.edit { it[KEY_WIDGET_ROLLOVER] = value }
-        com.sinq.app.widget.GitsaweWidgetProvider.refreshAll(context)
+        com.sinq.app.widget.refreshWidgets(context)
     }
 
     fun widgetRolloverTime(context: Context): Flow<Int> =
@@ -853,7 +881,7 @@ object SettingsRepository {
         context.settingsDataStore.edit {
             it[KEY_WIDGET_ROLLOVER_TIME] = minuteOfDay.coerceIn(0, 1439)
         }
-        com.sinq.app.widget.GitsaweWidgetProvider.refreshAll(context)
+        com.sinq.app.widget.refreshWidgets(context)
     }
 
     /** The rollover as the widget wants it: the eve (ዋዜማ) minute, or null when it is off. */
@@ -874,6 +902,7 @@ object SettingsRepository {
 
     suspend fun setWazemaRollover(context: Context, value: Boolean) {
         context.settingsDataStore.edit { it[KEY_WAZEMA_ROLLOVER] = value }
+        com.sinq.app.widget.refreshWidgets(context)
     }
 
     fun wazemaRolloverTime(context: Context): Flow<Int> =
@@ -881,6 +910,7 @@ object SettingsRepository {
 
     suspend fun setWazemaRolloverTime(context: Context, minuteOfDay: Int) {
         context.settingsDataStore.edit { it[KEY_WAZEMA_ROLLOVER_TIME] = minuteOfDay.coerceIn(0, 1439) }
+        com.sinq.app.widget.refreshWidgets(context)
     }
 
     fun wazemaRolloverBlocking(context: Context): Boolean = runCatching {

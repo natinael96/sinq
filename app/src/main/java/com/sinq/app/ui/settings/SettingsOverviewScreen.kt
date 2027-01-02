@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -92,6 +93,7 @@ fun SettingsScreen(
     onOpenReading: () -> Unit,
     onOpenPrayer: () -> Unit,
     onOpenReminders: () -> Unit,
+    onOpenWidgets: () -> Unit,
     onOpenRecords: () -> Unit,
     onOpenTutorial: () -> Unit,
     onOpenChangelog: () -> Unit,
@@ -163,7 +165,7 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(Spacing.lg))
 
-                // The 4 Category Hubs
+                // The category hubs
                 // 1. Appearance & Reading
                 SettingsHubCard(
                     title = s.settingsGroupReading,
@@ -197,7 +199,18 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(Spacing.sm))
 
-                // 4. Data, Profile & Backup
+                // 4. The cards on the phone's home screen
+                SettingsHubCard(
+                    title = s.widgetsTitle,
+                    subtitle = s.widgetsSubtitle,
+                    icon = Icons.Outlined.Widgets,
+                    iconTint = primary,
+                    iconBackground = primary.copy(alpha = 0.12f),
+                    onClick = onOpenWidgets,
+                )
+                Spacer(Modifier.height(Spacing.sm))
+
+                // 5. Data, Profile & Backup
                 val callName = christianName.ifBlank { profileName }.takeIf { it.isNotBlank() }
                 val backupText = backupRelativeLabel(lastBackupAt, s)
                 SettingsHubCard(

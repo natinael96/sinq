@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen cards: ivory by day, the app's green when the phone is dark.
+     The prayer clock is always the green card of ቤት and names its own colours. -->
+<resources>
+    <color name="widget_ground">#FFFDF7</color>
+    <color name="widget_ink">#1D2B24</color>
+    <color name="widget_soft">#56655A</color>
+    <color name="widget_gold">#7E5F1E</color>
+    <color name="widget_line">#DDD6BF</color>
+    <color name="widget_red">#A3150F</color>
+
+    <color name="widget_ground_ivory">#FFFDF7</color>
+    <color name="widget_ground_green">#143F35</color>
+    <color name="widget_clock_ground">#0E3B31</color>
+    <color name="widget_clock_ink">#F2EDDE</color>
+    <color name="widget_clock_soft">#B4C9BF</color>
+    <color name="widget_clock_gold">#E0BC65</color>
+
+    <!-- Second names for the same layouts. See WidgetCard.kt. -->
+    <item name="widget_gitsawe_chosen" type="layout">@layout/widget_gitsawe</item>
+    <item name="widget_memento_chosen" type="layout">@layout/widget_memento</item>
+    <item name="widget_daily_quote_chosen" type="layout">@layout/widget_daily_quote</item>
+</resources>

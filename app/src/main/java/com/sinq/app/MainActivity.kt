@@ -685,6 +685,7 @@ private fun AgpeyaNavHost(
                                                 onOpenReading = { navController.navigate("settings/reading") { launchSingleTop = true } },
                                                 onOpenPrayer = { navController.navigate("settings/prayer") { launchSingleTop = true } },
                                                 onOpenReminders = { navController.navigate("settings/reminders") { launchSingleTop = true } },
+                                                onOpenWidgets = { navController.navigate("settings/widgets") { launchSingleTop = true } },
                                                 onOpenRecords = { navController.navigate("settings/records") { launchSingleTop = true } },
                                                 onOpenTutorial = { navController.navigate("tutorial") { launchSingleTop = true } },
                                                 onOpenChangelog = { navController.navigate("changelog") { launchSingleTop = true } },

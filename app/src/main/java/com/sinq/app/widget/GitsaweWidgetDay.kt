@@ -62,3 +62,23 @@ internal fun nextWidgetRefresh(now: LocalDateTime, rolloverMinute: Int?): LocalD
     val at = now.toLocalDate().atTime(rolloverMinute / 60, rolloverMinute % 60)
     return if (at.isAfter(now)) at else at.plusDays(1)
 }
+
+/** What a card has room for. */
+internal data class GitsaweFit(val titleLines: Int, val readings: Int, val status: Boolean)
+
+/**
+ * How a ግጻዌ card [height] dp tall is filled. The ምስባክ and the ወንጌል come first, then the
+ * rest of a long title, then the other readings, and last the kind of day it is.
+ */
+internal fun gitsaweFit(height: Int, titleLines: Int, readings: Int): GitsaweFit {
+    var left = height - 58
+    fun take(size: Int): Boolean = (left >= size).also { if (it) left -= size }
+    var rows = 0
+    while (rows < minOf(2, readings) && take(ROW_DP)) rows++
+    val title = if (titleLines > 1 && rows == minOf(2, readings) && take(TITLE_LINE_DP)) 2 else 1
+    while (rows < minOf(5, readings) && rows >= 2 && take(ROW_DP)) rows++
+    return GitsaweFit(title, rows, status = rows >= minOf(4, readings) && take(ROW_DP))
+}
+
+private const val ROW_DP = 27
+private const val TITLE_LINE_DP = 20

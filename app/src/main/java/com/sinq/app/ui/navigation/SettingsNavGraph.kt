@@ -18,6 +18,7 @@ import com.sinq.app.ui.settings.ChangelogScreen
 import com.sinq.app.ui.settings.CopyFormatScreen
 import com.sinq.app.ui.settings.LicensesScreen
 import com.sinq.app.ui.settings.PrayerSettingsScreen
+import com.sinq.app.ui.settings.WidgetSettingsScreen
 import com.sinq.app.ui.settings.ReadingFontScreen
 import com.sinq.app.ui.settings.ReadingSettingsScreen
 import com.sinq.app.ui.settings.RecordsScreen
@@ -57,6 +58,9 @@ fun NavGraphBuilder.settingsGraph(
                 navController.navigate("intention/${habit.name.lowercase()}") { launchSingleTop = true }
             },
         )
+    }
+    composable("settings/widgets") {
+        WidgetSettingsScreen(onBack = { navController.popBackStack() })
     }
     composable("settings/records") {
         RecordsScreen(
