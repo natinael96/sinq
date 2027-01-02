@@ -157,7 +157,7 @@ fun IntroScreen(onDone: (String?) -> Unit) {
                     1 -> Hours(chosen) { chosen = it }
                     else -> LeadCard(
                         kicker = clockTime(now.hour * 60, s.isAmharic),
-                        title = if (s.isAmharic) now.amharic else now.english,
+                        title = now.amharic,
                         body = s.introFirstBody,
                         onClick = { onDone(now.id) },
                     )
@@ -230,7 +230,7 @@ private fun Hours(chosen: List<String>, onChosen: (List<String>) -> Unit) {
                         tint = MaterialTheme.colorScheme.secondary,
                     )
                     Text(
-                        if (s.isAmharic) hour.amharic else hour.english,
+                        hour.amharic,
                         Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(

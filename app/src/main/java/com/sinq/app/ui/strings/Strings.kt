@@ -1334,9 +1334,8 @@ interface Strings {
     val helpLockQ: String
     val helpLockA: String
     fun releaseNow(v: String): String
-    val seeInPictures: String
+    val seeReleases: String
     val olderReleases: String
-    val newInThisRelease: String
     val aboutPlain: String
     val aboutPlainSub: String
     val aboutTexts: String

@@ -106,8 +106,8 @@ class PrayerClockWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, if (wide) R.layout.widget_prayer_clock else R.layout.widget_prayer_clock_small)
             val current = PrayerClock.current(time)
             val next = PrayerClock.next(time)
-            val name = if (s.isAmharic) current.fullAmharic else current.english
-            val nextName = if (s.isAmharic) next.shortAmharic else next.english
+            val name = current.fullAmharic
+            val nextName = next.shortAmharic
             val at = clockTime(current.hour * 60, s.isAmharic)
             val nextAt = clockTime(next.hour * 60, s.isAmharic)
             val pen = Lettering(context, R.font.abba_garima)

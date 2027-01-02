@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Guards the bundled tour: bilingual, uniquely keyed, and its routes are real. */
+/** Guards the bundled tour: nothing blank, uniquely keyed, and its routes are real. */
 class TourDataTest {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -32,20 +32,19 @@ class TourDataTest {
     }
 
     @Test
-    fun `every page carries both languages`() {
+    fun `every page has a title and points`() {
         for (t in content.tours) {
             assertTrue("${t.version} has no pages", t.pages.isNotEmpty())
             for ((i, p) in t.pages.withIndex()) {
-                assertTrue("${t.version} p$i title am", p.title.am.isNotBlank())
-                assertTrue("${t.version} p$i title en", p.title.en.isNotBlank())
-                assertTrue("${t.version} p$i body am", p.body.am.isNotBlank())
-                assertTrue("${t.version} p$i body en", p.body.en.isNotBlank())
+                assertTrue("${t.version} p$i title", p.title.isNotBlank())
+                assertTrue("${t.version} p$i points", p.points.isNotEmpty() && p.points.all { it.isNotBlank() })
             }
         }
     }
 
     @Test
-    fun `every picture is in the app`() {
-        for (p in content.tours.flatMap { it.pages }) p.image?.let { find("src/main/assets/content/tour/$it") }
+    fun `the newest tour runs from 1_10 to 1_15`() {
+        val newest = content.tours.maxBy { it.versionCode }
+        assertEquals((10..15).map { "1.$it.0" }, newest.pages.map { it.version })
     }
 }

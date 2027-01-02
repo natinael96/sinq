@@ -3,7 +3,7 @@ package com.sinq.app.widget
 import java.time.LocalTime
 
 /** Prayer dial times, deliberately independent of personal notification schedules. */
-internal data class ClockHour(val id: String, val number: String, val amharic: String, val english: String, val hour: Int) {
+internal data class ClockHour(val id: String, val number: String, val amharic: String, val hour: Int) {
     /** The name by itself, as it is said of an hour still to come. */
     val shortAmharic: String get() = amharic.removePrefix(PRAYER)
 
@@ -18,14 +18,14 @@ internal data class ClockHour(val id: String, val number: String, val amharic: S
 
 internal object PrayerClock {
     val hours = listOf(
-        ClockHour("morning", "፩", "ጸሎተ ነግህ", "Morning", 6),
-        ClockHour("terce", "፪", "ሠለስት", "Terce", 9),
-        ClockHour("sext", "፫", "ቀትር", "Sext", 12),
-        ClockHour("none", "፬", "ተሰዓት", "None", 15),
-        ClockHour("vespers", "፭", "ሰርክ", "Vespers", 18),
-        ClockHour("compline", "፮", "ንዋም", "Compline", 21),
-        ClockHour("midnight", "፯", "መንፈቀ ሌሊት", "Midnight", 0),
-        ClockHour("veil", "፰", "ሌሊት ፱ ሰዓት", "Night ninth hour", 3),
+        ClockHour("morning", "፩", "ጸሎተ ነግህ", 6),
+        ClockHour("terce", "፪", "ሠለስት", 9),
+        ClockHour("sext", "፫", "ቀትር", 12),
+        ClockHour("none", "፬", "ተሰዓት", 15),
+        ClockHour("vespers", "፭", "ሰርክ", 18),
+        ClockHour("compline", "፮", "ንዋም", 21),
+        ClockHour("midnight", "፯", "መንፈቀ ሌሊት", 0),
+        ClockHour("veil", "፰", "ሌሊት ፱ ሰዓት", 3),
     )
     fun current(time: LocalTime): ClockHour = hours.filter { it.hour <= time.hour }.maxBy { it.hour }
     fun next(time: LocalTime): ClockHour = hours[(hours.indexOf(current(time)) + 1) % hours.size]
